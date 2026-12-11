@@ -1,0 +1,553 @@
+# StaySharp API contract (v1)
+
+This is the HTTP contract for the StaySharp backend. The browser app in this repo is the client. It does not authenticate users. A backend that implements this document can replace the in-browser mock by setting `VITE_API_BASE_URL`.
+
+The sample questions in `src/api/bank.ts` are the mock bank only. The server owns its own bank and must not assume those ids. Questions must use the same field shapes.
+
+Paths below are relative to the deployment origin, or to whatever prefix the client is configured with. The client requests `/api/sessions`, `/api/sessions/:sessionId/answers`, and `/api/stats`.
+
+## Identity
+
+There is no login and no cookie session.
+
+Every request must include:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| `Accept` | no | `application/json` when the client sends it |
+| `Content-Type` | for bodies | `application/json` |
+| `X-StaySharp-Client` | yes | Canonical UUID (RFC 4122 / RFC 9562), for example `550e8400-e29b-41d4-a716-446655440000` |
+| `X-StaySharp-Timezone` | no | IANA timezone such as `America/Los_Angeles`. Missing or blank means `UTC`. |
+
+`X-StaySharp-Client` is an unguessable partition key the browser generates once and stores locally. It is not a secret credential. Scope every session and all stats to that id. A session created by client A is invisible to client B (`404 SESSION_NOT_FOUND`, not `403`).
+
+Reject a missing client header with `400 CLIENT_ID_REQUIRED`. Reject a present but non-UUID value with `400 INVALID_CLIENT_ID`. Reject a present but unknown timezone with `400 INVALID_TIMEZONE`. Header names are case-insensitive; the client sends the canonical names above.
+
+## Conventions
+
+- JSON objects use UTF-8. Unknown request fields are `400 VALIDATION_ERROR`.
+- Success bodies are JSON objects. Do not wrap them in a `data` envelope.
+- `sessionId` matches `^ses_[a-z0-9]{8,64}$`. The mock uses `ses_` plus 16 hex characters. Treat ids as opaque.
+- Question `id` is a non-empty string chosen by the server.
+- `options` has exactly four strings, in order. Index `0` is choice A and index `3` is choice D. Do not shuffle them after the session is created.
+- `highlightLines` is a non-empty array of 1-based line numbers in `code` (split on `\n`). Values are unique and ascending, and each one is within the snippet.
+- `accuracy` values are fractions in `[0, 1]`, rounded to 4 decimal places (`1/3` → `0.3333`). When `answered` is `0`, `accuracy` is `0`. Clients should show that case as “no data”, not as a measured zero.
+- Timestamps are ISO-8601 UTC (`2026-12-11T18:00:00.000Z`).
+- `POST /api/sessions` does not include `correctOptionIndex`, `explanation`, or `highlightLines`. Those appear only from the answer endpoint.
+- A session does not exclude questions the client has seen before. v1 is not a spaced-repetition scheduler.
+- The server picks matching questions uniformly at random, without replacement, and returns exactly `count` of them. If fewer than `count` match, it does not return a short session.
+
+## Shared types
+
+```ts
+type Language = "typescript" | "python" | "swift" | "kotlin" | "go" | "rust"
+
+type Category =
+  | "bug" // Spot the bug or edge case
+  | "output" // Predict the output or behavior
+  | "systems" // Concurrency, memory, or performance
+  | "architecture" // Architecture and best practices
+
+type Difficulty = "easy" | "medium" | "hard"
+
+interface QuestionPublic {
+  id: string
+  language: Language
+  category: Category
+  difficulty: Difficulty
+  prompt: string
+  code: string
+  options: [string, string, string, string]
+}
+
+interface CreateSessionRequest {
+  count: 5 | 10
+  languages?: Language[]
+  categories?: Category[]
+  difficulty?: Difficulty
+}
+
+interface CreateSessionResponse {
+  sessionId: string
+  questions: QuestionPublic[]
+}
+
+interface SubmitAnswerRequest {
+  questionId: string
+  selectedOptionIndex: number
+  timeSpentMs: number
+}
+
+interface SubmitAnswerResponse {
+  isCorrect: boolean
+  correctOptionIndex: number
+  explanation: string
+  highlightLines: number[]
+}
+
+interface CategoryAccuracy {
+  category: Category
+  answered: number
+  correct: number
+  accuracy: number
+}
+
+interface LanguageAccuracy {
+  language: Language
+  answered: number
+  correct: number
+  accuracy: number
+}
+
+interface RecentSession {
+  sessionId: string
+  completedAt: string
+  questionCount: number
+  correctCount: number
+  accuracy: number
+  elapsedMs: number
+  languages: Language[]
+  categories: Category[]
+}
+
+interface StatsResponse {
+  streak: number
+  totalAnswered: number
+  accuracyByCategory: CategoryAccuracy[]
+  accuracyByLanguage: LanguageAccuracy[]
+  recentSessions: RecentSession[]
+}
+
+interface ErrorBody {
+  error: {
+    code: string
+    message: string
+    details?: Record<string, unknown>
+  }
+}
+```
+
+Canonical category order: `bug`, `output`, `systems`, `architecture`.
+
+Canonical language order: `typescript`, `python`, `swift`, `kotlin`, `go`, `rust`.
+
+## Errors
+
+Non-success responses use `ErrorBody` and one of these codes.
+
+| HTTP | `error.code` | When |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | Body is not a JSON object, has an unknown field, or a field fails the rules below |
+| 400 | `CLIENT_ID_REQUIRED` | `X-StaySharp-Client` is missing |
+| 400 | `INVALID_CLIENT_ID` | The header is not a UUID |
+| 400 | `INVALID_TIMEZONE` | `X-StaySharp-Timezone` is present and not a valid IANA name |
+| 404 | `SESSION_NOT_FOUND` | Unknown id, or the session belongs to another client |
+| 404 | `QUESTION_NOT_FOUND` | `questionId` is not in that session |
+| 409 | `ALREADY_ANSWERED` | This question already has a different choice recorded |
+| 422 | `NOT_ENOUGH_QUESTIONS` | The filters match fewer than `count` questions |
+| 500 | `INTERNAL` | Unexpected failure |
+
+`NOT_ENOUGH_QUESTIONS` must include:
+
+```json
+{ "available": 3, "requested": 5 }
+```
+
+`available` is an integer ≥ 0. `requested` is the `count` from the request. The message must be readable on its own. The mock uses `No questions match these filters; 5 were requested.` when `available` is 0, and `Only 3 questions match these filters; 5 were requested.` otherwise (`1 question matches` when `available` is 1).
+
+`ALREADY_ANSWERED` should include the stored grade in `details` so a client that lost the first response can recover:
+
+```json
+{
+  "selectedOptionIndex": 1,
+  "isCorrect": false,
+  "correctOptionIndex": 0,
+  "explanation": "…",
+  "highlightLines": [6, 7]
+}
+```
+
+Example:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "count must be 5 or 10."
+  }
+}
+```
+
+## `POST /api/sessions`
+
+Creates a session for the calling client and returns its questions **without answers**.
+
+**Status:** `201 Created`
+
+### Request
+
+Omitted `languages`, `categories`, or `difficulty` means “do not filter on that dimension”. A present `languages` or `categories` array must be non-empty and contain no duplicates. Filters combine with AND.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staysharp.app/schemas/create-session-request.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["count"],
+  "properties": {
+    "count": { "enum": [5, 10] },
+    "languages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["typescript", "python", "swift", "kotlin", "go", "rust"]
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["bug", "output", "systems", "architecture"]
+      }
+    },
+    "difficulty": { "enum": ["easy", "medium", "hard"] }
+  }
+}
+```
+
+Example:
+
+```json
+{
+  "count": 5,
+  "languages": ["typescript", "rust"],
+  "categories": ["bug", "systems"]
+}
+```
+
+### Response
+
+`questions.length` is exactly `count`. Order is the order the client must show.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staysharp.app/schemas/create-session-response.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sessionId", "questions"],
+  "properties": {
+    "sessionId": { "type": "string", "pattern": "^ses_[a-z0-9]{8,64}$" },
+    "questions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "language", "category", "difficulty", "prompt", "code", "options"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "language": {
+          "enum": ["typescript", "python", "swift", "kotlin", "go", "rust"]
+        },
+        "category": {
+          "enum": ["bug", "output", "systems", "architecture"]
+        },
+        "difficulty": { "enum": ["easy", "medium", "hard"] },
+        "prompt": { "type": "string", "minLength": 1 },
+        "code": { "type": "string", "minLength": 1 },
+        "options": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
+```
+
+Example:
+
+```json
+{
+  "sessionId": "ses_4f1c9a2b7e10d388",
+  "questions": [
+    {
+      "id": "q_go_slice_append",
+      "language": "go",
+      "category": "bug",
+      "difficulty": "hard",
+      "prompt": "What does this print?",
+      "code": "package main\n\nimport \"fmt\"\n\nfunc suffix(nums []int) []int {\n    head := nums[:2]\n    head = append(head, 99)\n    return head\n}\n",
+      "options": [
+        "[1 2 99 4] [1 2 99]",
+        "[1 2 3 4] [1 2 99]",
+        "[1 2 99] [1 2 99]",
+        "It panics. append grows past a slice that has no spare capacity."
+      ]
+    }
+  ]
+}
+```
+
+The example is abbreviated to one question. A real `201` for `"count": 5` contains five.
+
+## `POST /api/sessions/:sessionId/answers`
+
+Grades one question. The server decides correctness. The client never receives the answer key up front.
+
+**Status:** `200 OK`
+
+### Request
+
+`timeSpentMs` is how long the question was on screen before the attempt, in milliseconds. It is an integer from `0` through `1800000` (30 minutes).
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staysharp.app/schemas/submit-answer-request.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questionId", "selectedOptionIndex", "timeSpentMs"],
+  "properties": {
+    "questionId": { "type": "string", "minLength": 1 },
+    "selectedOptionIndex": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "timeSpentMs": { "type": "integer", "minimum": 0, "maximum": 1800000 }
+  }
+}
+```
+
+Example:
+
+```json
+{
+  "questionId": "q_go_slice_append",
+  "selectedOptionIndex": 0,
+  "timeSpentMs": 18400
+}
+```
+
+### Response
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staysharp.app/schemas/submit-answer-response.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["isCorrect", "correctOptionIndex", "explanation", "highlightLines"],
+  "properties": {
+    "isCorrect": { "type": "boolean" },
+    "correctOptionIndex": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "explanation": { "type": "string", "minLength": 1 },
+    "highlightLines": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1 }
+    }
+  }
+}
+```
+
+Example:
+
+```json
+{
+  "isCorrect": true,
+  "correctOptionIndex": 0,
+  "explanation": "`nums[:2]` still shares the backing array. append writes into spare capacity and overwrites nums[2].",
+  "highlightLines": [6, 7]
+}
+```
+
+### Retries
+
+The first accepted answer for a question wins. It is stored with that `selectedOptionIndex` and `timeSpentMs`.
+
+- The same `questionId` and `selectedOptionIndex` posted again returns `200` and the original grade. Ignore the new `timeSpentMs`. Do not change aggregates.
+- A different `selectedOptionIndex` returns `409 ALREADY_ANSWERED` with the stored grade in `details`. Do not change the stored choice or aggregates.
+
+Recording an answer increments the client’s answer totals immediately, including when the session is still in progress. It does not by itself extend the streak.
+
+## `GET /api/stats`
+
+Returns the calling client’s record. There is no request body.
+
+**Status:** `200 OK`
+
+`Cache-Control: no-store` is appropriate.
+
+### Response
+
+`accuracyByCategory` has exactly four objects, in canonical category order, including categories with `answered: 0`.
+
+`accuracyByLanguage` has exactly six objects, in canonical language order, including languages with `answered: 0`.
+
+`recentSessions` contains only **completed** sessions, newest first, at most 20. A session is complete when every one of its questions has an accepted answer. `completedAt` is when the last of those answers was accepted. `elapsedMs` is the sum of the stored `timeSpentMs` values (the first submission of each question, not a wall clock). `accuracy` is `correctCount / questionCount` rounded to 4 decimal places. `languages` and `categories` list the distinct values on that session’s questions, in the order they first appear. `questionCount` is the session size (5 or 10), not a partial count.
+
+`totalAnswered` counts every accepted answer for the client, including answers in sessions that are not finished yet.
+
+`streak` is the number of consecutive civil days, in the client’s timezone, that contain at least one **completed** session:
+
+1. Bucket each completed session’s `completedAt` into a `YYYY-MM-DD` in `X-StaySharp-Timezone` (or `UTC`). Do not subtract 24 hours to find the previous day; step the calendar date, so a DST change does not skip or double a day.
+2. Let `today` be the current civil day in that timezone.
+3. If `today` has a completed session, start there. Otherwise start at yesterday. If yesterday also has none, the streak is `0`.
+4. Count backward through contiguous days that have a completed session.
+
+Answering questions without finishing the session does not affect `streak` or `recentSessions`. Finishing one today, or having finished one yesterday and not yet today, keeps the streak alive. Missing both today and yesterday resets it.
+
+A client with no history:
+
+```json
+{
+  "streak": 0,
+  "totalAnswered": 0,
+  "accuracyByCategory": [
+    { "category": "bug", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "category": "output", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "category": "systems", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "category": "architecture", "answered": 0, "correct": 0, "accuracy": 0 }
+  ],
+  "accuracyByLanguage": [
+    { "language": "typescript", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "language": "python", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "language": "swift", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "language": "kotlin", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "language": "go", "answered": 0, "correct": 0, "accuracy": 0 },
+    { "language": "rust", "answered": 0, "correct": 0, "accuracy": 0 }
+  ],
+  "recentSessions": []
+}
+```
+
+Schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staysharp.app/schemas/stats-response.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "streak",
+    "totalAnswered",
+    "accuracyByCategory",
+    "accuracyByLanguage",
+    "recentSessions"
+  ],
+  "properties": {
+    "streak": { "type": "integer", "minimum": 0 },
+    "totalAnswered": { "type": "integer", "minimum": 0 },
+    "accuracyByCategory": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/categoryAccuracy" }
+    },
+    "accuracyByLanguage": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/languageAccuracy" }
+    },
+    "recentSessions": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/recentSession" }
+    }
+  },
+  "$defs": {
+    "categoryAccuracy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "answered", "correct", "accuracy"],
+      "properties": {
+        "category": { "enum": ["bug", "output", "systems", "architecture"] },
+        "answered": { "type": "integer", "minimum": 0 },
+        "correct": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "languageAccuracy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "answered", "correct", "accuracy"],
+      "properties": {
+        "language": {
+          "enum": ["typescript", "python", "swift", "kotlin", "go", "rust"]
+        },
+        "answered": { "type": "integer", "minimum": 0 },
+        "correct": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "recentSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "completedAt",
+        "questionCount",
+        "correctCount",
+        "accuracy",
+        "elapsedMs",
+        "languages",
+        "categories"
+      ],
+      "properties": {
+        "sessionId": { "type": "string", "pattern": "^ses_[a-z0-9]{8,64}$" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "questionCount": { "enum": [5, 10] },
+        "correctCount": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": "number", "minimum": 0, "maximum": 1 },
+        "elapsedMs": { "type": "integer", "minimum": 0 },
+        "languages": {
+          "type": "array",
+          "items": {
+            "enum": ["typescript", "python", "swift", "kotlin", "go", "rust"]
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": { "enum": ["bug", "output", "systems", "architecture"] }
+        }
+      }
+    }
+  }
+}
+```
+
+## CORS
+
+The browser calls the API directly. For the configured frontend origin, respond to `OPTIONS` and the real methods with:
+
+- `Access-Control-Allow-Origin`: the frontend origin (not `*` if you later add cookies; v1 sends no cookies, so `*` is acceptable)
+- `Access-Control-Allow-Methods`: `GET, POST, OPTIONS`
+- `Access-Control-Allow-Headers`: `Accept, Content-Type, X-StaySharp-Client, X-StaySharp-Timezone`
+
+## Client behavior the server can rely on
+
+The typed client is `src/api/`. `resolveApiMode` selects the mock when `VITE_USE_MOCK=true` or `VITE_API_BASE_URL` is unset. Otherwise it uses `fetch`.
+
+The UI flow is:
+
+1. `GET /api/stats` for the launcher.
+2. `POST /api/sessions` when a session starts.
+3. `POST /api/sessions/:sessionId/answers` as each question is answered. The same body is retried if the network failed.
+4. The recap is rendered from those answer responses. There is no complete-session endpoint.
+5. `GET /api/stats` again when the user returns to the launcher.
+
+The wall-clock timer on the recap is measured in the browser. It includes time spent reading explanations, so it will not match `recentSessions[].elapsedMs`, which is only the sum of `timeSpentMs`.
+
+## Reference behavior
+
+`createMockApi` in `src/api/mock.ts` implements grading, validation, retries, and stat rules in process. It stores state in `localStorage` (`staysharp.mock.v1`) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.

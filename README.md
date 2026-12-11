@@ -1,1 +1,77 @@
 # StaySharp
+
+StaySharp is a short daily practice for software engineers: read a multi-language snippet, answer a multiple-choice question, and see why the right line matters. A session is 5 questions (about 5 minutes) or 10 questions (about 10 minutes). Version 1 has no login.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open the URL Vite prints (usually `http://localhost:5173`). The app starts in **mock mode**: questions come from the in-browser bank in `src/api/bank.ts`, and your streak, answers, and session history are stored in `localStorage`.
+
+## Mock mode and a real API
+
+HTTP is used only when `VITE_API_BASE_URL` is set and mock mode is not forced on.
+
+| `VITE_USE_MOCK` | `VITE_API_BASE_URL` | Result |
+| --- | --- | --- |
+| `true` | unset or set | Mock bank |
+| `false` or unset | unset | Mock bank |
+| `false` or unset | `http://localhost:8080` | That API |
+
+Copy the example file and restart the dev server after edits. Vite reads these at startup.
+
+```bash
+cp .env.example .env.local
+```
+
+```bash
+# .env.local — talk to a backend that implements API_CONTRACT.md
+VITE_USE_MOCK=false
+VITE_API_BASE_URL=http://localhost:8080
+```
+
+`VITE_API_BASE_URL` is an absolute `http` or `https` URL with no trailing path required. The client calls `/api/...` on that origin (a prefix such as `http://localhost:8080/v1` is kept). In HTTP mode every request sends:
+
+- `X-StaySharp-Client` — a UUID stored in this browser under `staysharp.clientId`
+- `X-StaySharp-Timezone` — the browser IANA timezone, used to bucket the streak
+
+Mock stats live under `staysharp.mock.v1` and do not move to the server when you switch modes.
+
+The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `src/api/` is a typed client: `createMockApi` implements the contract locally, and `createHttpApi` performs the same calls over `fetch`.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run build` | Typecheck and production build |
+| `npm run lint` | oxlint |
+| `npm run check` | Bank invariants and mock-contract behavior |
+| `npm run preview` | Serve the production build |
+
+## Using the app
+
+On the launcher, pick a length and, if you want, limit languages and categories. Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session.
+
+During a session:
+
+- `1`–`4` choose an option (A–D)
+- `Enter` moves to the next question after feedback
+- End leaves a recap if at least one question was answered
+
+Feedback names the correct choice, explains it, and highlights the relevant lines in the snippet. The recap shows score, accuracy, elapsed time, a category breakdown, and every answered question, with missed ones open.
+
+A streak counts consecutive local days that include a **finished** session (every question answered). Today still counts if the last finished session was yesterday.
+
+## Layout
+
+```
+src/api/        typed client, mock bank, local stats
+src/screens/    launcher, session, recap
+src/components/ code view and small chrome
+API_CONTRACT.md contract for the backend service
+```

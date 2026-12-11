@@ -1,0 +1,21 @@
+export const CLIENT_ID_HEADER = 'X-StaySharp-Client'
+export const TIMEZONE_HEADER = 'X-StaySharp-Timezone'
+export const CLIENT_ID_STORAGE_KEY = 'staysharp.clientId'
+export const MOCK_STATE_STORAGE_KEY = 'staysharp.mock.v1'
+
+/** Per-question cap. Longer values are a 400 validation error. */
+export const MAX_TIME_SPENT_MS = 30 * 60 * 1000
+
+export const RECENT_SESSION_LIMIT = 20
+
+export const ERROR_CODES = {
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  CLIENT_ID_REQUIRED: 'CLIENT_ID_REQUIRED',
+  INVALID_CLIENT_ID: 'INVALID_CLIENT_ID',
+  INVALID_TIMEZONE: 'INVALID_TIMEZONE',
+  SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
+  QUESTION_NOT_FOUND: 'QUESTION_NOT_FOUND',
+  ALREADY_ANSWERED: 'ALREADY_ANSWERED',
+  NOT_ENOUGH_QUESTIONS: 'NOT_ENOUGH_QUESTIONS',
+  INTERNAL: 'INTERNAL',
+} as const
