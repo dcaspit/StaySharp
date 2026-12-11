@@ -8,7 +8,7 @@ async function loadHighlighter(): Promise<Highlighter> {
   const [
     { createHighlighterCore: create },
     { createOnigurumaEngine },
-    githubDarkDimmed,
+    githubLight,
     typescript,
     python,
     swift,
@@ -18,7 +18,7 @@ async function loadHighlighter(): Promise<Highlighter> {
   ] = await Promise.all([
     import('shiki/core'),
     import('shiki/engine/oniguruma'),
-    import('@shikijs/themes/github-dark-dimmed'),
+    import('@shikijs/themes/github-light'),
     import('@shikijs/langs/typescript'),
     import('@shikijs/langs/python'),
     import('@shikijs/langs/swift'),
@@ -28,7 +28,7 @@ async function loadHighlighter(): Promise<Highlighter> {
   ])
 
   return create({
-    themes: [githubDarkDimmed.default],
+    themes: [githubLight.default],
     langs: [
       typescript.default,
       python.default,
@@ -46,4 +46,4 @@ export function getHighlighter(): Promise<Highlighter> {
   return pending
 }
 
-export const SHIKI_THEME = 'github-dark-dimmed'
+export const SHIKI_THEME = 'github-light'
