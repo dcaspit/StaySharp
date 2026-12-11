@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --color-ink: #10120d;
+  --color-panel: #1a1d16;
+  --color-raised: #24281c;
+  --color-line: #3a4030;
+  --color-paper: #f3efe2;
+  --color-muted: #b4b19c;
+  --color-faint: #8d917c;
+  --color-lime: #d6f25c;
+  --color-moss: #b7d98a;
+  --color-coral: #ff8d7a;
+  --color-copper: #e7b15a;
+  --color-steel: #c5d4e2;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(880px 420px at -10% -10%, rgb(214 242 92 / 0.09), transparent 55%),
+      radial-gradient(640px 360px at 110% 0%, rgb(231 177 90 / 0.07), transparent 48%),
+      var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 40;
+    height: 3px;
+    background: linear-gradient(90deg, var(--color-lime), var(--color-copper) 72%, transparent);
+  }
+
+  ::selection {
+    background: var(--color-lime);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-lime);
+    outline-offset: 3px;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+}
+
+.code-shell {
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  background: #14170f;
+}
+
+.code-shell .shiki,
+.plain-code {
+  margin: 0;
+  padding: 0.9rem 0 1rem;
+  background: transparent !important;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.65;
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+/* Shiki puts a newline text node between line spans. <pre> keeps it, which
+   doubles the line height once each line is display:block. */
+.code-shell .shiki,
+.code-shell .shiki code {
+  white-space: normal;
+}
+
+.code-shell .shiki code,
+.plain-code {
+  counter-reset: line;
+}
+
+.code-shell .shiki code {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-shell .shiki .line,
+.plain-code .code-line {
+  display: block;
+  min-height: 1.65em;
+  padding-right: 1.25rem;
+  white-space: pre;
+}
+
+.code-shell .shiki .line::before,
+.plain-code .code-line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2.4rem;
+  margin-right: 1rem;
+  color: #6e735f;
+  text-align: right;
+  user-select: none;
+}
+
+.code-shell .shiki .line.is-hot,
+.plain-code .code-line.is-hot {
+  background: rgb(214 242 92 / 0.14);
+  box-shadow: inset 3px 0 0 var(--color-lime);
+}
+
+.plain-code {
+  color: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
