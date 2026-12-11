@@ -20,6 +20,10 @@ interface PendingSubmission {
   error: string | null
 }
 
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 export function SessionScreen({
   session,
   request,
@@ -134,22 +138,40 @@ export function SessionScreen({
 
   useEffect(() => {
     if (!answer) return
-    feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+    feedbackRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
   }, [answer])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [index])
 
   if (!question) return null
 
   const hotLines = answer?.feedback.highlightLines ?? []
   const progress = ((index + (answer ? 1 : 0)) / session.questions.length) * 100
   const last = index + 1 === session.questions.length
+  const answeredCount = index + (answer ? 1 : 0)
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
-      <header className="sticky top-0 z-20 -mx-4 border-b border-line/80 bg-ink/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex items-center justify-between gap-3">
+    <div>
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={session.questions.length}
+          aria-valuenow={answeredCount}
+          aria-label="Session progress"
+        >
+          <div className="progress-fill" style={{ width: `${progress}%` }} />
+        </div>
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Brand detail={`${index + 1} of ${session.questions.length}`} />
-          <div className="flex items-center gap-3">
-            <p className="font-mono text-sm text-muted" aria-label="Elapsed session time">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <p className="px-1 font-mono text-sm text-muted tabular-nums" aria-label="Elapsed session time">
               {formatDuration(now - startedAt)}
             </p>
             <button
@@ -158,128 +180,118 @@ export function SessionScreen({
                 if (answers.length === 0) onAbandon()
                 else finish(true)
               }}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:text-paper"
+              className="btn btn-quiet"
             >
               End
             </button>
           </div>
         </div>
-        <div
-          className="mt-3 h-1 overflow-hidden rounded-full bg-raised"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={session.questions.length}
-          aria-valuenow={index + (answer ? 1 : 0)}
-          aria-label="Session progress"
-        >
-          <div className="h-full bg-lime" style={{ width: `${progress}%` }} />
-        </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full border border-line bg-raised px-2.5 py-1 font-mono text-[11px] tracking-wide text-steel uppercase">
-          {LANGUAGE_LABEL[question.language]}
-        </span>
-        <span className="rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] tracking-wide text-copper uppercase" title={CATEGORY_LABEL[question.category]}>
-          {CATEGORY_SHORT[question.category]}
-        </span>
-        <span className="font-mono text-[11px] tracking-wide text-faint uppercase">
-          {DIFFICULTY_LABEL[question.difficulty]}
-        </span>
-      </div>
-
-      <h1 className="font-serif text-2xl leading-snug tracking-tight text-balance sm:text-3xl">
-        {question.prompt}
-      </h1>
-
-      <CodeBlock
-        key={`${question.id}:${hotLines.join(',')}`}
-        code={question.code}
-        language={question.language}
-        highlightLines={hotLines}
-      />
-
-      <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Answer choices">
-        {question.options.map((option, optionIndex) => {
-          const selectedIndex = answer?.selectedOptionIndex ?? pending?.index
-          const revealed = answer !== null
-          const isSelected = selectedIndex === optionIndex
-          const isCorrect = revealed && optionIndex === answer.feedback.correctOptionIndex
-          const isWrongPick = revealed && isSelected && !answer.feedback.isCorrect
-          const className = [
-            'flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left',
-            revealed && isCorrect
-              ? 'border-moss bg-moss/15'
-              : revealed && isWrongPick
-                ? 'border-coral bg-coral/10'
-                : isSelected
-                  ? 'border-lime bg-lime/10'
-                  : 'border-line bg-panel hover:border-faint',
-            revealed && !isCorrect && !isWrongPick ? 'opacity-60' : '',
-          ].join(' ')
-          return (
-            <button
-              key={option}
-              type="button"
-              disabled={locked}
-              onClick={() => choose(optionIndex)}
-              className={className}
-            >
-              <span className="mt-0.5 flex flex-col items-center">
-                <span className="font-mono text-xs text-lime">{LETTERS[optionIndex]}</span>
-                <span className="font-mono text-[10px] text-faint">{optionIndex + 1}</span>
-              </span>
-              <span className="text-sm leading-relaxed">{option}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {pending?.error ? (
-        <div className="flex flex-col gap-3">
-          <Banner message={pending.error} />
-          <button
-            type="button"
-            onClick={() => void submit(pending.index, pending.timeSpentMs)}
-            className="rounded-xl border border-lime px-4 py-3 text-sm font-semibold text-lime"
-          >
-            Retry this answer
-          </button>
-        </div>
-      ) : null}
-
-      {answer ? (
-        <div
-          ref={feedbackRef}
-          role="status"
-          className={`rounded-2xl border px-4 py-4 ${
-            answer.feedback.isCorrect ? 'border-moss/50 bg-moss/10' : 'border-coral/40 bg-coral/10'
-          }`}
-        >
-          <p className="font-semibold">{answer.feedback.isCorrect ? 'Correct' : 'Not quite'}</p>
-          <p className="mt-2 text-sm leading-relaxed text-paper">{answer.feedback.explanation}</p>
-          {!answer.feedback.isCorrect ? (
-            <p className="mt-3 text-sm text-muted">
-              The right answer is {LETTERS[answer.feedback.correctOptionIndex]}.{' '}
-              {question.options[answer.feedback.correctOptionIndex]}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={advance}
-            className="mt-4 rounded-xl bg-lime px-4 py-2.5 text-sm font-semibold text-ink"
-          >
-            {last ? 'See the recap' : 'Next question'}
-          </button>
-          <p className="mt-2 font-mono text-[11px] tracking-wide text-faint uppercase">
-            Enter to continue
-          </p>
-        </div>
-      ) : (
-        <p className="font-mono text-[11px] tracking-wide text-faint uppercase">
-          Keys 1–4 answer · Enter continues after feedback
+      <div key={question.id} className="stage-enter mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+          <span className="font-medium text-ink">{LANGUAGE_LABEL[question.language]}</span>
+          <span aria-hidden="true" className="text-faint">
+            ·
+          </span>
+          <span title={CATEGORY_LABEL[question.category]}>{CATEGORY_SHORT[question.category]}</span>
+          <span aria-hidden="true" className="text-faint">
+            ·
+          </span>
+          <span>{DIFFICULTY_LABEL[question.difficulty]}</span>
         </p>
-      )}
+
+        <h1 className="font-serif text-[1.65rem] leading-snug font-medium tracking-tight text-balance text-ink sm:text-[1.85rem]">
+          {question.prompt}
+        </h1>
+
+        <CodeBlock code={question.code} language={question.language} highlightLines={hotLines} />
+
+        <div className="grid gap-2" role="group" aria-label="Answer choices">
+          {question.options.map((option, optionIndex) => {
+            const selectedIndex = answer?.selectedOptionIndex ?? pending?.index
+            const revealed = answer !== null
+            const isSelected = selectedIndex === optionIndex
+            const isCorrect = revealed && optionIndex === answer.feedback.correctOptionIndex
+            const isWrongPick = revealed && isSelected && !answer.feedback.isCorrect
+            const state = isCorrect ? 'correct' : isWrongPick ? 'wrong' : revealed ? 'dim' : isSelected ? 'pending' : 'idle'
+            return (
+              <button
+                key={option}
+                type="button"
+                disabled={locked}
+                aria-keyshortcuts={String(optionIndex + 1)}
+                aria-label={`${LETTERS[optionIndex]}. ${option}`}
+                onClick={() => choose(optionIndex)}
+                className="choice"
+                data-state={state}
+              >
+                <span className="choice-mark" aria-hidden="true">
+                  {LETTERS[optionIndex]}
+                </span>
+                <span className="min-w-0 flex-1 text-sm leading-relaxed">{option}</span>
+                <span className="kbd" aria-hidden="true">
+                  {optionIndex + 1}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        {pending?.error ? (
+          <div className="flex flex-col gap-3">
+            <Banner message={pending.error} />
+            <button
+              type="button"
+              onClick={() => void submit(pending.index, pending.timeSpentMs)}
+              className="btn btn-secondary"
+            >
+              Retry this answer
+            </button>
+          </div>
+        ) : null}
+
+        {answer ? (
+          <div
+            ref={feedbackRef}
+            role="status"
+            data-result={answer.feedback.isCorrect ? 'correct' : 'wrong'}
+            className="feedback"
+          >
+            <p className={`font-semibold ${answer.feedback.isCorrect ? 'text-ok' : 'text-bad'}`}>
+              {answer.feedback.isCorrect ? 'Correct' : 'Not quite'}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-ink">{answer.feedback.explanation}</p>
+            {!answer.feedback.isCorrect ? (
+              <p className="mt-3 text-sm text-muted">
+                The right answer is {LETTERS[answer.feedback.correctOptionIndex]}.{' '}
+                {question.options[answer.feedback.correctOptionIndex]}
+              </p>
+            ) : null}
+            <button type="button" onClick={advance} aria-keyshortcuts="Enter" className="btn btn-primary mt-4">
+              {last ? 'See the recap' : 'Next question'}
+              <span className="kbd" aria-hidden="true">
+                Enter
+              </span>
+            </button>
+          </div>
+        ) : (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-faint">
+            <span className="inline-flex items-center gap-1" aria-hidden="true">
+              <span className="kbd">1</span>
+              <span className="kbd">2</span>
+              <span className="kbd">3</span>
+              <span className="kbd">4</span>
+            </span>
+            <span>to answer</span>
+            <span aria-hidden="true">·</span>
+            <span className="kbd" aria-hidden="true">
+              Enter
+            </span>
+            <span>to continue</span>
+          </p>
+        )}
+      </div>
     </div>
   )
 }
