@@ -4,6 +4,7 @@ import type { QuestionPublic } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
 import { CodeBlock } from '../components/CodeBlock.tsx'
 import { DiffCard } from '../components/DiffCard.tsx'
+import { RichText } from '../components/RichText.tsx'
 import { formatDuration, formatPercent } from '../lib/format.ts'
 import { LETTERS } from '../lib/labels.ts'
 import type { ReviewedAnswer, SessionReview } from '../lib/review.ts'
@@ -172,7 +173,9 @@ function ReviewCard({
           <span className="font-mono font-medium text-faint">{number}</span>
           <span className={missed ? 'text-bad' : 'text-ok'}>{missed ? 'Missed' : 'Correct'}</span>
         </p>
-        <h3 className="mt-1 text-sm leading-relaxed font-medium text-ink">{question.prompt}</h3>
+        <h3 className="mt-1 text-sm leading-relaxed font-medium text-ink">
+          <RichText text={question.prompt} />
+        </h3>
       </div>
       <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
         {question.kind === 'review-diff' ? (
@@ -197,9 +200,13 @@ function ReviewCard({
         )}
         <div>
           <p className="text-xs font-medium text-faint">Explanation</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink">{answer.feedback.explanation}</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink">
+            <RichText text={answer.feedback.explanation} />
+          </p>
         </div>
-        <p className="text-sm text-muted">{choiceSummary(question, answer)}</p>
+        <p className="text-sm text-muted">
+          <RichText text={choiceSummary(question, answer)} />
+        </p>
       </div>
     </article>
   )

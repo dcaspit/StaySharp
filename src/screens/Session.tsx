@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/index.ts'
 import type { CreateSessionRequest, CreateSessionResponse, QuestionFix, QuestionKind } from '../api/types.ts'
 import { questionKind } from '../api/types.ts'
-import { AskWhy } from '../components/AskWhy.tsx'
 import { Banner } from '../components/Banner.tsx'
 import { Brand } from '../components/Brand.tsx'
 import { CodeBlock } from '../components/CodeBlock.tsx'
@@ -12,6 +11,7 @@ import { TapLines } from '../components/TapLines.tsx'
 import { formatApiError } from '../lib/format.ts'
 import { CATEGORY_SHORT, LANGUAGE_LABEL, LETTERS } from '../lib/labels.ts'
 import type { ReviewedAnswer, SessionReview } from '../lib/review.ts'
+import { plainText } from '../lib/text.ts'
 import { useCodeWrap, useMediaQuery } from '../lib/viewport.ts'
 
 interface PendingSubmission {
@@ -187,7 +187,6 @@ export function SessionScreen({
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'Escape') {
         if (!narrow || !sheetOpen) return
-        if (document.querySelector('.ask-why[aria-expanded="true"]')) return
         event.preventDefault()
         setSheetOpen(false)
         return
@@ -238,8 +237,8 @@ export function SessionScreen({
   const prompt = (
     <>
       <p className="font-mono text-xs text-faint">Question {index + 1}</p>
-      <h1 className="font-serif text-[1.65rem] leading-snug font-medium tracking-tight text-balance text-ink sm:text-[1.7rem]">
-        {question.prompt}
+      <h1 className="prompt-text font-serif text-[1.65rem] leading-snug font-medium tracking-tight text-balance text-ink sm:text-[1.7rem]">
+        <RichText text={question.prompt} />
       </h1>
     </>
   )
@@ -465,7 +464,7 @@ export function SessionScreen({
                     type="button"
                     disabled={locked}
                     aria-keyshortcuts={String(optionIndex + 1)}
-                    aria-label={`${LETTERS[optionIndex]}. ${option}`}
+                    aria-label={`${LETTERS[optionIndex]}. ${plainText(option)}`}
                     onClick={() => choose(optionIndex)}
                     className="choice"
                     data-state={state}
@@ -474,7 +473,9 @@ export function SessionScreen({
                       {LETTERS[optionIndex]}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm leading-relaxed">{option}</span>
+                      <span className="block text-sm leading-relaxed">
+                        <RichText text={option} />
+                      </span>
                       {note ? (
                         <span className="choice-note">
                           <RichText text={note} />
@@ -514,8 +515,7 @@ export function SessionScreen({
             </div>
           ) : null}
 
-          <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-2">
-            <AskWhy />
+          <div className="mt-auto flex flex-wrap items-end justify-end gap-4 pt-2">
             {answer ? (
               <button type="button" onClick={advance} aria-keyshortcuts="Enter" className="btn btn-primary">
                 {last ? 'See the recap' : 'Next question'}
@@ -758,7 +758,9 @@ function DecisionButton({
     <button type="button" className={tone === 'approve' ? 'approve-card' : 'flag-card'} data-state={state} disabled={disabled} onClick={onClick}>
       {tone === 'approve' ? <CheckIcon /> : <FlagIcon />}
       <span className="min-w-0 flex-1">
-        <span className="block">{label}</span>
+        <span className="block">
+          <RichText text={label} />
+        </span>
         {note ? (
           <span className="choice-note">
             <RichText text={note} />

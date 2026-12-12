@@ -369,6 +369,28 @@
   color: var(--color-bad);
 }
 
+/* Inline code inside prose, prompts, and options. */
+.inline-code {
+  border-radius: 4px;
+  background: var(--color-fill);
+  padding: 0.05em 0.2em;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+
+/* In the serif prompt, mono at full size towers over the text. */
+.prompt-text .inline-code {
+  background: var(--color-code);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  padding: 0.02em 0.28em;
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  vertical-align: 0.08em;
+}
+
 .banner {
   border: 1px solid var(--color-bad-border);
   border-radius: 8px;
@@ -598,34 +620,6 @@
   color: var(--color-bad);
 }
 
-.ask-why {
-  border-bottom: 1px dashed var(--color-line-strong);
-  background: transparent;
-  padding: 0 0 1px;
-  color: var(--color-faint);
-  font-size: 0.875rem;
-}
-
-.ask-why:hover {
-  color: var(--color-ink);
-}
-
-.ask-pop {
-  position: absolute;
-  bottom: calc(100% + 0.55rem);
-  left: 0;
-  z-index: 5;
-  width: min(16rem, 70vw);
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  background: var(--color-surface);
-  padding: 0.7rem 0.8rem;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  box-shadow: 0 8px 24px -16px rgb(28 25 23 / 0.45);
-}
-
 .code-rows {
   padding: 0.7rem 0 0.85rem;
   color: #24292e;
@@ -723,7 +717,34 @@
 }
 
 .code-text {
+  position: relative;
   min-width: 0;
+  padding-left: calc(var(--indent, 0) * 1ch);
+}
+
+/* Leading whitespace sits under the padding so a copy keeps the indentation. */
+.code-indent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: transparent;
+  text-indent: 0;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* Wrapped lines hang two columns past the line's own indent. */
+.code-shell.is-wrapped .code-text {
+  padding-left: calc((var(--indent, 0) + 2) * 1ch);
+  text-indent: -2ch;
+}
+
+.code-row .code-gutter {
+  padding-right: 0.75rem;
+}
+
+.code-row[data-signed='true'] .code-gutter {
+  padding-right: 0.25rem;
 }
 
 .code-row.is-hot {
@@ -754,6 +775,10 @@
 .diff-row {
   grid-template-columns: 1.5rem minmax(0, 1fr);
   padding-left: 0.7rem;
+}
+
+.diff-row.is-hot {
+  animation: line-hot 340ms ease;
 }
 
 .diff-mark.is-add {
@@ -825,9 +850,13 @@
 }
 
 .approve-card {
-  border: 1px solid var(--color-ok-border);
-  color: var(--color-ok);
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-ink);
   font-size: 0.875rem;
+}
+
+.approve-card svg {
+  color: var(--color-ok);
 }
 
 .flag-card {
@@ -838,7 +867,9 @@
 
 .approve-card[data-state='correct'],
 .flag-card[data-state='correct'] {
+  border-color: var(--color-ok-border);
   background: var(--color-ok-bg);
+  color: var(--color-ok);
 }
 
 .approve-card[data-state='wrong'],
@@ -848,15 +879,16 @@
   color: var(--color-bad);
 }
 
+.approve-card[data-state='wrong'] svg {
+  color: inherit;
+}
+
 .approve-card[data-state='dim'],
 .flag-card[data-state='dim'] {
   opacity: 0.72;
 }
 
-.approve-card[data-state='pending'] {
-  background: var(--color-ok-bg);
-}
-
+.approve-card[data-state='pending'],
 .flag-card[data-state='pending'] {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
@@ -1140,7 +1172,7 @@ button.mastery-cell:hover {
   left: 50%;
   z-index: 2;
   transform: translateX(-50%);
-  animation: sun-cta-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 2s both;
+  animation: sun-cta-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .sun-start {
@@ -1158,7 +1190,7 @@ button.mastery-cell:hover {
   font-weight: 600;
   letter-spacing: 0.01em;
   box-shadow: 0 8px 24px -10px rgb(74 101 128 / 0.55);
-  animation: sun-invite 3.6s ease-in-out 2.8s infinite;
+  animation: sun-invite 3.6s ease-in-out 1.4s infinite;
 }
 
 .sun-start:hover:not(:disabled) {
@@ -1379,16 +1411,19 @@ button.mastery-cell:hover {
   }
 }
 
-@media (min-width: 1024px) {
-  .flag-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.touch-copy {
+  display: none;
 }
 
 @media (max-width: 1023px), (hover: none) {
   .kbd,
-  .key-hint {
+  .key-hint,
+  .key-copy {
     display: none;
+  }
+
+  .touch-copy {
+    display: inline;
   }
 
   .choice,

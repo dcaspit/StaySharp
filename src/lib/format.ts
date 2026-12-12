@@ -25,7 +25,15 @@ export function formatWhen(iso: string, now = new Date()): string {
 export function formatApiError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'NOT_ENOUGH_QUESTIONS') {
-      return "There aren't enough questions for that filter. Try adding a language or category."
+      const available = error.details?.available
+      const requested = error.details?.requested
+      if (typeof available === 'number' && typeof requested === 'number') {
+        if (available === 0) return 'No questions match these filters. Remove one to widen the set.'
+        const noun = available === 1 ? 'question matches' : 'questions match'
+        const shorter = available >= 5 && requested > 5 ? ' or choose 5 questions' : ''
+        return `Only ${available} ${noun} these filters, and this session needs ${requested}. Widen a filter${shorter}.`
+      }
+      return "There aren't enough questions for these filters. Widen a filter and try again."
     }
     return error.message
   }

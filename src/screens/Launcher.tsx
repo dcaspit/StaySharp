@@ -47,8 +47,6 @@ export function Launcher({
         </p>
       </header>
 
-      {error ? <Banner message={error} /> : null}
-
       <section className="panel p-4 sm:p-6">
         <h2 className="eyebrow">Session length</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -72,14 +70,6 @@ export function Launcher({
             )
           })}
         </div>
-
-        <button type="button" disabled={busy} onClick={onStart} className="btn btn-primary mt-4 w-full">
-          {busy ? 'Preparing your session…' : `Start ${count}-question session`}
-        </button>
-        <p className="mt-3 text-center text-xs leading-relaxed text-faint">
-          No login. Your streak and history stay in this browser.
-          {mode === 'http' ? ' Requests carry this browser’s client id.' : ''}
-        </p>
 
         <div className="mt-6 border-t border-line pt-6">
           <h2 className="eyebrow">Filters</h2>
@@ -167,7 +157,22 @@ export function Launcher({
           </fieldset>
 
           <p className="mt-4 text-sm leading-relaxed text-faint">
-            A narrow filter may return fewer than {count} questions.
+            If fewer than {count} questions match, you'll be asked to widen a filter.
+          </p>
+        </div>
+
+        <div className="mt-6 border-t border-line pt-6">
+          {error ? (
+            <div className="mb-4">
+              <Banner message={error} />
+            </div>
+          ) : null}
+          <button type="button" disabled={busy} onClick={onStart} className="btn btn-primary w-full">
+            {busy ? 'Preparing your session…' : `Start ${count}-question session`}
+          </button>
+          <p className="mt-3 text-center text-xs leading-relaxed text-faint">
+            No login. Your streak and history stay in this browser.
+            {mode === 'http' ? ' Requests carry this browser’s client id.' : ''}
           </p>
         </div>
       </section>
