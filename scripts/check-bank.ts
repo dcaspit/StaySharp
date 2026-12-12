@@ -3,6 +3,7 @@ import { BANK } from '../src/api/bank.ts'
 import { CLIENT_ID_HEADER, CLIENT_ID_STORAGE_KEY, MOCK_STATE_STORAGE_KEY, TIMEZONE_HEADER } from '../src/api/constants.ts'
 import { ApiError } from '../src/api/errors.ts'
 import { getOrCreateClientId } from '../src/api/http.ts'
+import { DAILY_EPOCH, DAILY_SIZE, dailyNumber, dailyQuestions, msUntilNextDay } from '../src/api/daily.ts'
 import { createMockApi } from '../src/api/mock.ts'
 import { resolveApiMode } from '../src/api/mode.ts'
 import { advanceInterval, applyReviewResult, readReviewQueue } from '../src/api/reviewQueue.ts'
@@ -522,4 +523,101 @@ const resetEntry = resetState.reviewQueue.find((entry) => entry.questionId === '
 assert.equal(resetEntry?.interval, '1d')
 assert.equal(resetState.answers.length, 2)
 
-console.log(`checked ${BANK.length} questions and the mock contract`)
+// Daily set: depends on the date alone, mixes formats, and does not repeat inside a cycle.
+assert.equal(dailyNumber(DAILY_EPOCH), 1)
+function addDays(day: string, count: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const utc = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + count))
+  return utc.toISOString().slice(0, 10)
+}
+assert.equal(dailyNumber(addDays(DAILY_EPOCH, 11)), 12)
+const firstDay = dailyQuestions(BANK, DAILY_EPOCH).map((question) => question.id)
+assert.deepEqual(dailyQuestions([...BANK].reverse(), DAILY_EPOCH).map((question) => question.id), firstDay)
+assert.equal(firstDay.length, DAILY_SIZE)
+const perCycle = Math.floor(BANK.length / DAILY_SIZE)
+for (let cycle = 0; cycle < 8; cycle += 1) {
+  const seen = new Set<string>()
+  for (let slot = 0; slot < perCycle; slot += 1) {
+    const day = addDays(DAILY_EPOCH, cycle * perCycle + slot)
+    const set = dailyQuestions(BANK, day)
+    assert.equal(set.length, DAILY_SIZE)
+    for (const question of set) {
+      assert.equal(seen.has(question.id), false, `${question.id} repeats inside cycle ${cycle}`)
+      seen.add(question.id)
+    }
+    const kinds = new Set(set.map((question) => question.kind ?? 'mcq'))
+    assert.ok(kinds.size >= 2, `${day} is a single format`)
+  }
+}
+// Any bank size of at least five works; the leftover questions rotate in on later cycles.
+for (const size of [5, 7, 13, 31, 103]) {
+  const fake = Array.from({ length: size }, (_, index) => ({
+    id: `f${index}`,
+    kind: index % 4 === 0 ? ('tap-line' as const) : index % 4 === 1 ? ('review-diff' as const) : undefined,
+  }))
+  const days = Math.floor(size / DAILY_SIZE)
+  const seen = new Set<string>()
+  for (let slot = 0; slot < days; slot += 1) {
+    for (const item of dailyQuestions(fake, addDays(DAILY_EPOCH, slot))) {
+      assert.equal(seen.has(item.id), false)
+      seen.add(item.id)
+    }
+  }
+}
+assert.throws(() => dailyQuestions(BANK.slice(0, 4), DAILY_EPOCH))
+const twoHoursBeforeMidnight = new Date('2026-12-11T06:00:00.000Z') // 22:00 in Los Angeles
+assert.equal(msUntilNextDay(twoHoursBeforeMidnight, zone), 2 * 60 * 60 * 1000)
+
+// The daily session is idempotent for the day, keeps no answer key, and survives a reload.
+const dailyKv = memoryKv()
+const dailyApi = createMockApi(dailyKv)
+const daily = await dailyApi.getDaily()
+assert.equal(daily.questions.length, DAILY_SIZE)
+assert.ok(daily.daily && daily.daily.number === dailyNumber(daily.daily.date))
+assert.deepEqual(daily.answers, [])
+for (const question of daily.questions) {
+  for (const key of ['correctOptionIndex', 'explanation', 'highlightLines', 'optionExplanations', 'fix', 'targetLines']) {
+    assert.equal(key in question, false, `daily payload leaks ${key}`)
+  }
+}
+assert.equal((await dailyApi.getDaily()).sessionId, daily.sessionId)
+const dailyFirst = daily.questions[0]
+assert.ok(dailyFirst)
+const firstAnswer = await dailyApi.submitAnswer(daily.sessionId, {
+  questionId: dailyFirst.id,
+  ...(dailyFirst.kind === 'tap-line' ? { selectedLine: 1 } : { selectedOptionIndex: 0 }),
+  timeSpentMs: 1200,
+})
+// A fresh mock over the same storage is a page reload.
+const reloaded = createMockApi(dailyKv)
+const resumed = await reloaded.getDaily()
+assert.equal(resumed.sessionId, daily.sessionId)
+assert.equal(resumed.answers.length, 1)
+assert.equal(resumed.answers[0]?.questionId, dailyFirst.id)
+assert.equal(resumed.answers[0]?.isCorrect, firstAnswer.isCorrect)
+assert.deepEqual((await reloaded.getSession(daily.sessionId)).answers, resumed.answers)
+for (const question of daily.questions.slice(1)) {
+  await reloaded.submitAnswer(daily.sessionId, {
+    questionId: question.id,
+    ...(question.kind === 'tap-line' ? { selectedLine: 1 } : { selectedOptionIndex: 0 }),
+    timeSpentMs: 1000,
+  })
+}
+const afterDaily = await reloaded.getStats()
+assert.equal(afterDaily.streak, 1)
+assert.equal(afterDaily.recentSessions[0]?.sessionId, daily.sessionId)
+assert.equal((await reloaded.getDaily()).answers.length, DAILY_SIZE)
+// Practice sessions resume too.
+const practice = await reloaded.createSession({ count: 5 })
+assert.equal((await createMockApi(dailyKv).getSession(practice.sessionId)).questions.length, 5)
+await assert.rejects(() => reloaded.getSession('ses_missing00'), (error: unknown) => {
+  assertError(error, 404, 'SESSION_NOT_FOUND')
+  return true
+})
+// A blob written before resumable sessions still loads, and a malformed liveSessions field is ignored.
+const oldKv = memoryKv({
+  'staysharp.mock.v1': JSON.stringify({ version: 1, answers: [], sessions: [], liveSessions: 'nope' }),
+})
+assert.equal((await createMockApi(oldKv).getDaily()).questions.length, DAILY_SIZE)
+
+console.log(`checked ${BANK.length} questions, the daily set, and the mock contract`)

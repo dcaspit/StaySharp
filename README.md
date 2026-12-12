@@ -55,27 +55,30 @@ The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `sr
 
 ## Using the app
 
-Today opens on a short welcome. Start begins a 5-question session. Practice is the launcher: pick 5 or 10 questions and, if you want, limit languages, categories, and formats (A–D choice, Tap the line, Review the diff). Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session. Streak is the record kept in this browser, including a language × category mastery map for the last 30 days.
+Today opens on the sun. Start begins **today's set**: 5 questions, the same for everyone on the same date, numbered from the launch date ("MorningDiff #12"). It changes at local midnight and no question repeats until the bank has been used up (6 days with the current 30 questions). There is one attempt per day: after finishing, Today shows the score, the time until the next set, and a link back to the recap.
+
+Practice is the launcher for extra sessions: pick 5 or 10 questions and, if you want, limit languages, categories, and formats (A–D choice, Tap the line, Review the diff). Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error beside the Start button instead of a short session. The filters are remembered in this browser. Streak is the record kept in this browser, including a language × category mastery map for the last 30 days.
+
+Every screen has its own URL (`/`, `/practice`, `/streak`, `/session/:id`, `/recap/:id`), so Back works and a reload returns to the same question. Leaving today's set midway keeps the answers; Today offers Resume.
 
 During a session:
 
-- `1`–`4` choose an option on desktop (A–D, or approve and the three flags). Those hints stay off touch screens.
-- Tap the line: arrow keys, Tab, Enter, or Space, then submit the highlighted line
-- `Enter` moves to the next question after feedback
-- Wrap on the code card soft-wraps long lines. It starts on under 1024px.
-- On a phone the answer sheet starts collapsed. Choose answer, Review PR, or the grab handle opens it; Hide, the scrim, a downward swipe, or Escape closes it again. Tap the line keeps Submit on that bar until you answer.
-- End asks first, then leaves a recap if at least one question was answered
-- After an answer, Original / Show fix can reveal a one-line diff when the question has one
+- On a phone the prompt, the code, and the options stack in one column. After an answer, the lines that explain it scroll into view and a slim bar at the bottom shows the verdict and Next.
+- On desktop the code stays pinned on the left and the options sit on the right. `1`–`4` choose an option (A–D, or approve and the three flags) and `Enter` moves on. Those hints stay off touch screens.
+- Tap the line: tap a line, then Submit. With a keyboard, the arrow keys step into and through the lines, `Enter` picks one, and `Enter` again submits it.
+- Wrap on the code card soft-wraps long lines with a hanging indent. It starts on under 1024px.
+- After an answer, Original / Show fix can reveal a one-line diff when the question has one.
+- Practice: End asks first, then shows a recap if at least one question was answered. Today's set: Leave saves your place.
 
-Feedback names the correct choice or line, explains it, and highlights the relevant lines. A miss in this browser is queued for tomorrow, then 3 days, then 7 days. The recap shows score, accuracy, elapsed time, that queue note when something was missed, a copyable result line, and every answered question.
+Feedback names the correct choice or line, explains it, and highlights the relevant lines. In practice sessions, a miss in this browser is queued for tomorrow, then 3 days, then 7 days. The recap shows score, accuracy, time, a copyable result line with the day number, and every answered question.
 
-A streak counts local days that include a **finished** session (every question answered). Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.
+A streak counts local days that include a **finished** session (every question answered), daily or practice. Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.
 
 ## Layout
 
 ```
 src/api/        typed client, mock bank, local stats
-src/screens/    today, practice, streak, session, recap
+src/screens/    today, practice, streak, session (split under session/), recap
 src/components/ code view and small chrome
 API_CONTRACT.md contract for the backend service
 ```

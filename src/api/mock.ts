@@ -1,12 +1,16 @@
 import { BANK, toPublic } from './bank.ts'
 import { ERROR_CODES } from './constants.ts'
+import { DAILY_SIZE, dailyNumber, dailyQuestions } from './daily.ts'
 import { ApiError, notEnoughMessage } from './errors.ts'
 import { applyReviewResult, isDue, readReviewQueue } from './reviewQueue.ts'
 import {
   browserTimeZone,
   buildStats,
+  calendarDay,
   weakCellKeys,
   type StoredAnswer,
+  type StoredLiveSession,
+  type StoredSelection,
   type StoredSession,
   type StoredState,
 } from './stats.ts'
@@ -15,24 +19,19 @@ import type {
   BankQuestion,
   CreateSessionResponse,
   MorningDiffApi,
+  RecordedAnswer,
+  SessionStateResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
 } from './types.ts'
 import { questionKind } from './types.ts'
 import { validateCreateSession, validateSubmitAnswer } from './validate.ts'
 
-interface StoredGrade {
-  selectedOptionIndex: number | null
-  selectedLine: number | null
-  timeSpentMs: number
-  response: SubmitAnswerResponse
-}
+/** Resumable sessions kept in storage. Older ones are dropped first. */
+const LIVE_SESSION_LIMIT = 40
+const LIVE_SESSION_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
 
-interface LiveSession {
-  id: string
-  questions: BankQuestion[]
-  grades: Map<string, StoredGrade>
-}
+const BANK_BY_ID = new Map(BANK.map((question) => [question.id, question]))
 
 function newSessionId(): string {
   const bytes = new Uint8Array(8)
@@ -108,7 +107,7 @@ function gradeOf(question: BankQuestion, body: SubmitAnswerRequest): SubmitAnswe
   }
 }
 
-function sameSelection(existing: StoredGrade, body: SubmitAnswerRequest): boolean {
+function sameSelection(existing: StoredSelection, body: SubmitAnswerRequest): boolean {
   if (body.selectedLine !== undefined) return existing.selectedLine === body.selectedLine
   return existing.selectedOptionIndex === body.selectedOptionIndex
 }
@@ -139,8 +138,87 @@ function defaultKv(): Kv {
   return localStorage
 }
 
+function isSelection(value: unknown): value is StoredSelection {
+  if (typeof value !== 'object' || value === null) return false
+  const row = value as Partial<StoredSelection>
+  return (
+    typeof row.questionId === 'string' &&
+    (row.selectedOptionIndex === null || typeof row.selectedOptionIndex === 'number') &&
+    (row.selectedLine === null || typeof row.selectedLine === 'number') &&
+    typeof row.timeSpentMs === 'number'
+  )
+}
+
+function isLiveSession(value: unknown): value is StoredLiveSession {
+  if (typeof value !== 'object' || value === null) return false
+  const row = value as Partial<StoredLiveSession>
+  return (
+    typeof row.sessionId === 'string' &&
+    typeof row.createdAt === 'string' &&
+    Array.isArray(row.questionIds) &&
+    row.questionIds.every((id) => typeof id === 'string' && BANK_BY_ID.has(id)) &&
+    Array.isArray(row.selections) &&
+    row.selections.every(isSelection)
+  )
+}
+
+/** Drops malformed rows and sessions whose questions left the bank. */
+function readLiveSessions(state: StoredState): StoredLiveSession[] {
+  return Array.isArray(state.liveSessions) ? state.liveSessions.filter(isLiveSession) : []
+}
+
+function pruneLiveSessions(sessions: StoredLiveSession[], now: Date): StoredLiveSession[] {
+  const cutoff = now.getTime() - LIVE_SESSION_MAX_AGE_MS
+  return sessions
+    .filter((session) => Date.parse(session.createdAt) >= cutoff)
+    .slice(-LIVE_SESSION_LIMIT)
+}
+
+function questionsOf(session: StoredLiveSession): BankQuestion[] {
+  return session.questionIds.map((id) => {
+    const question = BANK_BY_ID.get(id)
+    if (!question) throw new Error(`Question ${id} is no longer in the bank.`)
+    return question
+  })
+}
+
+function recorded(question: BankQuestion, selection: StoredSelection): RecordedAnswer {
+  const response = gradeOf(question, {
+    questionId: question.id,
+    timeSpentMs: selection.timeSpentMs,
+    ...(selection.selectedLine !== null
+      ? { selectedLine: selection.selectedLine }
+      : { selectedOptionIndex: selection.selectedOptionIndex ?? 0 }),
+  })
+  return {
+    ...response,
+    questionId: question.id,
+    ...(selection.selectedOptionIndex !== null ? { selectedOptionIndex: selection.selectedOptionIndex } : {}),
+    ...(selection.selectedLine !== null ? { selectedLine: selection.selectedLine } : {}),
+    timeSpentMs: selection.timeSpentMs,
+  }
+}
+
+function stateOf(session: StoredLiveSession): SessionStateResponse {
+  const questions = questionsOf(session)
+  const byId = new Map(questions.map((question) => [question.id, question]))
+  return {
+    sessionId: session.sessionId,
+    createdAt: session.createdAt,
+    questions: questions.map(toPublic),
+    answers: session.selections.flatMap((selection) => {
+      const question = byId.get(selection.questionId)
+      return question ? [recorded(question, selection)] : []
+    }),
+    ...(session.daily ? { daily: { ...session.daily } } : {}),
+  }
+}
+
 export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
-  const sessions = new Map<string, LiveSession>()
+  function store(state: StoredState, live: StoredLiveSession[], now: Date): void {
+    state.liveSessions = pruneLiveSessions(live, now)
+    saveState(kv, state)
+  }
 
   return {
     async createSession(request) {
@@ -163,9 +241,18 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
           { available: filtered.length, requested: body.count },
         )
       }
-      const questions = pickQuestions(filtered, body.count, loadState(kv), new Date())
+      const now = new Date()
+      const state = loadState(kv)
+      const questions = pickQuestions(filtered, body.count, state, now)
       const id = newSessionId()
-      sessions.set(id, { id, questions, grades: new Map() })
+      store(
+        state,
+        [
+          ...readLiveSessions(state),
+          { sessionId: id, createdAt: now.toISOString(), questionIds: questions.map((q) => q.id), selections: [] },
+        ],
+        now,
+      )
       const response: CreateSessionResponse = {
         sessionId: id,
         questions: questions.map(toPublic),
@@ -173,13 +260,42 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
       return response
     },
 
+    async getDaily() {
+      const now = new Date()
+      const date = calendarDay(now, browserTimeZone())
+      const state = loadState(kv)
+      const live = readLiveSessions(state)
+      const existing = live.find((session) => session.daily?.date === date)
+      if (existing) return stateOf(existing)
+      const questions = dailyQuestions(BANK, date)
+      if (questions.length !== DAILY_SIZE) throw new Error('The daily set is short.')
+      const session: StoredLiveSession = {
+        sessionId: newSessionId(),
+        createdAt: now.toISOString(),
+        questionIds: questions.map((question) => question.id),
+        selections: [],
+        daily: { number: dailyNumber(date), date },
+      }
+      store(state, [...live, session], now)
+      return stateOf(session)
+    },
+
+    async getSession(sessionId) {
+      const session = readLiveSessions(loadState(kv)).find((item) => item.sessionId === sessionId)
+      if (!session) throw new ApiError(404, ERROR_CODES.SESSION_NOT_FOUND, 'Session not found.')
+      return stateOf(session)
+    },
+
     async submitAnswer(sessionId, request) {
       const body = validateSubmitAnswer(request)
-      const session = sessions.get(sessionId)
+      const state = loadState(kv)
+      const live = readLiveSessions(state)
+      const session = live.find((item) => item.sessionId === sessionId)
       if (!session) {
         throw new ApiError(404, ERROR_CODES.SESSION_NOT_FOUND, 'Session not found.')
       }
-      const question = session.questions.find((item) => item.id === body.questionId)
+      const sessionQuestions = questionsOf(session)
+      const question = sessionQuestions.find((item) => item.id === body.questionId)
       if (!question) {
         throw new ApiError(
           404,
@@ -188,9 +304,11 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
         )
       }
 
-      const existing = session.grades.get(question.id)
+      const existing = session.selections.find((item) => item.questionId === question.id)
       if (existing) {
-        if (sameSelection(existing, body)) return copyResponse(existing.response)
+        const stored = recorded(question, existing)
+        const { questionId: _id, selectedOptionIndex: _index, selectedLine: _line, timeSpentMs: _time, ...grade } = stored
+        if (sameSelection(existing, body)) return copyResponse(grade)
         throw new ApiError(
           409,
           ERROR_CODES.ALREADY_ANSWERED,
@@ -200,23 +318,22 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
               ? { selectedOptionIndex: existing.selectedOptionIndex }
               : {}),
             ...(existing.selectedLine !== null ? { selectedLine: existing.selectedLine } : {}),
-            ...existing.response,
+            ...grade,
           },
         )
       }
 
       const response = gradeOf(question, body)
-      session.grades.set(question.id, {
+      session.selections.push({
+        questionId: question.id,
         selectedOptionIndex: body.selectedOptionIndex ?? null,
         selectedLine: body.selectedLine ?? null,
         timeSpentMs: body.timeSpentMs,
-        response,
       })
 
-      const state = loadState(kv)
       const answer: StoredAnswer = {
         questionId: question.id,
-        sessionId: session.id,
+        sessionId: session.sessionId,
         category: question.category,
         language: question.language,
         isCorrect: response.isCorrect,
@@ -225,20 +342,20 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
       }
       state.answers.push(answer)
 
-      if (session.grades.size === session.questions.length) {
-        const grades = session.questions.map((item) => {
-          const grade = session.grades.get(item.id)
-          if (!grade) throw new Error('Completed session is missing a grade.')
-          return grade
+      if (session.selections.length === sessionQuestions.length) {
+        const grades = sessionQuestions.map((item) => {
+          const selection = session.selections.find((row) => row.questionId === item.id)
+          if (!selection) throw new Error('Completed session is missing a grade.')
+          return recorded(item, selection)
         })
         const completed: StoredSession = {
-          sessionId: session.id,
+          sessionId: session.sessionId,
           completedAt: new Date().toISOString(),
-          questionCount: session.questions.length,
-          correctCount: grades.filter((grade) => grade.response.isCorrect).length,
+          questionCount: sessionQuestions.length,
+          correctCount: grades.filter((grade) => grade.isCorrect).length,
           elapsedMs: grades.reduce((sum, grade) => sum + grade.timeSpentMs, 0),
-          languages: unique(session.questions.map((item) => item.language)),
-          categories: unique(session.questions.map((item) => item.category)),
+          languages: unique(sessionQuestions.map((item) => item.language)),
+          categories: unique(sessionQuestions.map((item) => item.category)),
         }
         state.sessions.push(completed)
       }
@@ -254,7 +371,7 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
         state.reviewQueue = nextQueue
       }
 
-      saveState(kv, state)
+      store(state, live, reviewedAt)
       return copyResponse(response)
     },
 

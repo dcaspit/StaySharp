@@ -1,4 +1,7 @@
 import { useId } from 'react'
+import type { SessionStateResponse } from '../api/types.ts'
+import { dailyStatus } from '../lib/daily.ts'
+import { useNow } from '../lib/useNow.ts'
 import { Banner } from './Banner.tsx'
 
 const RAYS = Array.from({ length: 12 }, (_, index) => {
@@ -12,16 +15,30 @@ const RAYS = Array.from({ length: 12 }, (_, index) => {
 })
 
 export function SunHero({
+  daily,
   busy,
   error,
   onStart,
   className = '',
 }: {
+  daily: SessionStateResponse | null
   busy: boolean
   error: string | null
   onStart: () => void
   className?: string
 }) {
+  const now = useNow()
+  const status = dailyStatus(daily, now)
+  const label =
+    status.state === 'in-progress' ? 'Resume' : status.state === 'done' ? 'See your recap' : 'Start'
+  const note =
+    status.state === 'ready'
+      ? `MorningDiff #${status.number} · ${status.total} questions`
+      : status.state === 'in-progress'
+        ? `MorningDiff #${status.number} · ${status.answered} of ${status.total} answered`
+        : status.state === 'done'
+          ? `#${status.number} done · ${status.correct}/${status.total} · next set in ${status.nextIn}`
+          : null
   const rawId = useId().replace(/:/g, '')
   const sun = `${rawId}-sun`
   const halo = `${rawId}-halo`
@@ -110,9 +127,12 @@ export function SunHero({
           </g>
         </svg>
         <div className="sun-cta">
-          <button type="button" className="sun-start" disabled={busy} onClick={onStart}>
-            {busy ? 'Preparing…' : 'Start'}
+          <button type="button" className="sun-start" data-state={status.state} disabled={busy} onClick={onStart}>
+            {busy ? 'Preparing…' : label}
           </button>
+          <p className="sun-note" aria-live="polite">
+            {note ?? '\u00a0'}
+          </p>
         </div>
       </div>
       {error ? (

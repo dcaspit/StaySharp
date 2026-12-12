@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { apiMode } from '../api/index.ts'
 import type { QuestionPublic } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
-import { CodeBlock } from '../components/CodeBlock.tsx'
-import { DiffCard } from '../components/DiffCard.tsx'
+import { CodeView } from '../components/CodeView.tsx'
 import { RichText } from '../components/RichText.tsx'
 import { formatDuration, formatPercent } from '../lib/format.ts'
 import { LETTERS } from '../lib/labels.ts'
@@ -27,20 +26,25 @@ function resultLine(review: SessionReview): string {
     return [row.feedback.isCorrect ? '■' : '□']
   })
   const correct = review.answers.filter((answer) => answer.feedback.isCorrect).length
-  return `MorningDiff · ${correct}/${review.answers.length} · ${marks.join(' ')}`
+  const name = review.daily ? `MorningDiff #${review.daily.number}` : 'MorningDiff practice'
+  return `${name} · ${correct}/${review.answers.length} · ${marks.join(' ')}`
 }
 
 export function Recap({
   review,
   busy,
   error,
+  practiceCount,
   onAgain,
+  onPractice,
   onHome,
 }: {
   review: SessionReview
   busy: boolean
   error: string | null
+  practiceCount: number
   onAgain: () => void
+  onPractice: () => void
   onHome: () => void
 }) {
   const correct = review.answers.filter((answer) => answer.feedback.isCorrect).length
@@ -73,7 +77,13 @@ export function Recap({
       <header className="flex flex-col gap-6">
         <div className="flex items-end justify-between gap-6">
           <div>
-            <p className="text-sm font-medium text-faint">{review.endedEarly ? 'Session complete' : 'Done for today'}</p>
+            <p className="text-sm font-medium text-faint">
+              {review.daily
+                ? `MorningDiff #${review.daily.number}${review.endedEarly ? ' · in progress' : ' · done for today'}`
+                : review.endedEarly
+                  ? 'Practice · ended early'
+                  : 'Practice · complete'}
+            </p>
             <h1 className="mt-3 max-w-md font-serif text-3xl leading-snug font-medium tracking-tight text-balance text-ink sm:text-4xl">
               {encouragement(correct, answered)}
             </h1>
@@ -133,12 +143,25 @@ export function Recap({
       {error ? <Banner message={error} /> : null}
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <button type="button" disabled={busy} onClick={onAgain} className="btn btn-primary">
-          {busy ? 'Preparing your session…' : `Another ${review.request.count}`}
-        </button>
-        <button type="button" onClick={onHome} className="btn btn-secondary">
-          Back to start
-        </button>
+        {review.daily ? (
+          <>
+            <button type="button" onClick={onHome} className="btn btn-primary">
+              Back to Today
+            </button>
+            <button type="button" onClick={onPractice} className="btn btn-secondary">
+              Practice more
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={busy} onClick={onAgain} className="btn btn-primary">
+              {busy ? 'Preparing your session…' : `Another ${practiceCount}`}
+            </button>
+            <button type="button" onClick={onHome} className="btn btn-secondary">
+              Back to Today
+            </button>
+          </>
+        )}
       </div>
 
       <section className="flex flex-col gap-3">
@@ -178,26 +201,16 @@ function ReviewCard({
         </h3>
       </div>
       <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
-        {question.kind === 'review-diff' ? (
-          <DiffCard
-            code={question.code}
-            language={question.language}
-            header={question.diffHeader}
-            lines={question.diffLines}
-            wrap={wrap}
-            onWrapChange={setWrap}
-            highlightLines={answer.feedback.highlightLines}
-          />
-        ) : (
-          <CodeBlock
-            code={question.code}
-            language={question.language}
-            highlightLines={answer.feedback.highlightLines}
-            fix={question.kind === 'tap-line' ? answer.feedback.fix : null}
-            wrap={wrap}
-            onWrapChange={setWrap}
-          />
-        )}
+        <CodeView
+          code={question.code}
+          language={question.language}
+          header={question.kind === 'review-diff' ? question.diffHeader : undefined}
+          diff={question.kind === 'review-diff' ? question.diffLines : undefined}
+          highlightLines={answer.feedback.highlightLines}
+          fix={question.kind === 'tap-line' ? (answer.feedback.fix ?? null) : null}
+          wrap={wrap}
+          onWrapChange={setWrap}
+        />
         <div>
           <p className="text-xs font-medium text-faint">Explanation</p>
           <p className="mt-1 text-sm leading-relaxed text-ink">

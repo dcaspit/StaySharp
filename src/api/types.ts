@@ -85,6 +85,36 @@ export interface CreateSessionResponse {
   questions: QuestionPublic[]
 }
 
+/** Which daily set a session is. `date` is the client's civil day, `YYYY-MM-DD`. */
+export interface DailyInfo {
+  /** Day #1 is the launch date. Shown as "MorningDiff #12". */
+  number: number
+  date: string
+}
+
+/** An accepted answer, as stored by the server: the selection plus its grade. */
+export interface RecordedAnswer extends SubmitAnswerResponse {
+  questionId: string
+  /** Present for `mcq` and `review-diff`. */
+  selectedOptionIndex?: number
+  /** Present for `tap-line`. */
+  selectedLine?: number
+  timeSpentMs: number
+}
+
+/**
+ * A session with everything answered so far. Returned by `GET /api/daily` and
+ * `GET /api/sessions/:sessionId`, so a reload can resume where it left off.
+ * Grades appear only for questions that already have an accepted answer.
+ */
+export interface SessionStateResponse extends CreateSessionResponse {
+  createdAt: string
+  /** In the order they were accepted. */
+  answers: RecordedAnswer[]
+  /** Present only on a daily session. */
+  daily?: DailyInfo
+}
+
 export interface SubmitAnswerRequest {
   questionId: string
   /**
@@ -197,6 +227,9 @@ export interface ErrorBody {
 
 export interface MorningDiffApi {
   createSession(request: CreateSessionRequest): Promise<CreateSessionResponse>
+  /** Today's daily set for this client, created on first call. Idempotent for the day. */
+  getDaily(): Promise<SessionStateResponse>
+  getSession(sessionId: string): Promise<SessionStateResponse>
   submitAnswer(sessionId: string, request: SubmitAnswerRequest): Promise<SubmitAnswerResponse>
   getStats(): Promise<StatsResponse>
 }

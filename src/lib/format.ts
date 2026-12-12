@@ -40,3 +40,13 @@ export function formatApiError(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
   return 'Something went wrong. Try again.'
 }
+
+/** "5h 12m", "12m", or "under a minute". */
+export function formatCountdown(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 1) return 'under a minute'
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return `${rest}m`
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`
+}

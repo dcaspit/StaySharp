@@ -1,48 +1,56 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, apiMode } from './api/index.ts'
-import type {
-  Category,
-  CreateSessionRequest,
-  CreateSessionResponse,
-  Language,
-  QuestionKind,
-  SessionLength,
-  StatsResponse,
-} from './api/types.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, api, apiMode } from './api/index.ts'
+import { msUntilNextDay } from './api/daily.ts'
+import { browserTimeZone, calendarDay } from './api/stats.ts'
+import type { RecordedAnswer, SessionStateResponse, StatsResponse } from './api/types.ts'
+import { Banner } from './components/Banner.tsx'
 import { PRODUCT_NAME } from './components/Brand.tsx'
 import { SunHero } from './components/SunHero.tsx'
-import { TopNav, type AppTab } from './components/TopNav.tsx'
+import { TopNav } from './components/TopNav.tsx'
 import { formatApiError } from './lib/format.ts'
-import type { SessionReview } from './lib/review.ts'
+import { loadFilters, saveFilters, type PracticeFilters } from './lib/prefs.ts'
+import { isComplete, reviewOf } from './lib/review.ts'
+import { navigate, useRoute, type Route } from './lib/router.ts'
 import { Landing } from './screens/Landing.tsx'
 import { Launcher } from './screens/Launcher.tsx'
 import { Recap } from './screens/Recap.tsx'
-import { SessionScreen } from './screens/Session.tsx'
+import { SessionScreen } from './screens/session/SessionScreen.tsx'
 import { StreakScreen } from './screens/Streak.tsx'
 
-type View =
-  | { name: 'tabs' }
-  | {
-      name: 'session'
-      session: CreateSessionResponse
-      request: CreateSessionRequest
-      startedAt: number
-      drill: boolean
-      returnTab: AppTab
-    }
-  | { name: 'recap'; review: SessionReview }
+const TITLES: Record<Route['name'], string> = {
+  today: PRODUCT_NAME,
+  practice: `${PRODUCT_NAME} · Practice`,
+  streak: `${PRODUCT_NAME} · Streak`,
+  session: `${PRODUCT_NAME} · Session`,
+  recap: `${PRODUCT_NAME} · Recap`,
+}
 
 export default function App() {
-  const [view, setView] = useState<View>({ name: 'tabs' })
-  const [tab, setTab] = useState<AppTab>('today')
+  const { route, known } = useRoute()
   const [stats, setStats] = useState<StatsResponse | null>(null)
   const [statsError, setStatsError] = useState<string | null>(null)
+  const [daily, setDaily] = useState<SessionStateResponse | null>(null)
+  const [dailyError, setDailyError] = useState<string | null>(null)
+  const [sessions, setSessions] = useState<Record<string, SessionStateResponse>>({})
+  const [filters, setFilterState] = useState<PracticeFilters>(loadFilters)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [count, setCount] = useState<SessionLength>(5)
-  const [languages, setLanguages] = useState<Language[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [formats, setFormats] = useState<QuestionKind[]>([])
+  // An error belongs to the screen it happened on, so moving on clears it.
+  const [failure, setFailure] = useState<{ path: string; message: string } | null>(null)
+  const error = failure && failure.path === window.location.pathname ? failure.message : null
+  const setError = useCallback((message: string | null) => {
+    setFailure(message ? { path: window.location.pathname, message } : null)
+  }, [])
+
+  const remember = useCallback((session: SessionStateResponse) => {
+    setSessions((current) => ({ ...current, [session.sessionId]: session }))
+    if (session.daily) {
+      setDaily((current) =>
+        !current || current.sessionId === session.sessionId || current.daily?.date !== session.daily?.date
+          ? session
+          : current,
+      )
+    }
+  }, [])
 
   const refreshStats = useCallback(() => {
     return api.getStats().then(
@@ -50,68 +58,91 @@ export default function App() {
         setStats(next)
         setStatsError(null)
       },
-      (cause: unknown) => {
-        setStatsError(formatApiError(cause))
-      },
+      (cause: unknown) => setStatsError(formatApiError(cause)),
     )
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
-    void api.getStats().then(
+  const loadDaily = useCallback(() => {
+    return api.getDaily().then(
       (next) => {
-        if (cancelled) return
-        setStats(next)
-        setStatsError(null)
+        remember(next)
+        setDaily(next)
+        setDailyError(null)
+        return next
       },
       (cause: unknown) => {
-        if (cancelled) return
-        setStatsError(formatApiError(cause))
+        setDailyError(formatApiError(cause))
+        return null
       },
     )
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  }, [remember])
 
   useEffect(() => {
-    const title =
-      view.name === 'session'
-        ? `${PRODUCT_NAME} · Session`
-        : view.name === 'recap'
-          ? `${PRODUCT_NAME} · Recap`
-          : tab === 'practice'
-            ? `${PRODUCT_NAME} · Practice`
-            : tab === 'streak'
-              ? `${PRODUCT_NAME} · Streak`
-              : PRODUCT_NAME
-    document.title = title
-    window.scrollTo(0, 0)
-  }, [view, tab])
+    void refreshStats()
+    void loadDaily()
+  }, [loadDaily, refreshStats])
 
-  function selectTab(next: AppTab) {
-    setError(null)
-    setTab(next)
-    setView({ name: 'tabs' })
-  }
-
-  function openPractice(filter?: { languages?: Language[]; categories?: Category[] }) {
-    if (filter) {
-      setLanguages(filter.languages ?? [])
-      setCategories(filter.categories ?? [])
-      setFormats([])
+  // A new set at local midnight. Also catch a tab that slept through it.
+  useEffect(() => {
+    const zone = browserTimeZone()
+    const timer = window.setTimeout(() => {
+      void loadDaily()
+      void refreshStats()
+    }, msUntilNextDay(new Date(), zone) + 500)
+    function onVisible() {
+      if (document.visibilityState !== 'visible' || !daily?.daily) return
+      if (calendarDay(new Date(), zone) !== daily.daily.date) {
+        void loadDaily()
+        void refreshStats()
+      }
     }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [daily, loadDaily, refreshStats])
+
+  useEffect(() => {
+    if (!known) navigate({ name: 'today' }, { replace: true })
+  }, [known])
+
+  useEffect(() => {
+    document.title = TITLES[route.name]
+    if (route.name !== 'session') window.scrollTo(0, 0)
+  }, [route])
+
+  function setFilters(next: PracticeFilters) {
     setError(null)
-    setTab('practice')
-    setView({ name: 'tabs' })
+    setFilterState(next)
+    saveFilters(next)
   }
 
-  async function start(request: CreateSessionRequest, drill: boolean, returnTab: AppTab) {
+  async function startDaily() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const current = daily ?? (await loadDaily())
+    setBusy(false)
+    if (!current) {
+      setError(dailyError ?? "Today's set could not be loaded. Try again.")
+      return
+    }
+    navigate({ name: isComplete(current) ? 'recap' : 'session', id: current.sessionId })
+  }
+
+  async function startPractice() {
     setBusy(true)
     setError(null)
     try {
-      const session = await api.createSession(request)
-      setView({ name: 'session', session, request, startedAt: Date.now(), drill, returnTab })
+      const created = await api.createSession({
+        count: filters.count,
+        ...(filters.languages.length > 0 ? { languages: filters.languages } : {}),
+        ...(filters.categories.length > 0 ? { categories: filters.categories } : {}),
+        ...(filters.formats.length > 0 ? { formats: filters.formats } : {}),
+      })
+      remember({ ...created, createdAt: new Date().toISOString(), answers: [] })
+      navigate({ name: 'session', id: created.sessionId })
     } catch (cause) {
       setError(formatApiError(cause))
     } finally {
@@ -119,100 +150,191 @@ export default function App() {
     }
   }
 
-  function startToday() {
-    setTab('today')
-    void start({ count: 5 }, true, 'today')
+  function openPractice(filter: Partial<PracticeFilters>) {
+    setFilters({ ...filters, languages: [], categories: [], formats: [], ...filter })
+    navigate({ name: 'practice' })
   }
 
-  function startPractice() {
-    void start(
-      {
-        count,
-        ...(languages.length > 0 ? { languages } : {}),
-        ...(categories.length > 0 ? { categories } : {}),
-        ...(formats.length > 0 ? { formats } : {}),
-      },
-      false,
-      'practice',
+  const recordAnswer = useCallback(
+    (sessionId: string, answer: RecordedAnswer) => {
+      setSessions((current) => {
+        const session = current[sessionId]
+        if (!session) return current
+        const next = { ...session, answers: [...session.answers, answer] }
+        if (next.daily) setDaily((today) => (today?.sessionId === sessionId ? next : today))
+        return { ...current, [sessionId]: next }
+      })
+    },
+    [],
+  )
+
+  if (route.name === 'session' || route.name === 'recap') {
+    return (
+      <SessionLoader key={`${route.name}:${route.id}`} id={route.id} cached={sessions[route.id]} onLoad={remember}>
+        {(session) =>
+          route.name === 'session' ? (
+            <SessionScreen
+              session={session}
+              onAnswer={(answer) => recordAnswer(session.sessionId, answer)}
+              onFinish={() => {
+                void refreshStats()
+                navigate({ name: 'recap', id: session.sessionId }, { replace: true })
+              }}
+              onLeave={() => {
+                void refreshStats()
+                navigate({ name: session.daily ? 'today' : 'practice' })
+              }}
+            />
+          ) : (
+            <>
+              <TopNav active={undefined} />
+              <Recap
+                review={reviewOf(session)}
+                busy={busy}
+                error={error}
+                practiceCount={filters.count}
+                onAgain={() => void startPractice()}
+                onPractice={() => navigate({ name: 'practice' })}
+                onHome={() => navigate({ name: 'today' })}
+              />
+            </>
+          )
+        }
+      </SessionLoader>
     )
   }
 
-  const showNav = view.name !== 'session'
+  if (route.name === 'today') {
+    return (
+      <>
+        <div className="flex min-h-dvh flex-col">
+          <TopNav active="today" />
+          <SunHero
+            daily={daily}
+            busy={busy}
+            error={error ?? (daily ? null : dailyError)}
+            onStart={() => void startDaily()}
+            className="min-h-0 flex-1"
+          />
+        </div>
+        <Landing busy={busy} onStart={() => void startDaily()} onFilter={openPractice} />
+      </>
+    )
+  }
 
   return (
     <>
-      {view.name === 'tabs' && tab === 'today' ? (
-        <div className="flex min-h-dvh flex-col">
-          <TopNav active="today" onSelect={selectTab} />
-          <SunHero busy={busy} error={error} onStart={startToday} className="min-h-0 flex-1" />
-        </div>
-      ) : null}
-      {view.name === 'tabs' && tab === 'today' ? (
-        <Landing busy={busy} onStart={startToday} onFilter={openPractice} />
-      ) : null}
-
-      {showNav && !(view.name === 'tabs' && tab === 'today') ? (
-        <TopNav active={view.name === 'tabs' ? tab : undefined} onSelect={selectTab} />
-      ) : null}
-
-      {view.name === 'tabs' && tab === 'practice' ? (
+      <TopNav active={route.name} />
+      {route.name === 'practice' ? (
         <Launcher
-          count={count}
-          languages={languages}
-          categories={categories}
-          formats={formats}
+          filters={filters}
           mode={apiMode}
           busy={busy}
           error={error}
-          onCount={setCount}
-          onLanguages={setLanguages}
-          onCategories={setCategories}
-          onFormats={setFormats}
-          onStart={startPractice}
-          onEdit={() => setError(null)}
+          onChange={setFilters}
+          onStart={() => void startPractice()}
         />
-      ) : null}
-
-      {view.name === 'tabs' && tab === 'streak' ? (
+      ) : (
         <StreakScreen
           stats={stats}
           statsError={statsError}
           busy={busy}
-          onStart={startToday}
+          onStart={() => void startDaily()}
           onPractice={(language, category) => openPractice({ languages: [language], categories: [category] })}
           onRetry={refreshStats}
         />
-      ) : null}
+      )}
+    </>
+  )
+}
 
-      {view.name === 'session' ? (
-        <SessionScreen
-          session={view.session}
-          request={view.request}
-          startedAt={view.startedAt}
-          drill={view.drill}
-          onAbandon={() => {
-            setError(null)
-            setTab(view.returnTab)
-            setView({ name: 'tabs' })
-            void refreshStats()
-          }}
-          onComplete={(review) => {
-            setError(null)
-            setView({ name: 'recap', review })
-            void refreshStats()
-          }}
-        />
-      ) : null}
+const MISSING = 'missing'
 
-      {view.name === 'recap' ? (
-        <Recap
-          review={view.review}
-          busy={busy}
-          error={error}
-          onHome={() => selectTab('today')}
-          onAgain={() => void start(view.review.request, view.review.drill, view.review.drill ? 'today' : 'practice')}
-        />
-      ) : null}
+/** Shows a session from memory, or fetches it after a reload or from a shared link. */
+function SessionLoader({
+  id,
+  cached,
+  onLoad,
+  children,
+}: {
+  id: string
+  cached: SessionStateResponse | undefined
+  onLoad: (session: SessionStateResponse) => void
+  children: (session: SessionStateResponse) => React.ReactNode
+}) {
+  const [failure, setFailure] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const hasCache = cached !== undefined
+  const onLoadRef = useRef(onLoad)
+  useEffect(() => {
+    onLoadRef.current = onLoad
+  }, [onLoad])
+
+  useEffect(() => {
+    if (hasCache) return
+    let cancelled = false
+    api.getSession(id).then(
+      (session) => {
+        if (!cancelled) onLoadRef.current(session)
+      },
+      (cause: unknown) => {
+        if (cancelled) return
+        const missing = cause instanceof ApiError && cause.code === 'SESSION_NOT_FOUND'
+        setFailure(missing ? MISSING : formatApiError(cause))
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [attempt, hasCache, id])
+
+  // When a session is opened, a finished one goes to its recap and an unanswered one has no recap.
+  // Checked once per mount, so the last answer of a live session still shows its reveal.
+  const route = useRoute().route
+  const checked = useRef(false)
+  useEffect(() => {
+    if (!cached || checked.current) return
+    checked.current = true
+    if (route.name === 'session' && isComplete(cached)) navigate({ name: 'recap', id }, { replace: true })
+    if (route.name === 'recap' && cached.answers.length === 0) navigate({ name: 'session', id }, { replace: true })
+  }, [cached, id, route.name])
+
+  if (cached) return children(cached)
+  return (
+    <>
+      <TopNav active={undefined} />
+      <div className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 px-5 py-14 sm:px-8">
+        {failure ? (
+          <>
+            <Banner
+              message={
+                failure === MISSING
+                  ? 'That session is not in this browser any more.'
+                  : `That session could not be loaded. ${failure}`
+              }
+            />
+            <div className="flex gap-3">
+              {failure === MISSING ? null : (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setFailure(null)
+                    setAttempt((count) => count + 1)
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+              <button type="button" className="btn btn-primary" onClick={() => navigate({ name: 'today' })}>
+                Go to Today
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Loading your session…</p>
+        )}
+      </div>
     </>
   )
 }
