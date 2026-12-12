@@ -5,7 +5,7 @@ import { ApiError } from '../src/api/errors.ts'
 import { getOrCreateClientId } from '../src/api/http.ts'
 import { createMockApi } from '../src/api/mock.ts'
 import { resolveApiMode } from '../src/api/mode.ts'
-import { accuracyRatio, calendarDay, computeStreak, previousDay } from '../src/api/stats.ts'
+import { accuracyRatio, analyzeStreak, calendarDay, computeStreak, previousDay } from '../src/api/stats.ts'
 import { memoryKv } from '../src/api/storage.ts'
 import { isUuid, isValidTimeZone } from '../src/api/validate.ts'
 
@@ -29,15 +29,38 @@ assert.equal(previousDay('2024-03-01'), '2024-02-29')
 assert.equal(computeStreak([], now, zone), 0)
 assert.equal(computeStreak(['2026-12-11T18:00:00.000Z'], now, zone), 1)
 assert.equal(computeStreak(['2026-12-10T20:00:00.000Z'], now, zone), 1)
-assert.equal(computeStreak(['2026-12-09T20:00:00.000Z'], now, zone), 0)
+// Thursday is the one missed day; Friday (today) is not a miss yet, so the Wednesday session stays.
+assert.equal(computeStreak(['2026-12-09T20:00:00.000Z'], now, zone), 1)
 assert.equal(
   computeStreak(['2026-12-11T18:00:00.000Z', '2026-12-10T20:00:00.000Z'], now, zone),
   2,
 )
+// One missed day in the ISO week (Thursday) keeps Friday and Wednesday in the streak.
 assert.equal(
   computeStreak(['2026-12-11T18:00:00.000Z', '2026-12-09T20:00:00.000Z'], now, zone),
+  2,
+)
+const bridged = analyzeStreak(
+  ['2026-12-11T18:00:00.000Z', '2026-12-09T20:00:00.000Z'],
+  now,
+  zone,
+)
+assert.equal(bridged.streak, 2)
+assert.deepEqual(bridged.graceDays, ['2026-12-10'])
+assert.equal(bridged.graceUsedThisWeek, true)
+// Two missed days in the same ISO week end the walk. Friday still counts; Monday does not.
+assert.equal(
+  computeStreak(['2026-12-11T18:00:00.000Z', '2026-12-07T20:00:00.000Z'], now, zone),
   1,
 )
+// Tuesday only, now Friday: Wednesday and Thursday are two misses, so the streak resets.
+assert.equal(computeStreak(['2026-12-08T20:00:00.000Z'], now, zone), 0)
+// A forgiven Sunday belongs to the previous ISO week and does not spend this week's grace.
+const monday = new Date('2026-12-14T18:00:00.000Z')
+const priorWeek = analyzeStreak(['2026-12-12T20:00:00.000Z'], monday, zone)
+assert.equal(priorWeek.streak, 1)
+assert.equal(priorWeek.graceUsedThisWeek, false)
+assert.deepEqual(priorWeek.graceDays, ['2026-12-13'])
 assert.equal(accuracyRatio(0, 0), 0)
 assert.equal(accuracyRatio(1, 3), 0.3333)
 assert.equal(accuracyRatio(2, 3), 0.6667)
@@ -106,6 +129,8 @@ for (const question of session.questions) {
   assert.equal(JSON.stringify(question).includes('"correctOptionIndex"'), false)
   assert.equal('explanation' in question, false)
   assert.equal('highlightLines' in question, false)
+  assert.equal('optionExplanations' in question, false)
+  assert.equal('fix' in question, false)
 }
 
 const first = session.questions[0]
@@ -123,6 +148,9 @@ assert.equal(wrong.isCorrect, false)
 assert.equal(wrong.correctOptionIndex, source.correctOptionIndex)
 assert.ok(wrong.explanation.length > 0)
 assert.deepEqual([...wrong.highlightLines], [...source.highlightLines])
+assert.ok(source.optionExplanations)
+assert.deepEqual(wrong.optionExplanations, source.optionExplanations)
+assert.deepEqual(wrong.fix, source.fix)
 
 const replay = await api.submitAnswer(session.sessionId, {
   questionId: first.id,

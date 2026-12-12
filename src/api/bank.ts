@@ -35,6 +35,25 @@ function assertBank(questions: readonly BankQuestion[]): void {
       seen.add(line)
       previous = line
     }
+    if (!question.optionExplanations || !question.fix) {
+      throw new Error(`${question.id} needs optionExplanations and a fix.`)
+    }
+    for (const letter of ['A', 'B', 'C', 'D']) {
+      const note = question.optionExplanations[letter]
+      if (typeof note !== 'string' || note.trim() === '') {
+        throw new Error(`${question.id} is missing an explanation for ${letter}.`)
+      }
+    }
+    const fixLine = question.fix.removeLine
+    if (!Number.isInteger(fixLine) || fixLine < 1 || fixLine > rowCount) {
+      throw new Error(`${question.id} fix removeLine ${fixLine} is outside 1–${rowCount}.`)
+    }
+    if (question.fix.replacement.trim() === '' || question.fix.replacement.includes('\n')) {
+      throw new Error(`${question.id} fix replacement must be a single non-empty line.`)
+    }
+    if (question.fix.note.trim() === '') {
+      throw new Error(`${question.id} fix needs a note.`)
+    }
   }
   for (const language of LANGUAGES) {
     if (!questions.some((question) => question.language === language)) {
@@ -48,7 +67,7 @@ function assertBank(questions: readonly BankQuestion[]): void {
   }
 }
 
-export const BANK: readonly BankQuestion[] = [
+const QUESTIONS: readonly BankQuestion[] = [
   {
     id: 'q_ts_microtasks',
     language: 'typescript',
@@ -639,6 +658,284 @@ export const BANK: readonly BankQuestion[] = [
     highlightLines: [3, 4, 5],
   },
 ]
+
+const NOTES: Record<
+  string,
+  { optionExplanations: Record<string, string>; fix: BankQuestion['fix'] }
+> = {
+  q_ts_microtasks: {
+    optionExplanations: {
+      A: 'C and A run first, the await queues B, and D is queued after that, so B logs before D.',
+      B: 'B does not run before E. The await yields, and E runs while the stack is still clearing.',
+      C: 'A is not first. `logs.push("C")` runs before `run()` is called.',
+      D: 'A runs before E, inside the synchronous start of `run()`.',
+    },
+    fix: {
+      removeLine: 5,
+      replacement: '  await Promise.resolve(); // rest of run is a microtask',
+      note: 'Awaiting a resolved promise queues B. It does not run inline before E.',
+    },
+  },
+  q_ts_foreach_async: {
+    optionExplanations: {
+      A: '`forEach` starts the async callbacks and drops the promises, so `return` runs while `results` is still empty.',
+      B: 'An async callback is legal. `forEach` does not throw, and it does not wait.',
+      C: '`const` blocks reassignment, not `push`. The array can still grow.',
+      D: '`fetchUser` is called with one id. The bug is the missing await, not the argument.',
+    },
+    fix: {
+      removeLine: 11,
+      replacement: '  for (const id of ids) {',
+      note: '`for...of` can await each user. `forEach` ignores the promise it gets back.',
+    },
+  },
+  q_ts_unique_includes: {
+    optionExplanations: {
+      A: '`includes` walks every id already kept, so n distinct ids cost about n² comparisons.',
+      B: 'The sort is not the dominant cost, and instability would not reorder unique numbers.',
+      C: '`a - b` is fine for these ids. The extra passes are inside `includes`.',
+      D: '`push` is amortized constant time. The quadratic work is the scan.',
+    },
+    fix: {
+      removeLine: 4,
+      replacement: '    if (seen.add(n)) out.push(n);',
+      note: 'A `Set` records seen ids in expected linear time. `includes` rescans the prefix.',
+    },
+  },
+  q_ts_checkout_gateway: {
+    optionExplanations: {
+      A: 'A `PaymentGateway` port keeps `charge` closed. Each provider is an adapter registered outside.',
+      B: 'Another branch is another edit to `charge`. That is the modification this change is meant to avoid.',
+      C: '`any` hides the mismatch and still leaves every SDK call inside `CheckoutService`.',
+      D: '`Order` should not know how Stripe and Adyen are called.',
+    },
+    fix: {
+      removeLine: 3,
+      replacement: '    return this.gateway.charge(order);',
+      note: 'Depend on a port. Register each provider adapter outside `CheckoutService`.',
+    },
+  },
+  q_py_mutable_default: {
+    optionExplanations: {
+      A: 'The default list is created once, so `second` is that same list with both tags.',
+      B: 'The default is not rebuilt on each call. Both calls share one list.',
+      C: 'The second call appends. It does not return the first result unchanged.',
+      D: 'A list is a legal default. The surprise is that it is shared, not that it is rejected.',
+    },
+    fix: {
+      removeLine: 1,
+      replacement: 'def add_tag(item, tags=None):',
+      note: 'Create the list inside the function when `tags` is `None`. The default is built once.',
+    },
+  },
+  q_py_loop_closure: {
+    optionExplanations: {
+      A: 'Each lambda reads the name `i` after the loop, and the loop leaves `i` at 2.',
+      B: 'The lambdas did not capture 0, 1, and 2. They captured the variable.',
+      C: '`range(3)` stops at 2. It never assigns 3.',
+      D: 'The final value is 2, not 0.',
+    },
+    fix: {
+      removeLine: 3,
+      replacement: '    funcs.append(lambda i=i: i)',
+      note: 'The default argument binds this iteration. A bare lambda reads `i` later.',
+    },
+  },
+  q_py_gather_order: {
+    optionExplanations: {
+      A: 'One thread runs `a` until it awaits, then `b` until it awaits, then each continuation.',
+      B: '`gather` starts both workers. It does not finish one before starting the next.',
+      C: 'The lowercase logs happen before each await, so they come first.',
+      D: 'Nothing here is multi-threaded. The order is fixed by the await points.',
+    },
+    fix: {
+      removeLine: 8,
+      replacement: '        await asyncio.sleep(0)  # yields the thread',
+      note: '`sleep(0)` is the suspension point. `gather` does not run the workers on two threads.',
+    },
+  },
+  q_py_bare_except: {
+    optionExplanations: {
+      A: 'Auth failures, billing failures, and bugs all look the same, so callers cannot react differently.',
+      B: 'Calling `auth` inside `try` is ordinary. The file imports fine.',
+      C: 'A dict is a legal return. The problem is the collapsed failure mode, not the shape of the body.',
+      D: '`charge` is called as a normal function. It does not have to be a generator.',
+    },
+    fix: {
+      removeLine: 5,
+      replacement: '    except BillingError:',
+      note: 'Catch the error you can handle here. Let unexpected exceptions surface.',
+    },
+  },
+  q_swift_retain_cycle: {
+    optionExplanations: {
+      A: 'The closure retains the room, and the room retains the closure, so dropping the owner does not free it.',
+      B: 'Storing the closure retains it. It does not become nil just because it is optional.',
+      C: 'Reading `name` is legal. `self` is a class, and the closure keeps it alive.',
+      D: '`start()` can assign `onUpdate`. A class method does not need to be `mutating`.',
+    },
+    fix: {
+      removeLine: 6,
+      replacement: '        onUpdate = { [weak self] in',
+      note: 'A weak capture breaks the cycle. The closure should then allow for a nil `self`.',
+    },
+  },
+  q_swift_array_cow: {
+    optionExplanations: {
+      A: '`append` copies the buffer for `b`, so `a` still has 3 elements and `b` has 4.',
+      B: '`b` is not an alias. The shared buffer lasts only until the mutation.',
+      C: '`append` changes `b`. `a.count` stays 3.',
+      D: 'The new element is on `b`, so `b` is the longer array.',
+    },
+    fix: {
+      removeLine: 3,
+      replacement: 'b.append(4) // copies; a is unchanged',
+      note: '`Array` is copy-on-write. The append copies the buffer, so `a` still has three elements.',
+    },
+  },
+  q_swift_actor_counter: {
+    optionExplanations: {
+      A: 'The actor runs the increments one at a time, and both finish before `current()` is read.',
+      B: 'Actor isolation prevents the lost update. The two writes do not race.',
+      C: '`async let` starts the calls immediately. The print waits on both.',
+      D: '`async let` is legal against an actor. The calls are queued, not rejected.',
+    },
+    fix: {
+      removeLine: 9,
+      replacement: '    async let first: Void = counter.increment() // queued on the actor',
+      note: 'The calls can be outstanding together. The actor still applies them one at a time.',
+    },
+  },
+  q_kt_checkout_ports: {
+    optionExplanations: {
+      A: 'Put the rule in a use case that takes a user port and a payment port. The HTTP client is an adapter.',
+      B: 'Retrofit defaults still run the rule through the network interface, which tests cannot fake cheaply.',
+      C: 'A replaceable base URL still makes HTTP-shaped calls. The discount stays tied to the socket.',
+      D: 'A catch-all hides real failures and does not move the rule to a place tests can call.',
+    },
+    fix: {
+      removeLine: 5,
+      replacement: '        return payments.pay(cart, pricing.discount(user))',
+      note: 'The gold-tier rule belongs in the use case. `OrderApi` stays an adapter behind the port.',
+    },
+  },
+  q_kt_lazy_sequence: {
+    optionExplanations: {
+      A: '`map` waits for `toList()`, and `add` runs first, so the sequence sees `"d"`.',
+      B: 'The list is not snapshotted at `asSequence()`. The terminal operation walks it later.',
+      C: '`uppercase()` does run. The lazy part is when, not whether.',
+      D: 'Nothing mutates the list during iteration, so there is no concurrent modification.',
+    },
+    fix: {
+      removeLine: 3,
+      replacement: '    val view = items.asSequence().map { it.uppercase() } // at toList()',
+      note: 'The `map` is lazy. `toList()` walks the list after `add("d")`, so D is included.',
+    },
+  },
+  q_kt_runblocking: {
+    optionExplanations: {
+      A: 'The parent loop never suspends, so it finishes, then the child runs. Both increments land.',
+      B: 'There is no interleaving here. `runBlocking` is one thread, and neither loop yields.',
+      C: '`join` waits for the child. It does not cancel it.',
+      D: '`join` suspends. It does not block the thread that has to run the child.',
+    },
+    fix: {
+      removeLine: 8,
+      replacement: '    repeat(1_000) { value++ } // no yield, so this finishes first',
+      note: 'Without a suspension point the parent loop runs straight through. The child runs at `join`.',
+    },
+  },
+  q_go_slice_append: {
+    optionExplanations: {
+      A: '`append` fits in the spare capacity and overwrites `nums[2]`, so `nums` becomes `[1 2 99 4]`.',
+      B: '`nums` is not left intact. `head` shares its backing array.',
+      C: '`out` has three elements, but `nums` keeps a fourth, and that fourth was overwritten.',
+      D: 'The slice has spare capacity. `append` does not panic. It writes into the shared array.',
+    },
+    fix: {
+      removeLine: 6,
+      replacement: '    head := nums[:2:2]',
+      note: 'The extra index caps capacity at 2, so `append` allocates instead of overwriting `nums`.',
+    },
+  },
+  q_go_nil_interface: {
+    optionExplanations: {
+      A: 'The interface holds a type (`*Err`) and a nil pointer, so it is not a nil interface.',
+      B: 'Returning the nil pointer is not the same as returning a nil error.',
+      C: '`*Err` implements `error`, including a nil pointer of that type.',
+      D: 'The comparison is legal. It is true because the interface value is not nil.',
+    },
+    fix: {
+      removeLine: 16,
+      replacement: '    return nil',
+      note: 'Return a bare nil. `return e` stores `(*Err, nil)`, and that interface is not nil.',
+    },
+  },
+  q_go_loop_var: {
+    optionExplanations: {
+      A: 'Each iteration has its own `job` since Go 1.22, and the prints are not ordered.',
+      B: 'That was the Go 1.21 behavior. A current toolchain does not share one loop variable.',
+      C: '`go` does not wait for the print. `123` is one legal order, not the only one.',
+      D: '`Add` and `Done` are paired three times. `Wait` returns when the group is finished.',
+    },
+    fix: {
+      removeLine: 11,
+      replacement: '    for _, job := range jobs { // per-iteration job',
+      note: 'Go 1.22 gives each iteration its own `job`. The goroutines still race on order.',
+    },
+  },
+  q_rs_nll: {
+    optionExplanations: {
+      A: '`y` is last used before `z` is created, so the mutable borrows do not overlap. The print is 3.',
+      B: 'Both increments run. The second borrow is not ignored.',
+      C: 'The borrows would overlap only if `y` were still used after `z` is created.',
+      D: '`println` borrows `x` after `z` is last used. It does not move `x`.',
+    },
+    fix: {
+      removeLine: 4,
+      replacement: '    *y += 1; // last use of y',
+      note: 'The mutable borrow ends at this use, so the next line may borrow `x` again.',
+    },
+  },
+  q_rs_string_concat: {
+    optionExplanations: {
+      A: 'Each `+` allocates a new `String` and copies the whole prefix, so the loop is quadratic.',
+      B: '`String` is not a rope. `+` copies both pieces into a new allocation.',
+      C: '`as_str()` reborrows `part`. It does not clone it.',
+      D: 'The assignment is how `+` is used. It compiles, and the cost is the copying.',
+    },
+    fix: {
+      removeLine: 4,
+      replacement: '        out.push_str(part);',
+      note: '`push_str` copies each part once. `+` allocates and recopies the prefix every iteration.',
+    },
+  },
+  q_rs_push_borrow: {
+    optionExplanations: {
+      A: '`first` still borrows `nums` when `push` needs `&mut nums`, so this is a compile error.',
+      B: 'It does not compile, so it does not print 1.',
+      C: 'Safe Rust rejects the overlap. It does not hand you a dangling pointer.',
+      D: 'The check is at compile time. `push` does not panic because of the borrow.',
+    },
+    fix: {
+      removeLine: 3,
+      replacement: '    let first = nums[0];',
+      note: 'Copy the `i32` out. `push` can then borrow `nums`, and `first` is no longer a borrow.',
+    },
+  },
+}
+
+export const BANK: readonly BankQuestion[] = QUESTIONS.map((question) => {
+  const notes = NOTES[question.id]
+  if (!notes?.optionExplanations || !notes.fix) {
+    throw new Error(`${question.id} is missing reading notes.`)
+  }
+  return {
+    ...question,
+    optionExplanations: notes.optionExplanations,
+    fix: notes.fix,
+  }
+})
 
 assertBank(BANK)
 

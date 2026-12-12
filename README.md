@@ -55,23 +55,24 @@ The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `sr
 
 ## Using the app
 
-On the launcher, pick a length and, if you want, limit languages and categories. Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session.
+Today opens on a short welcome. Start begins a 5-question session. Practice is the launcher: pick 5 or 10 questions and, if you want, limit languages and categories. Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session. Streak is the record kept in this browser.
 
 During a session:
 
 - `1`–`4` choose an option (A–D)
 - `Enter` moves to the next question after feedback
-- End leaves a recap if at least one question was answered
+- End asks first, then leaves a recap if at least one question was answered
+- After an answer, Original / Show fix can reveal a one-line diff when the question has one
 
-Feedback names the correct choice, explains it, and highlights the relevant lines in the snippet. The recap shows score, accuracy, elapsed time, a category breakdown, and every answered question, with missed ones open.
+Feedback names the correct choice, explains each option when the question includes those notes, and highlights the relevant lines in the snippet. The recap shows score, accuracy, elapsed time, a copyable result line, and every answered question.
 
-A streak counts consecutive local days that include a **finished** session (every question answered). Today still counts if the last finished session was yesterday.
+A streak counts local days that include a **finished** session (every question answered). Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.
 
 ## Layout
 
 ```
 src/api/        typed client, mock bank, local stats
-src/screens/    launcher, session, recap
+src/screens/    today, practice, streak, session, recap
 src/components/ code view and small chrome
 API_CONTRACT.md contract for the backend service
 ```

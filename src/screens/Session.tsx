@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/index.ts'
-import type { CreateSessionRequest, CreateSessionResponse } from '../api/types.ts'
+import type { CreateSessionRequest, CreateSessionResponse, QuestionFix } from '../api/types.ts'
+import { AskWhy } from '../components/AskWhy.tsx'
 import { Banner } from '../components/Banner.tsx'
 import { Brand } from '../components/Brand.tsx'
 import { CodeBlock } from '../components/CodeBlock.tsx'
-import { formatApiError, formatDuration } from '../lib/format.ts'
-import {
-  CATEGORY_LABEL,
-  CATEGORY_SHORT,
-  DIFFICULTY_LABEL,
-  LANGUAGE_LABEL,
-  LETTERS,
-} from '../lib/labels.ts'
+import { RichText } from '../components/RichText.tsx'
+import { formatApiError } from '../lib/format.ts'
+import { CATEGORY_SHORT, LANGUAGE_LABEL, LETTERS } from '../lib/labels.ts'
 import type { ReviewedAnswer, SessionReview } from '../lib/review.ts'
 
 interface PendingSubmission {
@@ -24,34 +20,49 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+function optionNote(
+  optionIndex: number,
+  answer: ReviewedAnswer | null,
+  explanations: Record<string, string> | undefined,
+  explanation: string,
+): string | null {
+  if (!answer) return null
+  const letter = LETTERS[optionIndex] ?? 'A'
+  const specific = explanations?.[letter]
+  const isCorrect = optionIndex === answer.feedback.correctOptionIndex
+  const isWrongPick = optionIndex === answer.selectedOptionIndex && !answer.feedback.isCorrect
+  if (isCorrect) return `Correct. ${specific ?? explanation}`
+  if (isWrongPick) return specific ? `Not quite. ${specific}` : 'Not quite.'
+  return specific ?? null
+}
+
 export function SessionScreen({
   session,
   request,
   startedAt,
+  drill,
   onComplete,
   onAbandon,
 }: {
   session: CreateSessionResponse
   request: CreateSessionRequest
   startedAt: number
+  drill: boolean
   onComplete: (review: SessionReview) => void
   onAbandon: () => void
 }) {
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState<ReviewedAnswer[]>([])
   const [pending, setPending] = useState<PendingSubmission | null>(null)
-  const [now, setNow] = useState(startedAt)
+  const [showFix, setShowFix] = useState(false)
+  const [ending, setEnding] = useState(false)
   const shownAt = useRef(startedAt)
-  const feedbackRef = useRef<HTMLDivElement>(null)
+  const optionsRef = useRef<HTMLDivElement>(null)
   const question = session.questions[index]
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  const answer = question ? answers.find((item) => item.questionId === question.id) ?? null : null
+  const answer = question ? (answers.find((item) => item.questionId === question.id) ?? null) : null
   const locked = pending !== null || answer !== null
+  const fix: QuestionFix | null = answer?.feedback.fix ?? null
 
   const submit = useCallback(
     async (optionIndex: number, timeSpentMs: number) => {
@@ -99,13 +110,16 @@ export function SessionScreen({
         elapsedMs: Date.now() - startedAt,
         request,
         endedEarly,
+        drill,
       })
     },
-    [answers, onComplete, question, request, session, startedAt],
+    [answers, drill, onComplete, question, request, session, startedAt],
   )
 
   const advance = useCallback(() => {
     if (!answer) return
+    setShowFix(false)
+    setEnding(false)
     if (index + 1 >= session.questions.length) finish(false)
     else {
       shownAt.current = Date.now()
@@ -128,6 +142,7 @@ export function SessionScreen({
         event.preventDefault()
         shortcuts.current.choose(Number(event.key) - 1)
       } else if (event.key === 'Enter' && shortcuts.current.hasAnswer) {
+        if (target instanceof HTMLElement && target.closest('button, a')) return
         event.preventDefault()
         shortcuts.current.advance()
       }
@@ -138,7 +153,7 @@ export function SessionScreen({
 
   useEffect(() => {
     if (!answer) return
-    feedbackRef.current?.scrollIntoView({
+    optionsRef.current?.scrollIntoView({
       block: 'nearest',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     })
@@ -150,147 +165,180 @@ export function SessionScreen({
 
   if (!question) return null
 
-  const hotLines = answer?.feedback.highlightLines ?? []
-  const progress = ((index + (answer ? 1 : 0)) / session.questions.length) * 100
+  const hotLines = showFix ? [] : (answer?.feedback.highlightLines ?? [])
+  const progress = ((index + 1) / session.questions.length) * 100
   const last = index + 1 === session.questions.length
-  const answeredCount = index + (answer ? 1 : 0)
+  const progressLabel = drill
+    ? `Today's Drill · ${index + 1} of ${session.questions.length}`
+    : `Question ${index + 1} of ${session.questions.length}`
+
+  function endSession() {
+    if (answers.length === 0) onAbandon()
+    else finish(true)
+  }
 
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+        <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center gap-3 px-4 sm:px-6">
+          <Brand />
+          <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">{progressLabel}</p>
+          <button type="button" className="btn btn-quiet shrink-0" onClick={() => setEnding(true)}>
+            End
+          </button>
+        </div>
+        {ending ? (
+          <div className="border-t border-line">
+            <div className="mx-auto flex w-full max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm text-muted sm:px-6">
+              <p>End now? Unanswered questions won't count.</p>
+              <button type="button" className="btn btn-quiet" onClick={() => setEnding(false)}>
+                Keep going
+              </button>
+              <button type="button" className="btn btn-secondary !px-3 !py-1.5" onClick={endSession}>
+                End session
+              </button>
+            </div>
+          </div>
+        ) : null}
         <div
           className="progress-track"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={session.questions.length}
-          aria-valuenow={answeredCount}
-          aria-label="Session progress"
+          aria-valuenow={index + 1}
+          aria-label={progressLabel}
         >
           <div className="progress-fill" style={{ width: `${progress}%` }} />
         </div>
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Brand detail={`${index + 1} of ${session.questions.length}`} />
-          <div className="flex shrink-0 items-center gap-1.5">
-            <p className="px-1 font-mono text-sm text-muted tabular-nums" aria-label="Elapsed session time">
-              {formatDuration(now - startedAt)}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                if (answers.length === 0) onAbandon()
-                else finish(true)
-              }}
-              className="btn btn-quiet"
-            >
-              End
-            </button>
-          </div>
-        </div>
       </header>
 
-      <div key={question.id} className="stage-enter mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-          <span className="font-medium text-ink">{LANGUAGE_LABEL[question.language]}</span>
-          <span aria-hidden="true" className="text-faint">
-            ·
-          </span>
-          <span title={CATEGORY_LABEL[question.category]}>{CATEGORY_SHORT[question.category]}</span>
-          <span aria-hidden="true" className="text-faint">
-            ·
-          </span>
-          <span>{DIFFICULTY_LABEL[question.difficulty]}</span>
-        </p>
+      <div
+        key={question.id}
+        className="stage-enter mx-auto grid w-full max-w-[1180px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]"
+      >
+        <section className="flex flex-col gap-3.5 border-line px-4 py-5 sm:px-6 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-auto lg:border-r lg:px-8 lg:py-7">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-mono text-xs text-faint">
+              {LANGUAGE_LABEL[question.language]}
+              <span aria-hidden="true"> · </span>
+              {CATEGORY_SHORT[question.category]}
+            </p>
+            {fix ? (
+              <div className="ml-auto inline-flex rounded-[9px] border border-line bg-fill p-0.5" role="group" aria-label="Code view">
+                <button
+                  type="button"
+                  aria-pressed={!showFix}
+                  onClick={() => setShowFix(false)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold ${!showFix ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--color-line-strong)]' : 'text-muted'}`}
+                >
+                  Original
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showFix}
+                  onClick={() => setShowFix(true)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold ${showFix ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--color-line-strong)]' : 'text-muted'}`}
+                >
+                  Show fix
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <CodeBlock
+            code={question.code}
+            language={question.language}
+            highlightLines={hotLines}
+            fix={showFix ? fix : null}
+          />
+          <p className="hidden text-xs text-faint lg:block">Code stays pinned while you answer.</p>
+        </section>
 
-        <h1 className="font-serif text-[1.65rem] leading-snug font-medium tracking-tight text-balance text-ink sm:text-[1.85rem]">
-          {question.prompt}
-        </h1>
+        <section className="flex flex-col gap-4 px-4 py-5 sm:px-6 lg:min-h-[calc(100dvh-3.5rem)] lg:px-8 lg:py-7">
+          <p className="font-mono text-xs text-faint">Question {index + 1}</p>
+          <h1 className="font-serif text-[1.65rem] leading-snug font-medium tracking-tight text-balance text-ink sm:text-[1.7rem]">
+            {question.prompt}
+          </h1>
+          <div ref={optionsRef} className="grid gap-2.5" role="group" aria-label="Answer choices">
+            {question.options.map((option, optionIndex) => {
+              const selectedIndex = answer?.selectedOptionIndex ?? pending?.index
+              const revealed = answer !== null
+              const isSelected = selectedIndex === optionIndex
+              const isCorrect = revealed && optionIndex === answer.feedback.correctOptionIndex
+              const isWrongPick = revealed && isSelected && !answer.feedback.isCorrect
+              const state = isCorrect ? 'correct' : isWrongPick ? 'wrong' : revealed ? 'dim' : isSelected ? 'pending' : 'idle'
+              const note = optionNote(
+                optionIndex,
+                answer,
+                answer?.feedback.optionExplanations,
+                answer?.feedback.explanation ?? '',
+              )
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  disabled={locked}
+                  aria-keyshortcuts={String(optionIndex + 1)}
+                  aria-label={`${LETTERS[optionIndex]}. ${option}`}
+                  onClick={() => choose(optionIndex)}
+                  className="choice"
+                  data-state={state}
+                >
+                  <span className="choice-letter" aria-hidden="true">
+                    {LETTERS[optionIndex]}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm leading-relaxed">{option}</span>
+                    {note ? (
+                      <span className="choice-note">
+                        <RichText text={note} />
+                      </span>
+                    ) : null}
+                  </span>
+                  {revealed ? (
+                    <span className="choice-result" aria-hidden="true">
+                      {isCorrect ? '✓' : isWrongPick ? '✕' : ''}
+                    </span>
+                  ) : (
+                    <span className="kbd" aria-hidden="true">
+                      {optionIndex + 1}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
 
-        <CodeBlock code={question.code} language={question.language} highlightLines={hotLines} />
-
-        <div className="grid gap-2" role="group" aria-label="Answer choices">
-          {question.options.map((option, optionIndex) => {
-            const selectedIndex = answer?.selectedOptionIndex ?? pending?.index
-            const revealed = answer !== null
-            const isSelected = selectedIndex === optionIndex
-            const isCorrect = revealed && optionIndex === answer.feedback.correctOptionIndex
-            const isWrongPick = revealed && isSelected && !answer.feedback.isCorrect
-            const state = isCorrect ? 'correct' : isWrongPick ? 'wrong' : revealed ? 'dim' : isSelected ? 'pending' : 'idle'
-            return (
+          {pending?.error ? (
+            <div className="flex flex-col gap-3">
+              <Banner message={pending.error} />
               <button
-                key={option}
                 type="button"
-                disabled={locked}
-                aria-keyshortcuts={String(optionIndex + 1)}
-                aria-label={`${LETTERS[optionIndex]}. ${option}`}
-                onClick={() => choose(optionIndex)}
-                className="choice"
-                data-state={state}
+                onClick={() => void submit(pending.index, pending.timeSpentMs)}
+                className="btn btn-secondary"
               >
-                <span className="choice-mark" aria-hidden="true">
-                  {LETTERS[optionIndex]}
-                </span>
-                <span className="min-w-0 flex-1 text-sm leading-relaxed">{option}</span>
+                Retry this answer
+              </button>
+            </div>
+          ) : null}
+
+          <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-2">
+            <AskWhy />
+            {answer ? (
+              <button type="button" onClick={advance} aria-keyshortcuts="Enter" className="btn btn-primary">
+                {last ? 'See the recap' : 'Next question'}
                 <span className="kbd" aria-hidden="true">
-                  {optionIndex + 1}
+                  Enter
                 </span>
               </button>
-            )
-          })}
-        </div>
-
-        {pending?.error ? (
-          <div className="flex flex-col gap-3">
-            <Banner message={pending.error} />
-            <button
-              type="button"
-              onClick={() => void submit(pending.index, pending.timeSpentMs)}
-              className="btn btn-secondary"
-            >
-              Retry this answer
-            </button>
-          </div>
-        ) : null}
-
-        {answer ? (
-          <div
-            ref={feedbackRef}
-            role="status"
-            data-result={answer.feedback.isCorrect ? 'correct' : 'wrong'}
-            className="feedback"
-          >
-            <p className={`font-semibold ${answer.feedback.isCorrect ? 'text-ok' : 'text-bad'}`}>
-              {answer.feedback.isCorrect ? 'Correct' : 'Not quite'}
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-ink">{answer.feedback.explanation}</p>
-            {!answer.feedback.isCorrect ? (
-              <p className="mt-3 text-sm text-muted">
-                The right answer is {LETTERS[answer.feedback.correctOptionIndex]}.{' '}
-                {question.options[answer.feedback.correctOptionIndex]}
+            ) : (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-faint">
+                <span>Press 1–4 to answer</span>
+                <span aria-hidden="true">·</span>
+                <span>Enter to continue</span>
               </p>
-            ) : null}
-            <button type="button" onClick={advance} aria-keyshortcuts="Enter" className="btn btn-primary mt-4">
-              {last ? 'See the recap' : 'Next question'}
-              <span className="kbd" aria-hidden="true">
-                Enter
-              </span>
-            </button>
+            )}
           </div>
-        ) : (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-faint">
-            <span className="inline-flex items-center gap-1" aria-hidden="true">
-              <span className="kbd">1</span>
-              <span className="kbd">2</span>
-              <span className="kbd">3</span>
-              <span className="kbd">4</span>
-            </span>
-            <span>to answer</span>
-            <span aria-hidden="true">·</span>
-            <span className="kbd" aria-hidden="true">
-              Enter
-            </span>
-            <span>to continue</span>
-          </p>
-        )}
+        </section>
       </div>
     </div>
   )
