@@ -1,6 +1,8 @@
 import type { Category, Language } from '../api/types.ts'
 import { CATEGORIES, LANGUAGES } from '../api/types.ts'
+import { ProOffer } from '../components/ProOffer.tsx'
 import { CATEGORY_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
+import { FREE_FEATURES } from '../lib/offer.ts'
 
 const CATEGORY_COPY: Record<Category, string> = {
   bug: 'Off-by-one errors, empty inputs, nil and null, boundary conditions.',
@@ -11,8 +13,8 @@ const CATEGORY_COPY: Record<Category, string> = {
 
 const STEPS = [
   {
-    title: 'Pick your stack.',
-    body: 'Choose 5 or 10 questions, and optionally filter by language or category.',
+    title: 'Open it each morning.',
+    body: "Today's set is five questions, the same for everyone. A new one arrives at midnight.",
   },
   {
     title: 'Read real snippets.',
@@ -43,14 +45,14 @@ export function Landing({
             Five minutes of sharp code reading, every morning.
           </h1>
           <p className="max-w-2xl text-lg leading-relaxed text-muted">
-            Short multiple-choice sessions on real snippets in TypeScript, Python, Swift, Kotlin, Go, and Rust. Read
-            the code, pick an answer, and see the exact line that explains it.
+            Five questions a day on real snippets in TypeScript, Python, Swift, Kotlin, Go, and Rust. Read the code,
+            pick an answer, tap the line, or review a diff, then see the exact line that explains it.
           </p>
           <div>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={onStart}>
               {busy ? 'Preparing your session…' : "Start today's session"}
             </button>
-            <p className="mt-3 text-sm text-faint">No account needed · 5 or 10 questions · Works in your browser</p>
+            <p className="mt-3 text-sm text-faint">No account needed · 5 questions a day · Works in your browser</p>
           </div>
         </div>
       </section>
@@ -134,48 +136,24 @@ export function Landing({
           <h2 className="font-serif text-3xl leading-snug font-medium tracking-tight text-balance text-ink sm:text-4xl">
             Free every day. Pro if you want more.
           </h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted">
-            Most interview-prep platforms cost $159 or more a year. MorningDiff is free for a daily session, and Pro
-            costs a fraction of that.
-          </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            <article className="flex flex-col rounded-2xl border border-line bg-surface p-6">
-              <h3 className="text-sm font-medium text-faint">Free</h3>
-              <p className="mt-3 font-serif text-4xl font-medium tracking-tight text-ink">$0</p>
-              <dl className="mt-6 flex flex-1 flex-col gap-3 text-sm leading-relaxed">
-                <PriceRow label="Daily session" value="One 5-question session a day" />
-                <PriceRow label="Account" value="None needed" />
-                <PriceRow label="Stats" value="Streak and accuracy, stored in your browser" />
-                <PriceRow label="Streak" value="One missed day a week is forgiven" />
-              </dl>
-              <button type="button" className="btn btn-primary mt-6 w-full" disabled={busy} onClick={onStart}>
-                {busy ? 'Preparing your session…' : 'Start free'}
-              </button>
-            </article>
-            <article className="flex flex-col rounded-2xl border border-line bg-fill/70 p-6 text-muted">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-medium text-faint">Pro</h3>
-                <span className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-faint">
-                  Coming soon
-                </span>
+          <div className="mt-8 flex flex-col gap-4">
+            <article className="rounded-2xl border border-line bg-surface p-6">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-serif text-2xl font-medium tracking-tight text-ink">Free</h3>
+                <p className="text-sm font-semibold text-ink">$0</p>
               </div>
-              <p className="mt-3 font-serif text-3xl leading-tight font-medium tracking-tight text-ink">
-                $29–$39/yr or $4.99/mo
-              </p>
-              <p className="mt-1 text-xs text-faint">Final annual price to be set</p>
-              <dl className="mt-6 flex flex-1 flex-col gap-3 text-sm leading-relaxed">
-                <PriceRow label="Daily session" value="Unlimited sessions" />
-                <PriceRow label="Account" value="Account for sync" />
-                <PriceRow label="Stats" value="Synced across devices" />
-                <PriceRow label="Archive" value="Full multi-language archive" />
-                <PriceRow label="PR practice" value="PR-diff packs" />
-              </dl>
-              <button type="button" className="btn btn-secondary mt-6 w-full" disabled>
-                Coming soon
+              <ul className="mt-4 grid gap-2 text-sm leading-relaxed text-ink sm:grid-cols-2">
+                {FREE_FEATURES.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+              <button type="button" className="btn btn-primary mt-5" disabled={busy} onClick={onStart}>
+                {busy ? 'Preparing your session…' : "Start today's five"}
               </button>
             </article>
+            <ProOffer placement="landing" heading="Pro" />
           </div>
-          <p className="mt-4 text-sm text-faint">Cancel anytime. The free daily session stays free.</p>
+          <p className="mt-4 text-sm text-faint">The daily five stay free.</p>
         </div>
       </section>
 
@@ -245,15 +223,6 @@ function KeyStep() {
       </span>
       <span className="touch-copy">Answer with a tap.</span> No editor to set up, no boilerplate to type.
     </span>
-  )
-}
-
-function PriceRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid grid-cols-[7.5rem_1fr] gap-3">
-      <dt className="text-faint">{label}</dt>
-      <dd className="text-ink">{value}</dd>
-    </div>
   )
 }
 

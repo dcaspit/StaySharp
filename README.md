@@ -74,6 +74,20 @@ Feedback names the correct choice or line, explains it, and highlights the relev
 
 A streak counts local days that include a **finished** session (every question answered), daily or practice. Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.
 
+## The paid offer and funnel events
+
+Pro is configured, not hard-coded, because the price, where the button goes, and what is locked are still the owner's decisions. Set these in `.env.local` (see `.env.example`):
+
+| Variable | Effect when unset | Effect when set |
+| --- | --- | --- |
+| `VITE_PRO_PRICE` | Pro reads "Not on sale yet" | Shown as the one price, verbatim |
+| `VITE_PRO_CHECKOUT_URL` | No buy button | The button links here (needs a price too) |
+| `VITE_PRO_GATING` | Everything is free | `true` locks Practice (and so drills and filters) unless this browser has Pro |
+
+Pro is stored in this browser only (`staysharp.pro`); there are no accounts. `recordPurchase()` in `src/lib/offer.ts` is the one place a purchase unlocks and is counted, and it is not wired to anything yet: how a buyer reaches it depends on the payment decision. Do not turn gating on before it is.
+
+Funnel events go through `track(event, props)` in `src/lib/track.ts`: `visit`, `daily_started`, `daily_finished`, `offer_seen`, `offer_clicked`, and `paid`. It does nothing until a provider is plugged in with `setTracker`; in development it logs to the console.
+
 ## Layout
 
 ```

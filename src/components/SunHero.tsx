@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { SessionStateResponse } from '../api/types.ts'
 import { dailyStatus } from '../lib/daily.ts'
 import { useNow } from '../lib/useNow.ts'
@@ -20,12 +20,15 @@ export function SunHero({
   error,
   onStart,
   className = '',
+  children,
 }: {
   daily: SessionStateResponse | null
   busy: boolean
   error: string | null
   onStart: () => void
   className?: string
+  /** Returning visitors: their streak and week sit under Start, and the overview cue goes away. */
+  children?: ReactNode
 }) {
   const now = useNow()
   const status = dailyStatus(daily, now)
@@ -140,12 +143,16 @@ export function SunHero({
           <Banner message={error} />
         </div>
       ) : null}
-      <a className="sun-cue" href="#overview">
-        <span>Overview</span>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M3 6.2 8 11l5-4.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </a>
+      {children ? (
+        <div className="today-panel">{children}</div>
+      ) : (
+        <a className="sun-cue" href="#overview">
+          <span>Overview</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 6.2 8 11l5-4.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
+      )}
     </section>
   )
 }
