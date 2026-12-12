@@ -1,7 +1,8 @@
-export const CLIENT_ID_HEADER = 'X-StaySharp-Client'
-export const TIMEZONE_HEADER = 'X-StaySharp-Timezone'
-export const CLIENT_ID_STORAGE_KEY = 'staysharp.clientId'
-export const MOCK_STATE_STORAGE_KEY = 'staysharp.mock.v1'
+export const CLIENT_ID_HEADER = 'X-MorningDiff-Client'
+export const TIMEZONE_HEADER = 'X-MorningDiff-Timezone'
+export const STORAGE_PREFIX = 'morningdiff'
+export const CLIENT_ID_STORAGE_KEY = `${STORAGE_PREFIX}.clientId`
+export const MOCK_STATE_STORAGE_KEY = `${STORAGE_PREFIX}.mock.v1`
 
 /** Per-question cap. Longer values are a 400 validation error. */
 export const MAX_TIME_SPENT_MS = 30 * 60 * 1000

@@ -2,12 +2,12 @@ import { CLIENT_ID_HEADER, CLIENT_ID_STORAGE_KEY, TIMEZONE_HEADER } from './cons
 import { ApiError } from './errors.ts'
 import { normalizeBaseUrl } from './mode.ts'
 import { browserTimeZone } from './stats.ts'
-import type { Kv } from './storage.ts'
+import { browserStorage, migrateLegacyStorage, type Kv } from './storage.ts'
 import type {
   CreateSessionRequest,
   CreateSessionResponse,
   ErrorBody,
-  StaySharpApi,
+  MorningDiffApi,
   StatsResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
@@ -48,6 +48,7 @@ async function readError(response: Response): Promise<ApiError> {
 }
 
 export function getOrCreateClientId(kv: Kv): string {
+  migrateLegacyStorage(kv)
   const existing = kv.getItem(CLIENT_ID_STORAGE_KEY)
   if (existing && isUuid(existing)) return existing
   const id = crypto.randomUUID()
@@ -55,7 +56,7 @@ export function getOrCreateClientId(kv: Kv): string {
   return id
 }
 
-export function createHttpApi(baseUrl: string, kv: Kv = localStorage): StaySharpApi {
+export function createHttpApi(baseUrl: string, kv: Kv = browserStorage()): MorningDiffApi {
   let resolvedBase: string | null = null
 
   function base(): string {

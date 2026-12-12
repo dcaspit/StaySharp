@@ -2,11 +2,11 @@ import { BANK, toPublic } from './bank.ts'
 import { ERROR_CODES } from './constants.ts'
 import { ApiError, notEnoughMessage } from './errors.ts'
 import { browserTimeZone, buildStats, type StoredAnswer, type StoredSession } from './stats.ts'
-import { loadState, saveState, type Kv } from './storage.ts'
+import { browserStorage, loadState, saveState, type Kv } from './storage.ts'
 import type {
   BankQuestion,
   CreateSessionResponse,
-  StaySharpApi,
+  MorningDiffApi,
   SubmitAnswerResponse,
 } from './types.ts'
 import { validateCreateSession, validateSubmitAnswer } from './validate.ts'
@@ -51,10 +51,10 @@ function gradeOf(question: BankQuestion, selectedOptionIndex: number): SubmitAns
 }
 
 function defaultKv(): Kv {
-  return localStorage
+  return browserStorage()
 }
 
-export function createMockApi(kv: Kv = defaultKv()): StaySharpApi {
+export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
   const sessions = new Map<string, LiveSession>()
 
   return {

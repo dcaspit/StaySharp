@@ -1,33 +1,64 @@
 @import 'tailwindcss';
 
+/*
+  Brand tokens. Drop the official palette in here.
+  `@theme` aliases these variables, and `.brand-mark` / `.brand-wordmark`
+  read the mark and wordmark tokens. The logo SVG is `BrandMark`.
+*/
+:root {
+  --brand-canvas: #fafafa;
+  --brand-surface: #ffffff;
+  --brand-ink: #1c1917;
+  --brand-muted: #57534e;
+  --brand-faint: #78716c;
+  --brand-line: #e7e5e4;
+  --brand-line-strong: #d6d3d1;
+  --brand-fill: #f5f5f4;
+  --brand-navy: #1e3a5f;
+  --brand-navy-hover: #17304f;
+  --brand-navy-soft: #e8eef5;
+  --brand-ok: #145c38;
+  --brand-ok-bg: #f1f8f4;
+  --brand-ok-border: #1f7a4d;
+  --brand-bad: #9f1239;
+  --brand-bad-bg: #fdf2f4;
+  --brand-bad-border: #c2414a;
+  --brand-code: #f6f8fa;
+  --brand-mark-highlight: #fff8c5;
+  --brand-selection: #d5e2f1;
+  --brand-mark-bg: var(--brand-ink);
+  --brand-mark-fg: #ffffff;
+  --brand-wordmark: var(--brand-ink);
+}
+
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
 
-  --color-canvas: #fafafa;
-  --color-surface: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-faint: #78716c;
-  --color-line: #e7e5e4;
-  --color-line-strong: #d6d3d1;
-  --color-fill: #f5f5f4;
+  --color-canvas: var(--brand-canvas);
+  --color-surface: var(--brand-surface);
+  --color-ink: var(--brand-ink);
+  --color-muted: var(--brand-muted);
+  --color-faint: var(--brand-faint);
+  --color-line: var(--brand-line);
+  --color-line-strong: var(--brand-line-strong);
+  --color-fill: var(--brand-fill);
 
-  --color-accent: #1e3a5f;
-  --color-accent-hover: #17304f;
-  --color-accent-soft: #e8eef5;
+  --color-accent: var(--brand-navy);
+  --color-accent-hover: var(--brand-navy-hover);
+  --color-accent-soft: var(--brand-navy-soft);
 
-  --color-ok: #145c38;
-  --color-ok-bg: #f1f8f4;
-  --color-ok-border: #1f7a4d;
+  --color-ok: var(--brand-ok);
+  --color-ok-bg: var(--brand-ok-bg);
+  --color-ok-border: var(--brand-ok-border);
 
-  --color-bad: #9f1239;
-  --color-bad-bg: #fdf2f4;
-  --color-bad-border: #c2414a;
+  --color-bad: var(--brand-bad);
+  --color-bad-bg: var(--brand-bad-bg);
+  --color-bad-border: var(--brand-bad-border);
 
-  --color-code: #f6f8fa;
-  --color-mark: #fff8c5;
+  --color-code: var(--brand-code);
+  --color-mark: var(--brand-mark-highlight);
 }
 
 @layer base {
@@ -47,7 +78,7 @@
   }
 
   ::selection {
-    background: #d5e2f1;
+    background: var(--brand-selection);
     color: var(--color-ink);
   }
 
@@ -68,6 +99,15 @@
   button:disabled {
     cursor: not-allowed;
   }
+}
+
+.brand-mark {
+  background: var(--brand-mark-bg);
+  color: var(--brand-mark-fg);
+}
+
+.brand-wordmark {
+  color: var(--brand-wordmark);
 }
 
 .panel {
