@@ -202,14 +202,13 @@ await assert.rejects(
   },
 )
 
-assert.equal(CLIENT_ID_HEADER, 'X-MorningDiff-Client')
-assert.equal(TIMEZONE_HEADER, 'X-MorningDiff-Timezone')
-assert.equal(CLIENT_ID_STORAGE_KEY, 'morningdiff.clientId')
-assert.equal(MOCK_STATE_STORAGE_KEY, 'morningdiff.mock.v1')
+assert.equal(CLIENT_ID_HEADER, 'X-StaySharp-Client')
+assert.equal(TIMEZONE_HEADER, 'X-StaySharp-Timezone')
+assert.equal(CLIENT_ID_STORAGE_KEY, 'staysharp.clientId')
+assert.equal(MOCK_STATE_STORAGE_KEY, 'staysharp.mock.v1')
 
-const legacyClientId = '550e8400-e29b-41d4-a716-446655440000'
-const keptClientId = '550e8400-e29b-41d4-a716-446655440001'
-const legacyHistory = {
+const storedClientId = '550e8400-e29b-41d4-a716-446655440000'
+const storedHistory = {
   version: 1,
   answers: [
     {
@@ -234,47 +233,15 @@ const legacyHistory = {
     },
   ],
 }
-const legacyKv = memoryKv({
-  'staysharp.clientId': legacyClientId,
-  'staysharp.mock.v1': JSON.stringify(legacyHistory),
-  staysharp_note: 'kept',
+const storedKv = memoryKv({
+  'staysharp.clientId': storedClientId,
+  'staysharp.mock.v1': JSON.stringify(storedHistory),
 })
-const migrated = await createMockApi(legacyKv).getStats()
-assert.equal(migrated.totalAnswered, 1)
-assert.equal(migrated.recentSessions.length, 1)
-assert.equal(migrated.recentSessions[0]?.correctCount, 4)
-assert.equal(legacyKv.getItem('morningdiff.mock.v1'), JSON.stringify(legacyHistory))
-assert.equal(legacyKv.getItem('staysharp.mock.v1'), JSON.stringify(legacyHistory))
-assert.equal(legacyKv.getItem('morningdiff_note'), 'kept')
-assert.equal(getOrCreateClientId(legacyKv), legacyClientId)
-assert.equal(legacyKv.getItem('morningdiff.clientId'), legacyClientId)
-assert.equal(getOrCreateClientId(legacyKv), legacyClientId)
-
-const currentHistory = {
-  version: 1,
-  answers: [],
-  sessions: [
-    {
-      sessionId: 'ses_current1',
-      completedAt: '2026-12-11T18:00:00.000Z',
-      questionCount: 5,
-      correctCount: 5,
-      elapsedMs: 1000,
-      languages: ['go'],
-      categories: ['output'],
-    },
-  ],
-}
-const bothKv = memoryKv({
-  'staysharp.clientId': legacyClientId,
-  'morningdiff.clientId': keptClientId,
-  'staysharp.mock.v1': JSON.stringify(legacyHistory),
-  'morningdiff.mock.v1': JSON.stringify(currentHistory),
-})
-const kept = await createMockApi(bothKv).getStats()
-assert.equal(kept.totalAnswered, 0)
-assert.equal(kept.recentSessions[0]?.sessionId, 'ses_current1')
-assert.equal(getOrCreateClientId(bothKv), keptClientId)
-assert.equal(bothKv.getItem('morningdiff.mock.v1'), JSON.stringify(currentHistory))
+const stored = await createMockApi(storedKv).getStats()
+assert.equal(stored.totalAnswered, 1)
+assert.equal(stored.recentSessions[0]?.correctCount, 4)
+assert.equal(storedKv.getItem('staysharp.mock.v1'), JSON.stringify(storedHistory))
+assert.equal(getOrCreateClientId(storedKv), storedClientId)
+assert.equal(storedKv.getItem('staysharp.clientId'), storedClientId)
 
 console.log(`checked ${BANK.length} questions and the mock contract`)

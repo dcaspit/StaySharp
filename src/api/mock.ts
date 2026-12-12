@@ -2,7 +2,7 @@ import { BANK, toPublic } from './bank.ts'
 import { ERROR_CODES } from './constants.ts'
 import { ApiError, notEnoughMessage } from './errors.ts'
 import { browserTimeZone, buildStats, type StoredAnswer, type StoredSession } from './stats.ts'
-import { browserStorage, loadState, saveState, type Kv } from './storage.ts'
+import { loadState, saveState, type Kv } from './storage.ts'
 import type {
   BankQuestion,
   CreateSessionResponse,
@@ -51,7 +51,7 @@ function gradeOf(question: BankQuestion, selectedOptionIndex: number): SubmitAns
 }
 
 function defaultKv(): Kv {
-  return browserStorage()
+  return localStorage
 }
 
 export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {

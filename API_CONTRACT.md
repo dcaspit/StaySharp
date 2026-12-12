@@ -2,19 +2,7 @@
 
 This is the HTTP contract for the MorningDiff backend. The browser app in this repo is the client. It does not authenticate users. A backend that implements this document can replace the in-browser mock by setting `VITE_API_BASE_URL`.
 
-## Rename
-
-MorningDiff was previously named StaySharp. This client sends only the current header names.
-
-| Previous | Current |
-| --- | --- |
-| `X-StaySharp-Client` | `X-MorningDiff-Client` |
-| `X-StaySharp-Timezone` | `X-MorningDiff-Timezone` |
-| localStorage `staysharp.clientId` | `morningdiff.clientId` |
-| localStorage `staysharp.mock.v1` | `morningdiff.mock.v1` |
-| Schema `$id` host `staysharp.app` | `morningdiff.app` |
-
-On first load, the browser copies any localStorage key that starts with `staysharp.` or `staysharp_` onto the same suffix under `morningdiff` when the new key is empty. Existing streaks and session history stay on the device. Servers should read `X-MorningDiff-Client` and `X-MorningDiff-Timezone`.
+The product was renamed from StaySharp to MorningDiff. Request headers and localStorage keys are unchanged, so existing backends and browser streaks stay compatible: `X-StaySharp-Client`, `X-StaySharp-Timezone`, `staysharp.clientId`, and `staysharp.mock.v1`.
 
 The sample questions in `src/api/bank.ts` are the mock bank only. The server owns its own bank and must not assume those ids. Questions must use the same field shapes.
 
@@ -30,10 +18,10 @@ Every request must include:
 | --- | --- | --- |
 | `Accept` | no | `application/json` when the client sends it |
 | `Content-Type` | for bodies | `application/json` |
-| `X-MorningDiff-Client` | yes | Canonical UUID (RFC 4122 / RFC 9562), for example `550e8400-e29b-41d4-a716-446655440000` |
-| `X-MorningDiff-Timezone` | no | IANA timezone such as `America/Los_Angeles`. Missing or blank means `UTC`. |
+| `X-StaySharp-Client` | yes | Canonical UUID (RFC 4122 / RFC 9562), for example `550e8400-e29b-41d4-a716-446655440000` |
+| `X-StaySharp-Timezone` | no | IANA timezone such as `America/Los_Angeles`. Missing or blank means `UTC`. |
 
-`X-MorningDiff-Client` is an unguessable partition key the browser generates once and stores locally. It is not a secret credential. Scope every session and all stats to that id. A session created by client A is invisible to client B (`404 SESSION_NOT_FOUND`, not `403`).
+`X-StaySharp-Client` is an unguessable partition key the browser generates once and stores locally. It is not a secret credential. Scope every session and all stats to that id. A session created by client A is invisible to client B (`404 SESSION_NOT_FOUND`, not `403`).
 
 Reject a missing client header with `400 CLIENT_ID_REQUIRED`. Reject a present but non-UUID value with `400 INVALID_CLIENT_ID`. Reject a present but unknown timezone with `400 INVALID_TIMEZONE`. Header names are case-insensitive; the client sends the canonical names above.
 
@@ -152,9 +140,9 @@ Non-success responses use `ErrorBody` and one of these codes.
 | HTTP | `error.code` | When |
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | Body is not a JSON object, has an unknown field, or a field fails the rules below |
-| 400 | `CLIENT_ID_REQUIRED` | `X-MorningDiff-Client` is missing |
+| 400 | `CLIENT_ID_REQUIRED` | `X-StaySharp-Client` is missing |
 | 400 | `INVALID_CLIENT_ID` | The header is not a UUID |
-| 400 | `INVALID_TIMEZONE` | `X-MorningDiff-Timezone` is present and not a valid IANA name |
+| 400 | `INVALID_TIMEZONE` | `X-StaySharp-Timezone` is present and not a valid IANA name |
 | 404 | `SESSION_NOT_FOUND` | Unknown id, or the session belongs to another client |
 | 404 | `QUESTION_NOT_FOUND` | `questionId` is not in that session |
 | 409 | `ALREADY_ANSWERED` | This question already has a different choice recorded |
@@ -205,7 +193,7 @@ Omitted `languages`, `categories`, or `difficulty` means “do not filter on tha
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://morningdiff.app/schemas/create-session-request.json",
+  "$id": "https://staysharp.app/schemas/create-session-request.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["count"],
@@ -249,7 +237,7 @@ Example:
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://morningdiff.app/schemas/create-session-response.json",
+  "$id": "https://staysharp.app/schemas/create-session-response.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["sessionId", "questions"],
@@ -327,7 +315,7 @@ Grades one question. The server decides correctness. The client never receives t
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://morningdiff.app/schemas/submit-answer-request.json",
+  "$id": "https://staysharp.app/schemas/submit-answer-request.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["questionId", "selectedOptionIndex", "timeSpentMs"],
@@ -354,7 +342,7 @@ Example:
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://morningdiff.app/schemas/submit-answer-response.json",
+  "$id": "https://staysharp.app/schemas/submit-answer-response.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["isCorrect", "correctOptionIndex", "explanation", "highlightLines"],
@@ -412,7 +400,7 @@ Returns the calling client’s record. There is no request body.
 
 `streak` is the number of consecutive civil days, in the client’s timezone, that contain at least one **completed** session:
 
-1. Bucket each completed session’s `completedAt` into a `YYYY-MM-DD` in `X-MorningDiff-Timezone` (or `UTC`). Do not subtract 24 hours to find the previous day; step the calendar date, so a DST change does not skip or double a day.
+1. Bucket each completed session’s `completedAt` into a `YYYY-MM-DD` in `X-StaySharp-Timezone` (or `UTC`). Do not subtract 24 hours to find the previous day; step the calendar date, so a DST change does not skip or double a day.
 2. Let `today` be the current civil day in that timezone.
 3. If `today` has a completed session, start there. Otherwise start at yesterday. If yesterday also has none, the streak is `0`.
 4. Count backward through contiguous days that have a completed session.
@@ -448,7 +436,7 @@ Schema:
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://morningdiff.app/schemas/stats-response.json",
+  "$id": "https://staysharp.app/schemas/stats-response.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -546,7 +534,7 @@ The browser calls the API directly. For the configured frontend origin, respond 
 
 - `Access-Control-Allow-Origin`: the frontend origin (not `*` if you later add cookies; v1 sends no cookies, so `*` is acceptable)
 - `Access-Control-Allow-Methods`: `GET, POST, OPTIONS`
-- `Access-Control-Allow-Headers`: `Accept, Content-Type, X-MorningDiff-Client, X-MorningDiff-Timezone`
+- `Access-Control-Allow-Headers`: `Accept, Content-Type, X-StaySharp-Client, X-StaySharp-Timezone`
 
 ## Client behavior the server can rely on
 
@@ -564,4 +552,4 @@ The wall-clock timer on the recap is measured in the browser. It includes time s
 
 ## Reference behavior
 
-`createMockApi` in `src/api/mock.ts` implements grading, validation, retries, and stat rules in process. It stores state in `localStorage` (`morningdiff.mock.v1`) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.
+`createMockApi` in `src/api/mock.ts` implements grading, validation, retries, and stat rules in process. It stores state in `localStorage` (`staysharp.mock.v1`) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.

@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 
 /*
-  Brand tokens. Drop the official palette in here.
-  `@theme` aliases these variables, and `.brand-mark` / `.brand-wordmark`
-  read the mark and wordmark tokens. The logo SVG is `BrandMark`.
+  Brand tokens. `@theme` aliases the --brand-* values.
+  --md-* aliases are the Diff Horizon kit (tokens.css). --md-amber and
+  --md-amber-ink are the only colors that are not already in the app palette.
+  The header mark is the official logo SVG in BrandMark.
 */
 :root {
   --brand-canvas: #fafafa;
@@ -26,9 +27,36 @@
   --brand-code: #f6f8fa;
   --brand-mark-highlight: #fff8c5;
   --brand-selection: #d5e2f1;
-  --brand-mark-bg: var(--brand-ink);
-  --brand-mark-fg: #ffffff;
   --brand-wordmark: var(--brand-ink);
+
+  /* Diff Horizon aliases. Keep in step with kit/tokens.css. */
+  --md-canvas: #fafafa;
+  --md-paper: #ffffff;
+  --md-subtle: #f5f5f4;
+  --md-code: #f6f8fa;
+  --md-hairline: #e7e5e4;
+  --md-hairline-strong: #d6d3d1;
+  --md-ink: #1c1917;
+  --md-ink-muted: #57534e;
+  --md-ink-faint: #78716c;
+  --md-navy: #1e3a5f;
+  --md-navy-hover: #17304f;
+  --md-navy-soft: #e8eef5;
+  --md-plus: #1f7a4d;
+  --md-plus-ink: #145c38;
+  --md-plus-bg: #f1f8f4;
+  --md-minus: #c2414a;
+  --md-minus-ink: #9f1239;
+  --md-minus-bg: #fdf2f4;
+  --md-amber: #d9922e;
+  --md-amber-ink: #9a6700;
+  --md-highlight: #fff8c5;
+  --md-font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --md-font-serif: 'Fraunces Variable', Georgia, serif;
+  --md-font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --md-radius-sm: 8px;
+  --md-radius-md: 10px;
+  --md-radius-lg: 12px;
 }
 
 @theme {
@@ -99,11 +127,6 @@
   button:disabled {
     cursor: not-allowed;
   }
-}
-
-.brand-mark {
-  background: var(--brand-mark-bg);
-  color: var(--brand-mark-fg);
 }
 
 .brand-wordmark {

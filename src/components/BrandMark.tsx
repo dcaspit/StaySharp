@@ -1,20 +1,27 @@
 /**
- * Temporary monogram for the header slot.
- * Replace this SVG with the chosen logo; keep `viewBox="0 0 32 32"` and
- * `currentColor` so `.brand-mark` in `src/index.css` still sizes and colors it.
- * The browser icon lives in `public/favicon.svg` and should be swapped alongside it.
+ * Diff Horizon mark, from the official `logo-mark-light.svg`.
+ * The artwork includes its own tile and hairline, so it is not wrapped in another background.
  */
 export function BrandMark() {
   return (
-    <svg viewBox="0 0 32 32" className="h-4 w-4" aria-hidden="true">
-      <path
-        d="M8 24.5V8.5L16 17 24 8.5v16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-        strokeLinecap="round"
+    <svg viewBox="0 0 64 64" className="h-7 w-7 shrink-0" aria-hidden="true">
+      <rect
+        x="0.375"
+        y="0.375"
+        width="63.25"
+        height="63.25"
+        rx="14"
+        fill="#FFFFFF"
+        stroke="#DCD8D4"
+        strokeWidth="0.75"
       />
+      <path d="M20 28 A12 12 0 0 1 44 28 Z" fill="#D9922E" />
+      <rect x="12" y="28" width="40" height="4" rx="1" fill="#1C1917" />
+      <rect x="12" y="38.5" width="6" height="2" fill="#1F7A4D" />
+      <rect x="14" y="36.5" width="2" height="6" fill="#1F7A4D" />
+      <rect x="21" y="37" width="31" height="5" rx="2.5" fill="#1F7A4D" />
+      <rect x="12" y="47.5" width="6" height="2" fill="#C2414A" />
+      <rect x="21" y="46" width="20" height="5" rx="2.5" fill="#C2414A" />
     </svg>
   )
 }

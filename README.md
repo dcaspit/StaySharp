@@ -35,10 +35,10 @@ VITE_API_BASE_URL=http://localhost:8080
 
 `VITE_API_BASE_URL` is an absolute `http` or `https` URL with no trailing path required. The client calls `/api/...` on that origin (a prefix such as `http://localhost:8080/v1` is kept). In HTTP mode every request sends:
 
-- `X-MorningDiff-Client` — a UUID stored in this browser under `morningdiff.clientId`
-- `X-MorningDiff-Timezone` — the browser IANA timezone, used to bucket the streak
+- `X-StaySharp-Client` — a UUID stored in this browser under `staysharp.clientId`
+- `X-StaySharp-Timezone` — the browser IANA timezone, used to bucket the streak
 
-Mock stats live under `morningdiff.mock.v1` and do not move to the server when you switch modes. A browser that still has the previous storage keys is migrated on first load; see the rename note in [`API_CONTRACT.md`](API_CONTRACT.md).
+Mock stats live under `staysharp.mock.v1` and do not move to the server when you switch modes. Those header and storage names stay as they are so an existing streak and the backend contract keep working after the MorningDiff rename.
 
 The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `src/api/` is a typed client: `createMockApi` implements the contract locally, and `createHttpApi` performs the same calls over `fetch`.
 
