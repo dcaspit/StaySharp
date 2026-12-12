@@ -121,7 +121,7 @@ export function SunHero({
               </g>
             </g>
           </g>
-          <rect className="sun-ln sun-l1" x="120" y="360" width="400" height="7" rx="3.5" fill="#4A6580" />
+          <rect className="sun-ln sun-l1" x="120" y="360" width="400" height="7" rx="3.5" style={{ fill: 'var(--brand-sun-line)' }} />
           <rect className="sun-ln sun-l2" x="120" y="380" width="236" height="7" rx="3.5" fill="#D69AA0" />
           <rect className="sun-ln sun-l3" x="120" y="400" width="312" height="7" rx="3.5" fill="#8FB8A0" />
           <g className="sun-mk" strokeLinecap="round" strokeWidth="2.6">

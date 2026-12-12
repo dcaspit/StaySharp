@@ -70,6 +70,8 @@ During a session:
 - After an answer, Original / Show fix can reveal a one-line diff when the question has one.
 - Practice: End asks first, then shows a recap if at least one question was answered. Today's set: Leave saves your place.
 
+The theme follows the system setting until the sun/moon button in the top bar picks one; the choice is kept in this browser (`staysharp.theme`) and applied before first paint.
+
 Feedback names the correct choice or line, explains it, and highlights the relevant lines. In practice sessions, a miss in this browser is queued for tomorrow, then 3 days, then 7 days. The recap shows score, accuracy, time, a copyable result line with the day number, and every answered question.
 
 A streak counts local days that include a **finished** session (every question answered), daily or practice. Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.

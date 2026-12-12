@@ -47,7 +47,10 @@ export function CodeText({ tokens, text }: { tokens?: Paint[]; text: string }) {
       {leading > 0 ? <span className="code-indent">{text.slice(0, leading)}</span> : null}
       {tokens && tokens.length > 0 ? (
         trimLeading(tokens, leading).map((token, index) => (
-          <span key={index} style={token.color ? { color: token.color } : undefined}>
+          <span
+            key={index}
+            style={token.light ? ({ '--shiki-light': token.light, '--shiki-dark': token.dark } as CSSProperties) : undefined}
+          >
             {token.content}
           </span>
         ))
