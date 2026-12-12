@@ -9,6 +9,7 @@ async function loadHighlighter(): Promise<Highlighter> {
     { createHighlighterCore: create },
     { createOnigurumaEngine },
     githubLight,
+    githubDark,
     typescript,
     python,
     swift,
@@ -19,6 +20,7 @@ async function loadHighlighter(): Promise<Highlighter> {
     import('shiki/core'),
     import('shiki/engine/oniguruma'),
     import('@shikijs/themes/github-light'),
+    import('@shikijs/themes/github-dark'),
     import('@shikijs/langs/typescript'),
     import('@shikijs/langs/python'),
     import('@shikijs/langs/swift'),
@@ -28,7 +30,7 @@ async function loadHighlighter(): Promise<Highlighter> {
   ])
 
   return create({
-    themes: [githubLight.default],
+    themes: [githubLight.default, githubDark.default],
     langs: [
       typescript.default,
       python.default,
@@ -46,4 +48,5 @@ export function getHighlighter(): Promise<Highlighter> {
   return pending
 }
 
-export const SHIKI_THEME = 'github-light'
+/** Tokenise once with both themes; each token carries --shiki-light and --shiki-dark, and CSS picks one. */
+export const SHIKI_THEMES = { light: 'github-light', dark: 'github-dark' } as const

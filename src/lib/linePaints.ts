@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { Language } from '../api/types.ts'
-import { getHighlighter, SHIKI_THEME } from './highlighter.ts'
+import { getHighlighter, SHIKI_THEMES } from './highlighter.ts'
 
 export interface Paint {
   content: string
-  color?: string
+  light?: string
+  dark?: string
 }
 
 export function useLinePaints(code: string, language: Language): Paint[][] | null {
@@ -12,13 +13,17 @@ export function useLinePaints(code: string, language: Language): Paint[][] | nul
 
   useEffect(() => {
     let cancelled = false
+    if (code === '') return
     void getHighlighter()
       .then((highlighter) => {
-        const source = highlighter.codeToTokens(code, { lang: language, theme: SHIKI_THEME })
+        const source = highlighter.codeToTokens(code, { lang: language, themes: SHIKI_THEMES, defaultColor: false })
         const next = source.tokens.map((line) =>
           line
             .filter((token) => token.content !== '\n')
-            .map((token) => ({ content: token.content, color: token.color })),
+            .map((token) => {
+              const style = (token.htmlStyle ?? {}) as Record<string, string>
+              return { content: token.content, light: style['--shiki-light'], dark: style['--shiki-dark'] }
+            }),
         )
         if (!cancelled) setLines(next)
       })
