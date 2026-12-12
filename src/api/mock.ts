@@ -1,18 +1,29 @@
 import { BANK, toPublic } from './bank.ts'
 import { ERROR_CODES } from './constants.ts'
 import { ApiError, notEnoughMessage } from './errors.ts'
-import { browserTimeZone, buildStats, type StoredAnswer, type StoredSession } from './stats.ts'
+import { applyReviewResult, isDue, readReviewQueue } from './reviewQueue.ts'
+import {
+  browserTimeZone,
+  buildStats,
+  weakCellKeys,
+  type StoredAnswer,
+  type StoredSession,
+  type StoredState,
+} from './stats.ts'
 import { loadState, saveState, type Kv } from './storage.ts'
 import type {
   BankQuestion,
   CreateSessionResponse,
   MorningDiffApi,
+  SubmitAnswerRequest,
   SubmitAnswerResponse,
 } from './types.ts'
+import { questionKind } from './types.ts'
 import { validateCreateSession, validateSubmitAnswer } from './validate.ts'
 
 interface StoredGrade {
-  selectedOptionIndex: number
+  selectedOptionIndex: number | null
+  selectedLine: number | null
   timeSpentMs: number
   response: SubmitAnswerResponse
 }
@@ -41,17 +52,87 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy
 }
 
-function gradeOf(question: BankQuestion, selectedOptionIndex: number): SubmitAnswerResponse {
+function copyResponse(response: SubmitAnswerResponse): SubmitAnswerResponse {
+  return {
+    ...response,
+    highlightLines: [...response.highlightLines],
+    ...(response.optionExplanations ? { optionExplanations: { ...response.optionExplanations } } : {}),
+    ...(response.fix ? { fix: { ...response.fix } } : {}),
+    ...(response.correctLines ? { correctLines: [...response.correctLines] } : {}),
+  }
+}
+
+function validation(message: string): ApiError {
+  return new ApiError(400, ERROR_CODES.VALIDATION_ERROR, message)
+}
+
+function gradeOf(question: BankQuestion, body: SubmitAnswerRequest): SubmitAnswerResponse {
+  if (question.kind === 'tap-line') {
+    if (body.selectedLine === undefined) {
+      throw validation('This question is answered by selecting a line.')
+    }
+    const rowCount = question.code.split('\n').length
+    if (body.selectedLine > rowCount) {
+      throw validation('selectedLine must be a line in this question.')
+    }
+    return {
+      isCorrect: question.targetLines.includes(body.selectedLine),
+      correctOptionIndex: 0,
+      explanation: question.explanation,
+      highlightLines: [...question.highlightLines],
+      correctLines: [...question.targetLines],
+      fix: { ...question.fix },
+    }
+  }
+
+  if (body.selectedOptionIndex === undefined) {
+    throw validation('This question is answered by selecting an option.')
+  }
+  const selectedOptionIndex = body.selectedOptionIndex
+  if (question.kind === 'review-diff') {
+    return {
+      isCorrect: selectedOptionIndex === question.correctOptionIndex,
+      correctOptionIndex: question.correctOptionIndex,
+      explanation: question.explanation,
+      highlightLines: [...question.highlightLines],
+      optionExplanations: { ...question.optionExplanations },
+    }
+  }
   return {
     isCorrect: selectedOptionIndex === question.correctOptionIndex,
     correctOptionIndex: question.correctOptionIndex,
     explanation: question.explanation,
     highlightLines: [...question.highlightLines],
-    ...(question.optionExplanations
-      ? { optionExplanations: { ...question.optionExplanations } }
-      : {}),
+    ...(question.optionExplanations ? { optionExplanations: { ...question.optionExplanations } } : {}),
     ...(question.fix ? { fix: { ...question.fix } } : {}),
   }
+}
+
+function sameSelection(existing: StoredGrade, body: SubmitAnswerRequest): boolean {
+  if (body.selectedLine !== undefined) return existing.selectedLine === body.selectedLine
+  return existing.selectedOptionIndex === body.selectedOptionIndex
+}
+
+function pickQuestions(
+  matched: readonly BankQuestion[],
+  count: number,
+  state: StoredState,
+  now: Date,
+): BankQuestion[] {
+  const due = new Set(
+    readReviewQueue(state.reviewQueue)
+      .filter((entry) => isDue(entry, now))
+      .map((entry) => entry.questionId),
+  )
+  const weak = weakCellKeys(state.answers, now)
+  const tier = (question: BankQuestion) => {
+    if (due.has(question.id)) return 0
+    if (weak.has(`${question.language}:${question.category}`)) return 1
+    return 2
+  }
+  return [0, 1, 2]
+    .flatMap((level) => shuffle(matched.filter((question) => tier(question) === level)))
+    .slice(0, count)
 }
 
 function defaultKv(): Kv {
@@ -70,15 +151,19 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
         if (body.difficulty && question.difficulty !== body.difficulty) return false
         return true
       })
-      if (matched.length < body.count) {
+      const filtered = matched.filter((question) => {
+        if (!body.formats) return true
+        return body.formats.includes(questionKind(question))
+      })
+      if (filtered.length < body.count) {
         throw new ApiError(
           422,
           ERROR_CODES.NOT_ENOUGH_QUESTIONS,
-          notEnoughMessage(matched.length, body.count),
-          { available: matched.length, requested: body.count },
+          notEnoughMessage(filtered.length, body.count),
+          { available: filtered.length, requested: body.count },
         )
       }
-      const questions = shuffle(matched).slice(0, body.count)
+      const questions = pickQuestions(filtered, body.count, loadState(kv), new Date())
       const id = newSessionId()
       sessions.set(id, { id, questions, grades: new Map() })
       const response: CreateSessionResponse = {
@@ -105,30 +190,25 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
 
       const existing = session.grades.get(question.id)
       if (existing) {
-        if (existing.selectedOptionIndex === body.selectedOptionIndex) {
-          return {
-            ...existing.response,
-            highlightLines: [...existing.response.highlightLines],
-            ...(existing.response.optionExplanations
-              ? { optionExplanations: { ...existing.response.optionExplanations } }
-              : {}),
-            ...(existing.response.fix ? { fix: { ...existing.response.fix } } : {}),
-          }
-        }
+        if (sameSelection(existing, body)) return copyResponse(existing.response)
         throw new ApiError(
           409,
           ERROR_CODES.ALREADY_ANSWERED,
           'This question was already answered with a different choice.',
           {
-            selectedOptionIndex: existing.selectedOptionIndex,
+            ...(existing.selectedOptionIndex !== null
+              ? { selectedOptionIndex: existing.selectedOptionIndex }
+              : {}),
+            ...(existing.selectedLine !== null ? { selectedLine: existing.selectedLine } : {}),
             ...existing.response,
           },
         )
       }
 
-      const response = gradeOf(question, body.selectedOptionIndex)
+      const response = gradeOf(question, body)
       session.grades.set(question.id, {
-        selectedOptionIndex: body.selectedOptionIndex,
+        selectedOptionIndex: body.selectedOptionIndex ?? null,
+        selectedLine: body.selectedLine ?? null,
         timeSpentMs: body.timeSpentMs,
         response,
       })
@@ -163,8 +243,19 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
         state.sessions.push(completed)
       }
 
+      const reviewedAt = new Date()
+      const nextQueue = applyReviewResult(
+        readReviewQueue(state.reviewQueue),
+        question,
+        response.isCorrect,
+        reviewedAt,
+      )
+      if (nextQueue.length > 0 || state.reviewQueue !== undefined) {
+        state.reviewQueue = nextQueue
+      }
+
       saveState(kv, state)
-      return { ...response, highlightLines: [...response.highlightLines] }
+      return copyResponse(response)
     },
 
     async getStats() {

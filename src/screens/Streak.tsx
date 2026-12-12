@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { StatsResponse } from '../api/types.ts'
+import type { Category, Language, StatsResponse } from '../api/types.ts'
 import { analyzeStreak, browserTimeZone, calendarDay } from '../api/stats.ts'
 import { Banner } from '../components/Banner.tsx'
+import { MasteryMap } from '../components/MasteryMap.tsx'
 import { formatPercent, formatWhen } from '../lib/format.ts'
 import { CATEGORY_SHORT, LANGUAGE_LABEL } from '../lib/labels.ts'
 
@@ -10,16 +11,22 @@ export function StreakScreen({
   statsError,
   busy,
   onStart,
+  onPractice,
 }: {
   stats: StatsResponse | null
   statsError: string | null
   busy: boolean
   onStart: () => void
+  onPractice: (language: Language, category: Category) => void
 }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-5 py-10 sm:px-8 sm:py-14">
       {statsError ? <Banner message={statsError} /> : null}
-      {stats ? <Record stats={stats} busy={busy} onStart={onStart} /> : <p className="text-sm text-muted">Loading your record…</p>}
+      {stats ? (
+        <Record stats={stats} busy={busy} onStart={onStart} onPractice={onPractice} />
+      ) : (
+        <p className="text-sm text-muted">Loading your record…</p>
+      )}
     </div>
   )
 }
@@ -28,10 +35,12 @@ function Record({
   stats,
   busy,
   onStart,
+  onPractice,
 }: {
   stats: StatsResponse
   busy: boolean
   onStart: () => void
+  onPractice: (language: Language, category: Category) => void
 }) {
   const zone = browserTimeZone()
   const [now] = useState(() => new Date())
@@ -63,6 +72,8 @@ function Record({
           {analysis.graceUsedThisWeek ? 'Grace day used this week' : '1 weekly grace day available'}
         </p>
       </header>
+
+      <MasteryMap cells={stats.mastery} onPractice={onPractice} />
 
       {empty ? (
         <button type="button" className="btn btn-primary self-start" disabled={busy} onClick={onStart}>

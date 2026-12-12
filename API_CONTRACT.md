@@ -31,13 +31,13 @@ Reject a missing client header with `400 CLIENT_ID_REQUIRED`. Reject a present b
 - Success bodies are JSON objects. Do not wrap them in a `data` envelope.
 - `sessionId` matches `^ses_[a-z0-9]{8,64}$`. The mock uses `ses_` plus 16 hex characters. Treat ids as opaque.
 - Question `id` is a non-empty string chosen by the server.
-- `options` has exactly four strings, in order. Index `0` is choice A and index `3` is choice D. Do not shuffle them after the session is created.
+- For `mcq` (the default) and `review-diff`, `options` has exactly four strings, in order. Index `0` is choice A, or the approve decision, and index `3` is choice D, or the third flag. Do not shuffle them after the session is created. `tap-line` questions omit `options`.
 - `highlightLines` is a non-empty array of 1-based line numbers in `code` (split on `\n`). Values are unique and ascending, and each one is within the snippet.
 - `accuracy` values are fractions in `[0, 1]`, rounded to 4 decimal places (`1/3` → `0.3333`). When `answered` is `0`, `accuracy` is `0`. Clients should show that case as “no data”, not as a measured zero.
 - Timestamps are ISO-8601 UTC (`2026-12-11T18:00:00.000Z`).
 - `POST /api/sessions` does not include `correctOptionIndex`, `explanation`, `highlightLines`, `optionExplanations`, or `fix`. Those appear only from the answer endpoint, and the last two are optional there.
-- A session does not exclude questions the client has seen before. v1 is not a spaced-repetition scheduler.
-- The server picks matching questions uniformly at random, without replacement, and returns exactly `count` of them. If fewer than `count` match, it does not return a short session.
+- A session does not exclude questions the client has seen before. The HTTP API is not a spaced-repetition scheduler.
+- An HTTP service picks matching questions uniformly at random, without replacement, and returns exactly `count` of them. If fewer than `count` match, it does not return a short session. The in-browser mock uses the same filters, then places due review-queue questions first, then questions from weak language × category cells, then the rest at random. See Reference behavior.
 
 ## Shared types
 
@@ -52,6 +52,13 @@ type Category =
 
 type Difficulty = "easy" | "medium" | "hard"
 
+type QuestionKind = "mcq" | "tap-line" | "review-diff"
+
+interface DiffLine {
+  op: "context" | "add" | "del"
+  text: string
+}
+
 interface QuestionPublic {
   id: string
   language: Language
@@ -59,7 +66,13 @@ interface QuestionPublic {
   difficulty: Difficulty
   prompt: string
   code: string
-  options: [string, string, string, string]
+  /** Omitted means `mcq`. */
+  kind?: QuestionKind
+  /** Required unless `kind` is `tap-line`. */
+  options?: [string, string, string, string]
+  /** `review-diff` only. */
+  diffHeader?: string
+  diffLines?: DiffLine[]
 }
 
 interface CreateSessionRequest {
@@ -67,6 +80,8 @@ interface CreateSessionRequest {
   languages?: Language[]
   categories?: Category[]
   difficulty?: Difficulty
+  /** Omitted means every format. `mcq` matches questions that omit `kind`. */
+  formats?: QuestionKind[]
 }
 
 interface CreateSessionResponse {
@@ -76,7 +91,10 @@ interface CreateSessionResponse {
 
 interface SubmitAnswerRequest {
   questionId: string
-  selectedOptionIndex: number
+  /** Required for `mcq` and `review-diff`. Absent for `tap-line`. */
+  selectedOptionIndex?: number
+  /** Required for `tap-line`. 1-based line in `code`. Absent otherwise. */
+  selectedLine?: number
   timeSpentMs: number
 }
 
@@ -85,6 +103,8 @@ interface SubmitAnswerResponse {
   correctOptionIndex: number
   explanation: string
   highlightLines: number[]
+  /** `tap-line` only. For that kind, `correctOptionIndex` is `0` and is not a choice. */
+  correctLines?: number[]
 }
 
 interface CategoryAccuracy {
@@ -118,6 +138,17 @@ interface StatsResponse {
   accuracyByCategory: CategoryAccuracy[]
   accuracyByLanguage: LanguageAccuracy[]
   recentSessions: RecentSession[]
+  /** Optional. 24 cells over the last 30 days. Old servers omit it. */
+  mastery?: MasteryCell[]
+}
+
+interface MasteryCell {
+  language: Language
+  category: Category
+  answered: number
+  correct: number
+  /** `null` when `answered` is 0. */
+  accuracy: number | null
 }
 
 interface ErrorBody {
@@ -132,6 +163,16 @@ interface ErrorBody {
 Canonical category order: `bug`, `output`, `systems`, `architecture`.
 
 Canonical language order: `typescript`, `python`, `swift`, `kotlin`, `go`, `rust`.
+
+## Question kinds
+
+`kind` is optional. Omitted, or `"mcq"`, is the v1 multiple-choice question: four `options`, answered with `selectedOptionIndex` `0`–`3`. Existing clients and banks keep working without sending `kind`.
+
+`tap-line` omits `options`. `code` is the snippet, one statement per line. The client submits `selectedLine` (1-based) and must not send `selectedOptionIndex`. The grade adds `correctLines`, the accepted lines, and may add `fix`. `correctOptionIndex` is `0` and is not a choice. `highlightLines` still names the lines the explanation hangs on.
+
+`review-diff` is a pull-request hunk. `diffHeader` names the file and symbol (`@@ store/store.go · Get`). `diffLines` is the hunk in order; `text` does not include the `+` or `-` marker. `code` is those texts joined with newlines, so `highlightLines` still indexes `code`. `options[0]` is the approve decision (the label starts with `Approve`). `options[1]` through `options[3]` are the three flags. The client submits `selectedOptionIndex`. Per-choice notes come back in optional `optionExplanations` (`"A"` is approve), same as multiple choice. The answer key is not on the session payload.
+
+`formats` on `POST /api/sessions` limits the bank to those kinds. Omit it to mix every format. A present array is non-empty and unique. `"mcq"` matches questions that omit `kind`.
 
 ## Errors
 
@@ -188,7 +229,7 @@ Creates a session for the calling client and returns its questions **without ans
 
 ### Request
 
-Omitted `languages`, `categories`, or `difficulty` means “do not filter on that dimension”. A present `languages` or `categories` array must be non-empty and contain no duplicates. Filters combine with AND.
+Omitted `languages`, `categories`, `difficulty`, or `formats` means “do not filter on that dimension”. A present `languages`, `categories`, or `formats` array must be non-empty and contain no duplicates. Filters combine with AND.
 
 ```json
 {
@@ -215,7 +256,13 @@ Omitted `languages`, `categories`, or `difficulty` means “do not filter on tha
         "enum": ["bug", "output", "systems", "architecture"]
       }
     },
-    "difficulty": { "enum": ["easy", "medium", "hard"] }
+    "difficulty": { "enum": ["easy", "medium", "hard"] },
+    "formats": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["mcq", "tap-line", "review-diff"] }
+    }
   }
 }
 ```
@@ -252,9 +299,10 @@ Example:
     "question": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "language", "category", "difficulty", "prompt", "code", "options"],
+      "required": ["id", "language", "category", "difficulty", "prompt", "code"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["mcq", "tap-line", "review-diff"] },
         "language": {
           "enum": ["typescript", "python", "swift", "kotlin", "go", "rust"]
         },
@@ -269,8 +317,40 @@ Example:
           "minItems": 4,
           "maxItems": 4,
           "items": { "type": "string", "minLength": 1 }
+        },
+        "diffHeader": { "type": "string", "minLength": 1 },
+        "diffLines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["op", "text"],
+            "properties": {
+              "op": { "enum": ["context", "add", "del"] },
+              "text": { "type": "string" }
+            }
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "properties": { "kind": { "const": "tap-line" } },
+              "required": ["kind"]
+            }
+          },
+          "then": { "required": ["options"] }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "review-diff" } },
+            "required": ["kind"]
+          },
+          "then": { "required": ["options", "diffHeader", "diffLines"] }
+        }
+      ]
     }
   }
 }
@@ -318,12 +398,17 @@ Grades one question. The server decides correctness. The client never receives t
   "$id": "https://staysharp.app/schemas/submit-answer-request.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["questionId", "selectedOptionIndex", "timeSpentMs"],
+  "required": ["questionId", "timeSpentMs"],
   "properties": {
     "questionId": { "type": "string", "minLength": 1 },
     "selectedOptionIndex": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "selectedLine": { "type": "integer", "minimum": 1 },
     "timeSpentMs": { "type": "integer", "minimum": 0, "maximum": 1800000 }
-  }
+  },
+  "oneOf": [
+    { "required": ["selectedOptionIndex"], "not": { "required": ["selectedLine"] } },
+    { "required": ["selectedLine"], "not": { "required": ["selectedOptionIndex"] } }
+  ]
 }
 ```
 
@@ -369,6 +454,12 @@ Example:
         "replacement": { "type": "string", "minLength": 1 },
         "note": { "type": "string", "minLength": 1 }
       }
+    },
+    "correctLines": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1 }
     }
   }
 }
@@ -569,3 +660,5 @@ The wall-clock timer on the recap is measured in the browser. It includes time s
 ## Reference behavior
 
 `createMockApi` in `src/api/mock.ts` implements grading, validation, retries, and stat rules in process. It stores state in `localStorage` (`staysharp.mock.v1`) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.
+
+The mock may store an optional `reviewQueue` array on that same object. Older blobs omit it and still load: streaks, answers, and sessions are left as they were. A miss enqueues the question at `1d` (due in 24 hours). A correct answer on a queued question advances `1d` → `3d` → `7d`, then removes it. A later miss resets that item to `1d`. A correct answer on a question that is not queued does not enqueue it. When a session is built, due queue items that match the filters come first, then questions whose language × category cell is under 55% over the last 30 days, then the rest at random. `GET /api/stats` from the mock may include optional `mastery`: 24 cells, category-major then canonical language order, `accuracy: null` when unanswered. That field is not required of an HTTP service.

@@ -15,17 +15,55 @@ export type Difficulty = (typeof DIFFICULTIES)[number]
 export const SESSION_LENGTHS = [5, 10] as const
 export type SessionLength = (typeof SESSION_LENGTHS)[number]
 
-/** A question as the client may see it before answering. Answers are not included. */
-export interface QuestionPublic {
+/** Omitted `kind` means `mcq`, so existing v1 payloads stay valid. */
+export const QUESTION_KINDS = ['mcq', 'tap-line', 'review-diff'] as const
+export type QuestionKind = (typeof QUESTION_KINDS)[number]
+
+export function questionKind(question: { kind?: QuestionKind }): QuestionKind {
+  return question.kind ?? 'mcq'
+}
+
+/** One row of a review hunk. `text` does not include the `+` / `-` marker. */
+export interface DiffLine {
+  op: 'context' | 'add' | 'del'
+  text: string
+}
+
+interface QuestionBase {
   id: string
   language: Language
   category: Category
   difficulty: Difficulty
   prompt: string
   code: string
+}
+
+/** Multiple choice. `kind` is omitted on the wire so v1 clients see the old shape. */
+export interface McqQuestionPublic extends QuestionBase {
+  kind?: 'mcq'
   /** Exactly four choices. Index 0 is A and index 3 is D. */
   options: [string, string, string, string]
 }
+
+/** The reader taps one source line. The accepted lines are not on this payload. */
+export interface TapLineQuestionPublic extends QuestionBase {
+  kind: 'tap-line'
+}
+
+/**
+ * A pull-request hunk plus an approve decision and three flags.
+ * `options[0]` is the approve label. `options[1]` through `options[3]` are the flags.
+ */
+export interface ReviewDiffQuestionPublic extends QuestionBase {
+  kind: 'review-diff'
+  options: [string, string, string, string]
+  /** File and symbol the hunk edits, for example `@@ store/store.go · Get`. */
+  diffHeader: string
+  diffLines: readonly DiffLine[]
+}
+
+/** A question as the client may see it before answering. Answers are not included. */
+export type QuestionPublic = McqQuestionPublic | TapLineQuestionPublic | ReviewDiffQuestionPublic
 
 export interface CreateSessionRequest {
   count: SessionLength
@@ -35,6 +73,11 @@ export interface CreateSessionRequest {
   categories?: Category[]
   /** Omit to allow every difficulty. */
   difficulty?: Difficulty
+  /**
+   * Omit to allow every format. A present array must be non-empty and unique.
+   * `mcq` matches questions that omit `kind`.
+   */
+  formats?: QuestionKind[]
 }
 
 export interface CreateSessionResponse {
@@ -44,8 +87,13 @@ export interface CreateSessionResponse {
 
 export interface SubmitAnswerRequest {
   questionId: string
-  /** 0 is A, 3 is D. */
-  selectedOptionIndex: number
+  /**
+   * 0 is A / Approve, 3 is D / the third flag.
+   * Required for `mcq` and `review-diff`. Absent for `tap-line`.
+   */
+  selectedOptionIndex?: number
+  /** 1-based line in `code`. Required for `tap-line`. Absent for other kinds. */
+  selectedLine?: number
   /** Time from when the question was shown until the answer was submitted. */
   timeSpentMs: number
 }
@@ -74,6 +122,11 @@ export interface SubmitAnswerResponse {
   optionExplanations?: Record<string, string>
   /** Optional one-line fix. Clients hide the fix view when this is omitted. */
   fix?: QuestionFix
+  /**
+   * Accepted 1-based lines for a `tap-line` question.
+   * Absent for `mcq` and `review-diff`. For `tap-line`, `correctOptionIndex` is `0` and is not a choice.
+   */
+  correctLines?: number[]
 }
 
 export interface CategoryAccuracy {
@@ -118,6 +171,20 @@ export interface StatsResponse {
   accuracyByLanguage: LanguageAccuracy[]
   /** Newest first, at most 20 completed sessions. */
   recentSessions: RecentSession[]
+  /**
+   * Optional 24 cells, category-major then canonical language order, over the last 30 days.
+   * `accuracy` is null when the cell has no answers. Old servers omit the field.
+   */
+  mastery?: MasteryCell[]
+}
+
+export interface MasteryCell {
+  language: Language
+  category: Category
+  answered: number
+  correct: number
+  /** Null when `answered` is 0. Otherwise a fraction in [0, 1], rounded to 4 decimal places. */
+  accuracy: number | null
 }
 
 export interface ErrorBody {
@@ -134,13 +201,36 @@ export interface MorningDiffApi {
   getStats(): Promise<StatsResponse>
 }
 
-/** Full bank record. Never send this shape from `POST /api/sessions`. */
-export interface BankQuestion extends QuestionPublic {
-  correctOptionIndex: 0 | 1 | 2 | 3
+interface GradedCore {
   explanation: string
   highlightLines: readonly number[]
+}
+
+/** Full multiple-choice record. Never send this shape from `POST /api/sessions`. */
+export interface McqBankQuestion extends McqQuestionPublic, GradedCore {
+  kind?: 'mcq'
+  correctOptionIndex: 0 | 1 | 2 | 3
   /** Keys are A, B, C, and D. Omitted from the public session payload. */
   optionExplanations?: Record<string, string>
   /** Omitted from the public session payload. Revealed with the grade. */
   fix?: QuestionFix
 }
+
+/** Full tap-the-line record. `targetLines` and `fix` stay off the public payload. */
+export interface TapLineBankQuestion extends TapLineQuestionPublic, GradedCore {
+  kind: 'tap-line'
+  /** 1-based lines that satisfy the prompt. Unique and ascending. */
+  targetLines: readonly number[]
+  fix: QuestionFix
+}
+
+/** Full review-the-diff record. Notes stay off the public payload. */
+export interface ReviewDiffBankQuestion extends ReviewDiffQuestionPublic, GradedCore {
+  kind: 'review-diff'
+  correctOptionIndex: 0 | 1 | 2 | 3
+  /** Keys are A–D, in the same order as `options`. A is the approve decision. */
+  optionExplanations: Record<string, string>
+}
+
+/** Full bank record. Never send this shape from `POST /api/sessions`. */
+export type BankQuestion = McqBankQuestion | TapLineBankQuestion | ReviewDiffBankQuestion

@@ -1,59 +1,98 @@
-import { CATEGORIES, LANGUAGES, type BankQuestion } from './types.ts'
+import { CATEGORIES, LANGUAGES, questionKind } from './types.ts'
+import type { BankQuestion, DiffLine, QuestionFix, QuestionPublic } from './types.ts'
 
 function lines(...rows: string[]): string {
   return rows.join('\n')
 }
 
-function assertBank(questions: readonly BankQuestion[]): void {
-  if (questions.length < 16 || questions.length > 20) {
-    throw new Error(`Question bank must contain 16–20 questions, found ${questions.length}.`)
+function assertLines(id: string, label: string, lines: readonly number[], rowCount: number): void {
+  const seen = new Set<number>()
+  let previous = 0
+  if (lines.length === 0) throw new Error(`${id} needs at least one ${label}.`)
+  for (const line of lines) {
+    if (!Number.isInteger(line) || line < 1 || line > rowCount) {
+      throw new Error(`${id} ${label} ${line} is outside 1–${rowCount}.`)
+    }
+    if (seen.has(line) || line <= previous) {
+      throw new Error(`${id} ${label} must be unique and ascending.`)
+    }
+    seen.add(line)
+    previous = line
   }
+}
+
+function assertChoiceNotes(question: BankQuestion & { optionExplanations?: Record<string, string> }): void {
+  if (!question.optionExplanations) throw new Error(`${question.id} needs optionExplanations.`)
+  for (const letter of ['A', 'B', 'C', 'D']) {
+    const note = question.optionExplanations[letter]
+    if (typeof note !== 'string' || note.trim() === '') {
+      throw new Error(`${question.id} is missing an explanation for ${letter}.`)
+    }
+  }
+}
+
+function assertFix(id: string, fix: QuestionFix, rowCount: number): void {
+  if (!Number.isInteger(fix.removeLine) || fix.removeLine < 1 || fix.removeLine > rowCount) {
+    throw new Error(`${id} fix removeLine ${fix.removeLine} is outside 1–${rowCount}.`)
+  }
+  if (fix.replacement.trim() === '' || fix.replacement.includes('\n')) {
+    throw new Error(`${id} fix replacement must be a single non-empty line.`)
+  }
+  if (fix.note.trim() === '') throw new Error(`${id} fix needs a note.`)
+}
+
+function assertOptions(question: { id: string; options: readonly string[] }): void {
+  if (question.options.length !== 4) throw new Error(`${question.id} needs 4 options.`)
+  if (new Set(question.options).size !== 4) throw new Error(`${question.id} has duplicate options.`)
+  if (question.options.some((option) => option.trim() === '')) {
+    throw new Error(`${question.id} has an empty option.`)
+  }
+}
+
+function assertBank(questions: readonly BankQuestion[]): void {
+  if (questions.length < 16 || questions.length > 40) {
+    throw new Error(`Question bank must contain 16–40 questions, found ${questions.length}.`)
+  }
+  const taps = questions.filter((question) => questionKind(question) === 'tap-line')
+  const reviews = questions.filter((question) => questionKind(question) === 'review-diff')
+  if (taps.length < 4) throw new Error(`Bank needs at least 4 tap-line questions, found ${taps.length}.`)
+  if (reviews.length < 4) {
+    throw new Error(`Bank needs at least 4 review-diff questions, found ${reviews.length}.`)
+  }
+  const approves = reviews.filter(
+    (question) => question.kind === 'review-diff' && question.correctOptionIndex === 0,
+  )
+  if (approves.length < 1) throw new Error('Bank needs a review-diff question whose correct choice is Approve.')
   const ids = new Set<string>()
   for (const question of questions) {
     if (ids.has(question.id)) throw new Error(`Duplicate question id ${question.id}.`)
     ids.add(question.id)
-    if (question.options.length !== 4) throw new Error(`${question.id} needs 4 options.`)
-    if (new Set(question.options).size !== 4) {
-      throw new Error(`${question.id} has duplicate options.`)
-    }
-    if (question.prompt.trim() === '' || question.explanation.trim() === '') {
-      throw new Error(`${question.id} needs a prompt and an explanation.`)
+    if (question.prompt.trim() === '' || question.explanation.trim() === '' || question.code.trim() === '') {
+      throw new Error(`${question.id} needs a prompt, code, and an explanation.`)
     }
     const rowCount = question.code.split('\n').length
-    const seen = new Set<number>()
-    let previous = 0
-    if (question.highlightLines.length === 0) {
-      throw new Error(`${question.id} needs at least one highlight line.`)
+    assertLines(question.id, 'highlight line', question.highlightLines, rowCount)
+    if (question.kind === 'tap-line') {
+      assertLines(question.id, 'target line', question.targetLines, rowCount)
+      assertFix(question.id, question.fix, rowCount)
+      continue
     }
-    for (const line of question.highlightLines) {
-      if (!Number.isInteger(line) || line < 1 || line > rowCount) {
-        throw new Error(`${question.id} highlight line ${line} is outside 1–${rowCount}.`)
+    assertOptions(question)
+    assertChoiceNotes(question)
+    if (question.kind === 'review-diff') {
+      if (question.diffHeader.trim() === '' || question.diffLines.length === 0) {
+        throw new Error(`${question.id} needs a diff header and at least one diff line.`)
       }
-      if (seen.has(line) || line <= previous) {
-        throw new Error(`${question.id} highlight lines must be unique and ascending.`)
+      if (question.diffLines.length !== rowCount) {
+        throw new Error(`${question.id} code lines must match the diff hunk.`)
       }
-      seen.add(line)
-      previous = line
-    }
-    if (!question.optionExplanations || !question.fix) {
-      throw new Error(`${question.id} needs optionExplanations and a fix.`)
-    }
-    for (const letter of ['A', 'B', 'C', 'D']) {
-      const note = question.optionExplanations[letter]
-      if (typeof note !== 'string' || note.trim() === '') {
-        throw new Error(`${question.id} is missing an explanation for ${letter}.`)
+      if (!question.options[0].startsWith('Approve')) {
+        throw new Error(`${question.id} options[0] must be the approve decision.`)
       }
+      continue
     }
-    const fixLine = question.fix.removeLine
-    if (!Number.isInteger(fixLine) || fixLine < 1 || fixLine > rowCount) {
-      throw new Error(`${question.id} fix removeLine ${fixLine} is outside 1–${rowCount}.`)
-    }
-    if (question.fix.replacement.trim() === '' || question.fix.replacement.includes('\n')) {
-      throw new Error(`${question.id} fix replacement must be a single non-empty line.`)
-    }
-    if (question.fix.note.trim() === '') {
-      throw new Error(`${question.id} fix needs a note.`)
-    }
+    if (!question.fix) throw new Error(`${question.id} needs a fix.`)
+    assertFix(question.id, question.fix, rowCount)
   }
   for (const language of LANGUAGES) {
     if (!questions.some((question) => question.language === language)) {
@@ -659,10 +698,7 @@ const QUESTIONS: readonly BankQuestion[] = [
   },
 ]
 
-const NOTES: Record<
-  string,
-  { optionExplanations: Record<string, string>; fix: BankQuestion['fix'] }
-> = {
+const NOTES: Record<string, { optionExplanations: Record<string, string>; fix: QuestionFix }> = {
   q_ts_microtasks: {
     optionExplanations: {
       A: 'C and A run first, the await queues B, and D is queued after that, so B logs before D.',
@@ -925,33 +961,410 @@ const NOTES: Record<
   },
 }
 
-export const BANK: readonly BankQuestion[] = QUESTIONS.map((question) => {
-  const notes = NOTES[question.id]
-  if (!notes?.optionExplanations || !notes.fix) {
-    throw new Error(`${question.id} is missing reading notes.`)
-  }
-  return {
-    ...question,
-    optionExplanations: notes.optionExplanations,
-    fix: notes.fix,
-  }
-})
+function hunk(rows: readonly DiffLine[]): string {
+  return rows.map((row) => row.text).join('\n')
+}
+
+const FORMAT_QUESTIONS: readonly BankQuestion[] = [
+  {
+    id: 'q_ts_tap_paginate',
+    kind: 'tap-line',
+    language: 'typescript',
+    category: 'bug',
+    difficulty: 'medium',
+    prompt: 'Tap the line that returns too many items.',
+    code: lines(
+      'type Page<T> = { slice: T[]; total: number };',
+      '',
+      'export function paginate<T>(items: T[], page: number, size = 20): Page<T> {',
+      '  const total = Math.max(1, Math.ceil(items.length / size));',
+      '  const p = Math.min(Math.max(page, 1), total);',
+      '  const from = (p - 1) * size;',
+      '  const slice = items.slice(from, from + size + 1);',
+      '  return { slice, total };',
+      '}',
+    ),
+    targetLines: [7],
+    highlightLines: [7],
+    explanation:
+      '`slice` treats the end index as exclusive, and `from + size` is already the first index of the next page. The extra `+ 1` pulls in one more element whenever the source still has one. A page should be `size` items long, so the end index is `from + size`.',
+    fix: {
+      removeLine: 7,
+      replacement: '  const slice = items.slice(from, from + size);',
+      note: 'Drop the extra index. `from + size` is the start of the next page, and `slice` stops before it.',
+    },
+  },
+  {
+    id: 'q_py_tap_trailing',
+    kind: 'tap-line',
+    language: 'python',
+    category: 'bug',
+    difficulty: 'medium',
+    prompt: 'Tap the line that returns one item too few.',
+    code: lines(
+      'def trailing(records, limit):',
+      '    if limit < 0:',
+      '        raise ValueError("limit")',
+      '    start = len(records) - limit',
+      '    if start < 0:',
+      '        start = 0',
+      '    return records[start + 1 :]',
+    ),
+    targetLines: [7],
+    highlightLines: [7],
+    explanation:
+      '`start` is already the first index of the window. Slicing from `start + 1` drops that element, so a request for the last two records returns only the last one. `records[start:]` keeps `limit` items, or the whole list when `limit` is larger than it.',
+    fix: {
+      removeLine: 7,
+      replacement: '    return records[start:]',
+      note: '`start` is the inclusive beginning of the window. Adding 1 skips the first record that belongs in it.',
+    },
+  },
+  {
+    id: 'q_swift_tap_chunk',
+    kind: 'tap-line',
+    language: 'swift',
+    category: 'bug',
+    difficulty: 'medium',
+    prompt: 'Tap the line that skips an item between chunks.',
+    code: lines(
+      'func chunked<T>(_ items: [T], size: Int) -> [[T]] {',
+      '    precondition(size > 0)',
+      '    var out: [[T]] = []',
+      '    var index = 0',
+      '    while index < items.count {',
+      '        let end = min(index + size, items.count)',
+      '        out.append(Array(items[index..<end]))',
+      '        index += size + 1',
+      '    }',
+      '    return out',
+      '}',
+    ),
+    targetLines: [8],
+    highlightLines: [8],
+    explanation:
+      'Each chunk covers `index..<end`, and `end` is at most `index + size`. The next chunk should start at that end. `index += size + 1` steps one past it, so the element on the boundary is in neither chunk. Advance by `size`.',
+    fix: {
+      removeLine: 8,
+      replacement: '        index += size',
+      note: 'The next chunk starts where this one ended. `size + 1` leaves a gap of one element.',
+    },
+  },
+  {
+    id: 'q_kt_tap_reader',
+    kind: 'tap-line',
+    language: 'kotlin',
+    category: 'systems',
+    difficulty: 'medium',
+    prompt: 'Tap the line that leaks the buffered reader.',
+    code: lines(
+      'import java.nio.file.Files',
+      'import java.nio.file.Path',
+      '',
+      'fun readFirstLine(path: Path): String {',
+      '    val reader = Files.newBufferedReader(path)',
+      '    return reader.readLine() ?: ""',
+      '}',
+    ),
+    targetLines: [6],
+    highlightLines: [6],
+    explanation:
+      '`newBufferedReader` opens a file descriptor. Returning `readLine()` drops the reader on the floor, so the descriptor stays open until finalization. `reader.use { ... }` closes it on every exit, including the return inside the lambda.',
+    fix: {
+      removeLine: 6,
+      replacement: '    reader.use { return it.readLine() ?: "" }',
+      note: '`use` closes the reader when the block finishes. A bare return never calls `close()`.',
+    },
+  },
+  {
+    id: 'q_rs_tap_window',
+    kind: 'tap-line',
+    language: 'rust',
+    category: 'bug',
+    difficulty: 'medium',
+    prompt: 'Tap the line that drops an item from the window.',
+    code: lines(
+      'fn last_n(items: &[String], n: usize) -> &[String] {',
+      '    if n == 0 || items.is_empty() {',
+      '        return &[];',
+      '    }',
+      '    let start = items.len().saturating_sub(n);',
+      '    &items[start + 1..]',
+      '}',
+    ),
+    targetLines: [6],
+    highlightLines: [6],
+    explanation:
+      '`saturating_sub` already yields the first index of the last `n` items, or 0 when `n` is larger than the slice. `start + 1` moves one past that index, so the window is short by one and an `n` of 1 returns an empty slice. The range should start at `start`.',
+    fix: {
+      removeLine: 6,
+      replacement: '    &items[start..]',
+      note: '`start` is the inclusive start of the window. Adding 1 discards the first element that belongs in it.',
+    },
+  },
+  {
+    id: 'q_go_review_cache',
+    kind: 'review-diff',
+    language: 'go',
+    category: 'systems',
+    difficulty: 'hard',
+    prompt: 'PR #318: Speed up Get with a cache. Ship it?',
+    diffHeader: '@@ store/store.go · Get',
+    diffLines: [
+      { op: 'context', text: 'func (s *Store) Get(id string) (*User, error) {' },
+      { op: 'del', text: '    s.mu.Lock()' },
+      { op: 'del', text: '    defer s.mu.Unlock()' },
+      { op: 'add', text: '    if u, ok := s.cache[id]; ok {' },
+      { op: 'add', text: '        return u, nil' },
+      { op: 'add', text: '    }' },
+      { op: 'context', text: '    u, err := s.db.Load(id)' },
+      { op: 'context', text: '    if err != nil {' },
+      { op: 'context', text: '        return nil, err' },
+      { op: 'context', text: '    }' },
+      { op: 'add', text: '    s.cache[id] = u' },
+      { op: 'context', text: '    return u, nil' },
+      { op: 'context', text: '}' },
+    ],
+    code: hunk([
+      { op: 'context', text: 'func (s *Store) Get(id string) (*User, error) {' },
+      { op: 'del', text: '    s.mu.Lock()' },
+      { op: 'del', text: '    defer s.mu.Unlock()' },
+      { op: 'add', text: '    if u, ok := s.cache[id]; ok {' },
+      { op: 'add', text: '        return u, nil' },
+      { op: 'add', text: '    }' },
+      { op: 'context', text: '    u, err := s.db.Load(id)' },
+      { op: 'context', text: '    if err != nil {' },
+      { op: 'context', text: '        return nil, err' },
+      { op: 'context', text: '    }' },
+      { op: 'add', text: '    s.cache[id] = u' },
+      { op: 'context', text: '    return u, nil' },
+      { op: 'context', text: '}' },
+    ]),
+    options: ['Approve PR', 'Flag race condition', 'Flag nil dereference', 'Flag memory leak'],
+    correctOptionIndex: 1,
+    highlightLines: [2, 3, 11],
+    explanation:
+      'The mutex used to cover every cache read and write. This diff deletes it, then reads and writes `s.cache` from `Get`. Concurrent calls race on the map, and a concurrent map write in Go panics. Keep the lock around both the lookup and the store.',
+    optionExplanations: {
+      A: 'The cache read and the later write are unsynchronized, and the mutex that used to cover them was removed.',
+      B: '`Get` now reads and writes `s.cache` with no lock. Concurrent calls race on the map, which is fatal, not just a stale read.',
+      C: '`Load` still returns its error, and a cache hit returns the stored pointer. Nothing new dereferences a nil.',
+      D: 'Retaining users is the point of the cache. The diff does not abandon a body, file, or goroutine.',
+    },
+  },
+  {
+    id: 'q_ts_review_foreach',
+    kind: 'review-diff',
+    language: 'typescript',
+    category: 'bug',
+    difficulty: 'medium',
+    prompt: 'PR #142: Wait for every user before returning. Ship it?',
+    diffHeader: '@@ users/active.ts · loadActive',
+    diffLines: [
+      { op: 'context', text: 'async function loadActive(' },
+      { op: 'context', text: '  ids: string[],' },
+      { op: 'context', text: '  fetchUser: (id: string) => Promise<User>,' },
+      { op: 'context', text: ') {' },
+      { op: 'context', text: '  const results: string[] = [];' },
+      { op: 'del', text: '  ids.forEach(async (id) => {' },
+      { op: 'del', text: '    const user = await fetchUser(id);' },
+      { op: 'del', text: '    if (user.active) results.push(id);' },
+      { op: 'del', text: '  });' },
+      { op: 'add', text: '  for (const id of ids) {' },
+      { op: 'add', text: '    const user = await fetchUser(id);' },
+      { op: 'add', text: '    if (user.active) results.push(id);' },
+      { op: 'add', text: '  }' },
+      { op: 'context', text: '  return results;' },
+      { op: 'context', text: '}' },
+    ],
+    code: hunk([
+      { op: 'context', text: 'async function loadActive(' },
+      { op: 'context', text: '  ids: string[],' },
+      { op: 'context', text: '  fetchUser: (id: string) => Promise<User>,' },
+      { op: 'context', text: ') {' },
+      { op: 'context', text: '  const results: string[] = [];' },
+      { op: 'del', text: '  ids.forEach(async (id) => {' },
+      { op: 'del', text: '    const user = await fetchUser(id);' },
+      { op: 'del', text: '    if (user.active) results.push(id);' },
+      { op: 'del', text: '  });' },
+      { op: 'add', text: '  for (const id of ids) {' },
+      { op: 'add', text: '    const user = await fetchUser(id);' },
+      { op: 'add', text: '    if (user.active) results.push(id);' },
+      { op: 'add', text: '  }' },
+      { op: 'context', text: '  return results;' },
+      { op: 'context', text: '}' },
+    ]),
+    options: ['Approve PR', 'Flag race condition', 'Flag null dereference', 'Flag resource leak'],
+    correctOptionIndex: 0,
+    highlightLines: [10, 11, 12],
+    explanation:
+      '`forEach` discarded the promises, so `loadActive` returned before any `push`. `for...of` with `await` pauses on each user and only then returns `results`. One call at a time, no shared mutable state across tasks, and nothing left open.',
+    optionExplanations: {
+      A: 'The loop now awaits each fetch before returning, which is what the callers were missing. Nothing else in the diff is wrong.',
+      B: 'This is one async function on one turn of the event loop. The awaits are sequential. There is no shared-memory race.',
+      C: '`user` is the resolved `User`. The diff does not add a property read on null or undefined.',
+      D: 'No handle, socket, or subscription is opened here. The array is the return value, not a leak.',
+    },
+  },
+  {
+    id: 'q_swift_review_unwrap',
+    kind: 'review-diff',
+    language: 'swift',
+    category: 'bug',
+    difficulty: 'hard',
+    prompt: 'PR #87: Drop the guard in displayName. Ship it?',
+    diffHeader: '@@ account/name.swift · displayName',
+    diffLines: [
+      { op: 'context', text: 'func displayName(for id: String) -> String {' },
+      { op: 'del', text: '    guard let user = store.user(id: id) else {' },
+      { op: 'del', text: '        return "Unknown"' },
+      { op: 'del', text: '    }' },
+      { op: 'del', text: '    return user.name' },
+      { op: 'add', text: '    let user = store.user(id: id)' },
+      { op: 'add', text: '    return user!.name' },
+      { op: 'context', text: '}' },
+    ],
+    code: hunk([
+      { op: 'context', text: 'func displayName(for id: String) -> String {' },
+      { op: 'del', text: '    guard let user = store.user(id: id) else {' },
+      { op: 'del', text: '        return "Unknown"' },
+      { op: 'del', text: '    }' },
+      { op: 'del', text: '    return user.name' },
+      { op: 'add', text: '    let user = store.user(id: id)' },
+      { op: 'add', text: '    return user!.name' },
+      { op: 'context', text: '}' },
+    ]),
+    options: ['Approve PR', 'Flag race condition', 'Flag nil dereference', 'Flag memory leak'],
+    correctOptionIndex: 2,
+    highlightLines: [6, 7],
+    explanation:
+      '`store.user(id:)` returns an optional. The guard turned a missing id into `"Unknown"`. The new line force-unwraps that optional, so a missing user traps at runtime instead of taking the fallback. Keep the guard, or use `user?.name ?? "Unknown"`.',
+    optionExplanations: {
+      A: 'A missing id used to return "Unknown". `user!.name` crashes on that same input.',
+      B: 'Nothing here is shared across threads. The bug is the force unwrap, not a race.',
+      C: '`user` is still optional. `!` traps when the lookup misses, which the guard used to handle.',
+      D: 'The function returns a String. It does not retain a new object past the call.',
+    },
+  },
+  {
+    id: 'q_py_review_open',
+    kind: 'review-diff',
+    language: 'python',
+    category: 'systems',
+    difficulty: 'medium',
+    prompt: 'PR #55: Read settings without a context manager. Ship it?',
+    diffHeader: '@@ config/load.py · load_settings',
+    diffLines: [
+      { op: 'context', text: 'def load_settings(path):' },
+      { op: 'del', text: '    with open(path, encoding="utf-8") as handle:' },
+      { op: 'del', text: '        return handle.read()' },
+      { op: 'add', text: '    handle = open(path, encoding="utf-8")' },
+      { op: 'add', text: '    return handle.read()' },
+    ],
+    code: hunk([
+      { op: 'context', text: 'def load_settings(path):' },
+      { op: 'del', text: '    with open(path, encoding="utf-8") as handle:' },
+      { op: 'del', text: '        return handle.read()' },
+      { op: 'add', text: '    handle = open(path, encoding="utf-8")' },
+      { op: 'add', text: '    return handle.read()' },
+    ]),
+    options: ['Approve PR', 'Flag race condition', 'Flag decode error', 'Flag resource leak'],
+    correctOptionIndex: 3,
+    highlightLines: [4, 5],
+    explanation:
+      '`with` closed the file on the way out, including when `read` raised. A bare `open` plus `return` leaves the descriptor open until the file object is collected. Put the `with` back, or call `handle.close()` in a `finally`.',
+    optionExplanations: {
+      A: 'The text comes back, but the file object is never closed. That is not ready to ship.',
+      B: 'This function does not share the handle across threads. The bug is the missing close.',
+      C: 'The encoding argument is unchanged. A bad file still raises `UnicodeDecodeError` either way.',
+      D: 'Leaving the `with` means the descriptor stays open after the return. That leaks a handle on every call.',
+    },
+  },
+  {
+    id: 'q_rs_review_leak',
+    kind: 'review-diff',
+    language: 'rust',
+    category: 'systems',
+    difficulty: 'hard',
+    prompt: 'PR #64: Keep the file alive past the read. Ship it?',
+    diffHeader: '@@ io/config.rs · load',
+    diffLines: [
+      { op: 'context', text: 'fn load(path: &Path) -> io::Result<String> {' },
+      { op: 'context', text: '    let mut file = File::open(path)?;' },
+      { op: 'context', text: '    let mut buf = String::new();' },
+      { op: 'del', text: '    file.read_to_string(&mut buf)?;' },
+      { op: 'add', text: '    let mut leaked = ManuallyDrop::new(file);' },
+      { op: 'add', text: '    leaked.read_to_string(&mut buf)?;' },
+      { op: 'context', text: '    Ok(buf)' },
+      { op: 'context', text: '}' },
+    ],
+    code: hunk([
+      { op: 'context', text: 'fn load(path: &Path) -> io::Result<String> {' },
+      { op: 'context', text: '    let mut file = File::open(path)?;' },
+      { op: 'context', text: '    let mut buf = String::new();' },
+      { op: 'del', text: '    file.read_to_string(&mut buf)?;' },
+      { op: 'add', text: '    let mut leaked = ManuallyDrop::new(file);' },
+      { op: 'add', text: '    leaked.read_to_string(&mut buf)?;' },
+      { op: 'context', text: '    Ok(buf)' },
+      { op: 'context', text: '}' },
+    ]),
+    options: ['Approve PR', 'Flag data race', 'Flag null pointer', 'Flag resource leak'],
+    correctOptionIndex: 3,
+    highlightLines: [5, 6],
+    explanation:
+      '`File` closes its descriptor in `Drop`. `ManuallyDrop` skips that destructor, so every call leaks a file descriptor even though the bytes were copied into `buf`. Read through the `File` directly and let it drop at the end of the function.',
+    optionExplanations: {
+      A: 'The read works, and then the descriptor is never closed. That is not a cleanup you can skip.',
+      B: 'There is no shared mutable state and no second thread. `ManuallyDrop` is not a race.',
+      C: '`File::open` returns a `Result`, and `?` already left on the error path. Nothing here is a null pointer.',
+      D: '`ManuallyDrop` prevents `File` from running its destructor, so the descriptor leaks on every successful read.',
+    },
+  },
+]
+
+export const BANK: readonly BankQuestion[] = [
+  ...QUESTIONS.map((question) => {
+    const notes = NOTES[question.id]
+    if (!notes?.optionExplanations || !notes.fix) {
+      throw new Error(`${question.id} is missing reading notes.`)
+    }
+    return {
+      ...question,
+      optionExplanations: notes.optionExplanations,
+      fix: notes.fix,
+    }
+  }),
+  ...FORMAT_QUESTIONS,
+]
 
 assertBank(BANK)
 
-export function toPublic(question: BankQuestion) {
-  return {
+export function toPublic(question: BankQuestion): QuestionPublic {
+  const base = {
     id: question.id,
     language: question.language,
     category: question.category,
     difficulty: question.difficulty,
     prompt: question.prompt,
     code: question.code,
-    options: [
-      question.options[0],
-      question.options[1],
-      question.options[2],
-      question.options[3],
-    ] as [string, string, string, string],
   }
+  if (question.kind === 'tap-line') {
+    return { ...base, kind: 'tap-line' }
+  }
+  const options = [question.options[0], question.options[1], question.options[2], question.options[3]] as [
+    string,
+    string,
+    string,
+    string,
+  ]
+  if (question.kind === 'review-diff') {
+    return {
+      ...base,
+      kind: 'review-diff',
+      options,
+      diffHeader: question.diffHeader,
+      diffLines: question.diffLines.map((line) => ({ op: line.op, text: line.text })),
+    }
+  }
+  return { ...base, options }
 }
