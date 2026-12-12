@@ -55,16 +55,19 @@ The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `sr
 
 ## Using the app
 
-Today opens on a short welcome. Start begins a 5-question session. Practice is the launcher: pick 5 or 10 questions and, if you want, limit languages and categories. Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session. Streak is the record kept in this browser.
+Today opens on a short welcome. Start begins a 5-question session. Practice is the launcher: pick 5 or 10 questions and, if you want, limit languages, categories, and formats (A–D choice, Tap the line, Review the diff). Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error instead of a short session. Streak is the record kept in this browser, including a language × category mastery map for the last 30 days.
 
 During a session:
 
-- `1`–`4` choose an option (A–D)
+- `1`–`4` choose an option on desktop (A–D, or approve and the three flags). Those hints stay off touch screens.
+- Tap the line: arrow keys, Tab, Enter, or Space, then submit the highlighted line
 - `Enter` moves to the next question after feedback
+- Wrap on the code card soft-wraps long lines. It starts on under 1024px.
+- On a phone the choices sit in a bottom sheet
 - End asks first, then leaves a recap if at least one question was answered
 - After an answer, Original / Show fix can reveal a one-line diff when the question has one
 
-Feedback names the correct choice, explains each option when the question includes those notes, and highlights the relevant lines in the snippet. The recap shows score, accuracy, elapsed time, a copyable result line, and every answered question.
+Feedback names the correct choice or line, explains it, and highlights the relevant lines. A miss in this browser is queued for tomorrow, then 3 days, then 7 days. The recap shows score, accuracy, elapsed time, that queue note when something was missed, a copyable result line, and every answered question.
 
 A streak counts local days that include a **finished** session (every question answered). Today still counts if the last finished session was yesterday. One missed calendar day per ISO week is forgiven and does not add to the count. A second miss in that same week ends the streak.
 

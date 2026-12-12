@@ -5,6 +5,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   Language,
+  QuestionKind,
   SessionLength,
   StatsResponse,
 } from './api/types.ts'
@@ -41,6 +42,7 @@ export default function App() {
   const [count, setCount] = useState<SessionLength>(5)
   const [languages, setLanguages] = useState<Language[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [formats, setFormats] = useState<QuestionKind[]>([])
 
   const refreshStats = useCallback(() => {
     return api.getStats().then(
@@ -97,6 +99,7 @@ export default function App() {
     if (filter) {
       setLanguages(filter.languages ?? [])
       setCategories(filter.categories ?? [])
+      setFormats([])
     }
     setError(null)
     setTab('practice')
@@ -127,6 +130,7 @@ export default function App() {
         count,
         ...(languages.length > 0 ? { languages } : {}),
         ...(categories.length > 0 ? { categories } : {}),
+        ...(formats.length > 0 ? { formats } : {}),
       },
       false,
       'practice',
@@ -156,19 +160,27 @@ export default function App() {
           count={count}
           languages={languages}
           categories={categories}
+          formats={formats}
           mode={apiMode}
           busy={busy}
           error={error}
           onCount={setCount}
           onLanguages={setLanguages}
           onCategories={setCategories}
+          onFormats={setFormats}
           onStart={startPractice}
           onEdit={() => setError(null)}
         />
       ) : null}
 
       {view.name === 'tabs' && tab === 'streak' ? (
-        <StreakScreen stats={stats} statsError={statsError} busy={busy} onStart={startToday} />
+        <StreakScreen
+          stats={stats}
+          statsError={statsError}
+          busy={busy}
+          onStart={startToday}
+          onPractice={(language, category) => openPractice({ languages: [language], categories: [category] })}
+        />
       ) : null}
 
       {view.name === 'session' ? (

@@ -1,4 +1,4 @@
-import type { Category, CreateSessionRequest, Difficulty, Language } from '../api/types.ts'
+import type { Category, CreateSessionRequest, Difficulty, Language, QuestionKind } from '../api/types.ts'
 
 export const LANGUAGE_LABEL: Record<Language, string> = {
   typescript: 'TypeScript',
@@ -31,8 +31,15 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
 
 export const LETTERS = ['A', 'B', 'C', 'D'] as const
 
+export const FORMAT_LABEL: Record<QuestionKind, string> = {
+  mcq: 'A–D choice',
+  'tap-line': 'Tap the line',
+  'review-diff': 'Review the diff',
+}
+
 export function summarizeFilters(request: CreateSessionRequest): string {
   const languages = request.languages?.map((language) => LANGUAGE_LABEL[language]).join(', ')
   const categories = request.categories?.map((category) => CATEGORY_SHORT[category]).join(', ')
-  return `${languages ?? 'All languages'} · ${categories ?? 'All categories'}`
+  const formats = request.formats?.map((format) => FORMAT_LABEL[format]).join(', ')
+  return `${languages ?? 'All languages'} · ${categories ?? 'All categories'} · ${formats ?? 'All formats'}`
 }

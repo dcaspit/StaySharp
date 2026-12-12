@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { apiMode } from '../api/index.ts'
+import type { QuestionPublic } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
 import { CodeBlock } from '../components/CodeBlock.tsx'
+import { DiffCard } from '../components/DiffCard.tsx'
 import { formatDuration, formatPercent } from '../lib/format.ts'
 import { LETTERS } from '../lib/labels.ts'
 import type { ReviewedAnswer, SessionReview } from '../lib/review.ts'
+import { useCodeWrap } from '../lib/viewport.ts'
 
 function answerFor(review: SessionReview, questionId: string): ReviewedAnswer | undefined {
   return review.answers.find((answer) => answer.questionId === questionId)
@@ -103,6 +107,26 @@ export function Recap({
             <span aria-live="polite">{copied ? 'Copied' : 'Copy result'}</span>
           </button>
         </div>
+        {apiMode === 'mock' && missed > 0 ? (
+          <div className="queue-strip">
+            <p>
+              {missed === 1
+                ? '1 missed question queued for tomorrow'
+                : `${missed} missed questions queued for tomorrow`}
+            </p>
+            <p className="queue-scale" aria-label="Review intervals: 1 day, then 3 days, then 7 days">
+              <span className="queue-step is-on">1d</span>
+              <span className="queue-arrow" aria-hidden="true">
+                →
+              </span>
+              <span className="queue-step">3d</span>
+              <span className="queue-arrow" aria-hidden="true">
+                →
+              </span>
+              <span className="queue-step">7d</span>
+            </p>
+          </div>
+        ) : null}
       </header>
 
       {error ? <Banner message={error} /> : null}
@@ -122,15 +146,7 @@ export function Recap({
           const row = answerFor(review, question.id)
           if (!row) return null
           return (
-            <ReviewCard
-              key={question.id}
-              number={index + 1}
-              prompt={question.prompt}
-              code={question.code}
-              language={question.language}
-              options={question.options}
-              answer={row}
-            />
+            <ReviewCard key={question.id} number={index + 1} question={question} answer={row} />
           )
         })}
       </section>
@@ -140,20 +156,15 @@ export function Recap({
 
 function ReviewCard({
   number,
-  prompt,
-  code,
-  language,
-  options,
+  question,
   answer,
 }: {
   number: number
-  prompt: string
-  code: string
-  language: SessionReview['questions'][number]['language']
-  options: SessionReview['questions'][number]['options']
+  question: QuestionPublic
   answer: ReviewedAnswer
 }) {
   const missed = !answer.feedback.isCorrect
+  const [wrap, setWrap] = useCodeWrap()
   return (
     <article className={missed ? 'review is-missed' : 'review'}>
       <div className="px-4 py-4">
@@ -161,19 +172,54 @@ function ReviewCard({
           <span className="font-mono font-medium text-faint">{number}</span>
           <span className={missed ? 'text-bad' : 'text-ok'}>{missed ? 'Missed' : 'Correct'}</span>
         </p>
-        <h3 className="mt-1 text-sm leading-relaxed font-medium text-ink">{prompt}</h3>
+        <h3 className="mt-1 text-sm leading-relaxed font-medium text-ink">{question.prompt}</h3>
       </div>
       <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
-        <CodeBlock code={code} language={language} highlightLines={answer.feedback.highlightLines} />
+        {question.kind === 'review-diff' ? (
+          <DiffCard
+            code={question.code}
+            language={question.language}
+            header={question.diffHeader}
+            lines={question.diffLines}
+            wrap={wrap}
+            onWrapChange={setWrap}
+            highlightLines={answer.feedback.highlightLines}
+          />
+        ) : (
+          <CodeBlock
+            code={question.code}
+            language={question.language}
+            highlightLines={answer.feedback.highlightLines}
+            fix={question.kind === 'tap-line' ? answer.feedback.fix : null}
+            wrap={wrap}
+            onWrapChange={setWrap}
+          />
+        )}
         <div>
           <p className="text-xs font-medium text-faint">Explanation</p>
           <p className="mt-1 text-sm leading-relaxed text-ink">{answer.feedback.explanation}</p>
         </div>
-        <p className="text-sm text-muted">
-          You chose {LETTERS[answer.selectedOptionIndex]}. The answer is {LETTERS[answer.feedback.correctOptionIndex]}
-          {missed ? `: ${options[answer.feedback.correctOptionIndex]}` : '.'}
-        </p>
+        <p className="text-sm text-muted">{choiceSummary(question, answer)}</p>
       </div>
     </article>
   )
+}
+
+function choiceSummary(question: QuestionPublic, answer: ReviewedAnswer): string {
+  const missed = !answer.feedback.isCorrect
+  if (question.kind === 'tap-line') {
+    const lines = answer.feedback.correctLines?.join(', ') ?? 'the marked line'
+    const tapped = answer.selectedLine === null ? 'no line' : `line ${answer.selectedLine}`
+    return missed ? `You tapped ${tapped}. The line is ${lines}.` : `You tapped ${tapped}.`
+  }
+  if (question.kind === 'review-diff') {
+    const picked = question.options[answer.selectedOptionIndex ?? 0]
+    const right = question.options[answer.feedback.correctOptionIndex]
+    return missed ? `You chose ${picked}. The review is ${right}.` : `You chose ${picked}.`
+  }
+  const picked = LETTERS[answer.selectedOptionIndex ?? 0]
+  const right = LETTERS[answer.feedback.correctOptionIndex]
+  return missed
+    ? `You chose ${picked}. The answer is ${right}: ${question.options[answer.feedback.correctOptionIndex]}`
+    : `You chose ${picked}. The answer is ${right}.`
 }

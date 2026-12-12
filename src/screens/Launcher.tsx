@@ -1,7 +1,7 @@
-import type { Category, Language, SessionLength } from '../api/types.ts'
-import { CATEGORIES, LANGUAGES, SESSION_LENGTHS } from '../api/types.ts'
+import type { Category, Language, QuestionKind, SessionLength } from '../api/types.ts'
+import { CATEGORIES, LANGUAGES, QUESTION_KINDS, SESSION_LENGTHS } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
-import { CATEGORY_LABEL, CATEGORY_SHORT, LANGUAGE_LABEL } from '../lib/labels.ts'
+import { CATEGORY_LABEL, CATEGORY_SHORT, FORMAT_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
 
 function toggleItem<T>(items: readonly T[], item: T): T[] {
   return items.includes(item) ? items.filter((entry) => entry !== item) : [...items, item]
@@ -11,24 +11,28 @@ export function Launcher({
   count,
   languages,
   categories,
+  formats,
   mode,
   busy,
   error,
   onCount,
   onLanguages,
   onCategories,
+  onFormats,
   onStart,
   onEdit,
 }: {
   count: SessionLength
   languages: Language[]
   categories: Category[]
+  formats: QuestionKind[]
   mode: 'mock' | 'http'
   busy: boolean
   error: string | null
   onCount: (count: SessionLength) => void
   onLanguages: (languages: Language[]) => void
   onCategories: (categories: Category[]) => void
+  onFormats: (formats: QuestionKind[]) => void
   onStart: () => void
   onEdit: () => void
 }) {
@@ -39,7 +43,7 @@ export function Launcher({
           Five minutes of sharp code reading, every morning.
         </h1>
         <p className="mt-4 text-base leading-relaxed text-muted">
-          Read the snippet, choose an answer, and see the line that explains it. Sessions of 5 or 10 questions.
+          Read the snippet, choose an answer, tap the line, or review a diff. Sessions of 5 or 10 questions.
         </p>
       </header>
 
@@ -130,6 +134,32 @@ export function Launcher({
                     className="pill"
                   >
                     {CATEGORY_SHORT[category]}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset className="mt-5">
+            <legend className="flex items-baseline gap-2">
+              <span className="text-sm font-medium text-ink">Formats</span>
+              <span className="text-xs text-faint">{formats.length === 0 ? 'All' : `${formats.length} selected`}</span>
+            </legend>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {QUESTION_KINDS.map((format) => {
+                const selected = formats.includes(format)
+                return (
+                  <button
+                    key={format}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      onEdit()
+                      onFormats(toggleItem(formats, format))
+                    }}
+                    className="pill"
+                  >
+                    {FORMAT_LABEL[format]}
                   </button>
                 )
               })}

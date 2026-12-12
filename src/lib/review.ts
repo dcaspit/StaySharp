@@ -6,7 +6,10 @@ import type {
 
 export interface ReviewedAnswer {
   questionId: string
-  selectedOptionIndex: number
+  /** Null for a tap-the-line answer. */
+  selectedOptionIndex: number | null
+  /** Null for multiple choice and review-the-diff. 1-based. */
+  selectedLine: number | null
   timeSpentMs: number
   feedback: SubmitAnswerResponse
 }

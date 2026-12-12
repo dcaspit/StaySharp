@@ -5,7 +5,8 @@ import { ApiError } from '../src/api/errors.ts'
 import { getOrCreateClientId } from '../src/api/http.ts'
 import { createMockApi } from '../src/api/mock.ts'
 import { resolveApiMode } from '../src/api/mode.ts'
-import { accuracyRatio, analyzeStreak, calendarDay, computeStreak, previousDay } from '../src/api/stats.ts'
+import { advanceInterval, applyReviewResult, readReviewQueue } from '../src/api/reviewQueue.ts'
+import { accuracyRatio, analyzeStreak, calendarDay, computeStreak, masteryBand, masteryCells, previousDay } from '../src/api/stats.ts'
 import { memoryKv } from '../src/api/storage.ts'
 import { isUuid, isValidTimeZone } from '../src/api/validate.ts'
 
@@ -18,7 +19,25 @@ function assertError(error: unknown, status: number, code: string): ApiError {
   return error
 }
 
-assert.equal(BANK.length, 20)
+assert.equal(BANK.length, 30)
+const tapBank = BANK.filter((question) => question.kind === 'tap-line')
+const reviewBank = BANK.filter((question) => question.kind === 'review-diff')
+assert.ok(tapBank.length >= 4)
+assert.ok(reviewBank.length >= 4)
+assert.ok(reviewBank.some((question) => question.correctOptionIndex === 0))
+assert.ok(reviewBank.some((question) => question.correctOptionIndex !== 0))
+for (const question of tapBank) {
+  assert.ok(question.targetLines.length > 0)
+  assert.equal(question.fix.replacement.includes('\n'), false)
+  assert.ok(question.explanation.length > 20)
+}
+for (const question of reviewBank) {
+  assert.ok(question.diffHeader.startsWith('@@'))
+  assert.ok(question.diffLines.some((line) => line.op === 'add'))
+  assert.ok(question.diffLines.some((line) => line.op === 'del'))
+  assert.equal(question.options[0]?.startsWith('Approve'), true)
+  assert.equal(question.code.split('\n').length, question.diffLines.length)
+}
 
 const zone = 'America/Los_Angeles'
 const now = new Date('2026-12-11T18:00:00.000Z')
@@ -118,7 +137,7 @@ const none = await api.createSession({ count: 5, difficulty: 'easy' }).then(
 )
 assertError(none, 422, 'NOT_ENOUGH_QUESTIONS')
 
-const session = await api.createSession({ count: 5 })
+const session = await api.createSession({ count: 5, formats: ['mcq'] })
 assert.match(session.sessionId, /^ses_[a-z0-9]{8,64}$/)
 assert.equal(session.questions.length, 5)
 for (const question of session.questions) {
@@ -271,5 +290,236 @@ assert.equal(stored.recentSessions[0]?.correctCount, 4)
 assert.equal(storedKv.getItem('staysharp.mock.v1'), JSON.stringify(storedHistory))
 assert.equal(getOrCreateClientId(storedKv), storedClientId)
 assert.equal(storedKv.getItem('staysharp.clientId'), storedClientId)
+assert.equal(stored.mastery?.length, 24)
+const legacyCell = stored.mastery?.find((cell) => cell.language === 'typescript' && cell.category === 'bug')
+assert.equal(legacyCell?.answered, 1)
+assert.equal(legacyCell?.correct, 1)
+assert.equal(legacyCell?.accuracy, 1)
+
+const messyKv = memoryKv({
+  'staysharp.mock.v1': JSON.stringify({ ...storedHistory, reviewQueue: 'not-an-array' }),
+})
+const messy = await createMockApi(messyKv).getStats()
+assert.equal(messy.totalAnswered, 1)
+assert.equal(messy.recentSessions[0]?.correctCount, 4)
+assert.equal(messyKv.getItem('staysharp.mock.v1'), JSON.stringify({ ...storedHistory, reviewQueue: 'not-an-array' }))
+
+const reviewedAt = new Date('2026-12-11T18:00:00.000Z')
+const subject = { id: 'q_demo', language: 'go' as const, category: 'systems' as const }
+let queue = applyReviewResult([], subject, false, reviewedAt)
+assert.equal(queue.length, 1)
+assert.equal(queue[0]?.interval, '1d')
+assert.equal(Date.parse(queue[0]?.dueAt ?? ''), reviewedAt.getTime() + 86_400_000)
+queue = applyReviewResult(queue, subject, true, reviewedAt)
+assert.equal(queue[0]?.interval, '3d')
+assert.equal(advanceInterval('1d'), '3d')
+queue = applyReviewResult(queue, subject, true, reviewedAt)
+assert.equal(queue[0]?.interval, '7d')
+assert.equal(advanceInterval('3d'), '7d')
+queue = applyReviewResult(queue, subject, true, reviewedAt)
+assert.equal(queue.length, 0)
+assert.equal(advanceInterval('7d'), null)
+queue = applyReviewResult([], subject, false, reviewedAt)
+queue = applyReviewResult(queue, subject, true, reviewedAt)
+queue = applyReviewResult(queue, subject, false, reviewedAt)
+assert.equal(queue[0]?.interval, '1d')
+assert.equal(applyReviewResult([], subject, true, reviewedAt).length, 0)
+assert.deepEqual(readReviewQueue(undefined), [])
+assert.deepEqual(readReviewQueue([{ questionId: 'x' }]), [])
+
+const mapNow = new Date('2026-12-11T18:00:00.000Z')
+const cells = masteryCells(
+  [
+    {
+      questionId: 'a',
+      sessionId: 'ses_aaaaaaaa',
+      category: 'bug',
+      language: 'typescript',
+      isCorrect: true,
+      answeredAt: '2026-12-01T00:00:00.000Z',
+      timeSpentMs: 1,
+    },
+    {
+      questionId: 'b',
+      sessionId: 'ses_aaaaaaaa',
+      category: 'bug',
+      language: 'typescript',
+      isCorrect: false,
+      answeredAt: '2026-12-02T00:00:00.000Z',
+      timeSpentMs: 1,
+    },
+    {
+      questionId: 'c',
+      sessionId: 'ses_aaaaaaaa',
+      category: 'systems',
+      language: 'rust',
+      isCorrect: false,
+      answeredAt: '2026-11-01T00:00:00.000Z',
+      timeSpentMs: 1,
+    },
+  ],
+  mapNow,
+)
+assert.equal(cells.length, 24)
+assert.equal(cells[0]?.category, 'bug')
+assert.equal(cells[0]?.language, 'typescript')
+const tsBug = cells.find((cell) => cell.language === 'typescript' && cell.category === 'bug')
+assert.equal(tsBug?.answered, 2)
+assert.equal(tsBug?.correct, 1)
+assert.equal(tsBug?.accuracy, 0.5)
+assert.equal(masteryBand(tsBug?.accuracy ?? null), 'weak')
+const stale = cells.find((cell) => cell.language === 'rust' && cell.category === 'systems')
+assert.equal(stale?.answered, 0)
+assert.equal(stale?.accuracy, null)
+assert.equal(masteryBand(null), 'empty')
+assert.equal(masteryBand(0.54), 'weak')
+assert.equal(masteryBand(0.55), 'building')
+assert.equal(masteryBand(0.69), 'building')
+assert.equal(masteryBand(0.7), 'solid')
+assert.equal(masteryBand(0.84), 'solid')
+assert.equal(masteryBand(0.85), 'strong')
+
+const tapApi = createMockApi(memoryKv())
+const tapSession = await tapApi.createSession({ count: 5, formats: ['tap-line'] })
+assert.equal(tapSession.questions.length, 5)
+for (const question of tapSession.questions) {
+  assert.equal(question.kind, 'tap-line')
+  assert.equal('targetLines' in question, false)
+  assert.equal('fix' in question, false)
+  assert.equal('options' in question, false)
+  assert.equal('explanation' in question, false)
+}
+const firstTap = tapSession.questions[0]
+assert.ok(firstTap)
+const tapSource = BANK.find((item) => item.id === firstTap.id)
+assert.ok(tapSource && tapSource.kind === 'tap-line')
+const wrongLine = tapSource.targetLines.includes(1) ? 2 : 1
+const tapGrade = await tapApi.submitAnswer(tapSession.sessionId, {
+  questionId: firstTap.id,
+  selectedLine: wrongLine,
+  timeSpentMs: 40,
+})
+assert.equal(tapGrade.isCorrect, false)
+assert.deepEqual(tapGrade.correctLines, [...tapSource.targetLines])
+assert.equal(tapGrade.fix?.removeLine, tapSource.fix.removeLine)
+
+const reviewApi = createMockApi(memoryKv())
+const reviewSession = await reviewApi.createSession({ count: 5, formats: ['review-diff'] })
+assert.equal(reviewSession.questions.length, 5)
+for (const question of reviewSession.questions) {
+  assert.equal(question.kind, 'review-diff')
+  if (question.kind !== 'review-diff') continue
+  assert.ok(question.diffLines.length > 0)
+  assert.equal('optionExplanations' in question, false)
+  assert.equal('correctOptionIndex' in question, false)
+}
+const tooFew = await reviewApi.createSession({ count: 10, formats: ['review-diff'] }).then(
+  () => null,
+  (error: unknown) => error,
+)
+const tooFewError = assertError(tooFew, 422, 'NOT_ENOUGH_QUESTIONS')
+assert.equal(tooFewError.details?.available, reviewBank.length)
+
+await assert.rejects(
+  () => reviewApi.createSession({ count: 5, formats: ['mcq', 'mcq'] }),
+  (error: unknown) => {
+    assertError(error, 400, 'VALIDATION_ERROR')
+    return true
+  },
+)
+
+const dueKv = memoryKv({
+  'staysharp.mock.v1': JSON.stringify({
+    version: 1,
+    answers: [],
+    sessions: [],
+    reviewQueue: [
+      {
+        questionId: 'q_ts_microtasks',
+        interval: '7d',
+        dueAt: '2020-01-01T00:00:00.000Z',
+        language: 'typescript',
+        category: 'output',
+      },
+    ],
+  }),
+})
+const dueApi = createMockApi(dueKv)
+const dueSession = await dueApi.createSession({ count: 5, formats: ['mcq'] })
+assert.equal(
+  dueSession.questions.some((question) => question.id === 'q_ts_microtasks'),
+  true,
+)
+const filteredOut = await dueApi.createSession({ count: 5, formats: ['mcq'], categories: ['bug'] })
+assert.equal(
+  filteredOut.questions.some((question) => question.id === 'q_ts_microtasks'),
+  false,
+)
+const dueSource = BANK.find((item) => item.id === 'q_ts_microtasks')
+assert.ok(dueSource && dueSource.kind !== 'tap-line' && dueSource.kind !== 'review-diff')
+await dueApi.submitAnswer(dueSession.sessionId, {
+  questionId: 'q_ts_microtasks',
+  selectedOptionIndex: dueSource.correctOptionIndex,
+  timeSpentMs: 20,
+})
+const graduated = JSON.parse(dueKv.getItem('staysharp.mock.v1') ?? '{}') as {
+  reviewQueue: unknown[]
+  answers: unknown[]
+  sessions: unknown[]
+}
+assert.deepEqual(graduated.reviewQueue, [])
+assert.equal(graduated.answers.length, 1)
+assert.deepEqual(graduated.sessions, [])
+
+const resetKv = memoryKv({
+  'staysharp.mock.v1': JSON.stringify({
+    version: 1,
+    answers: [
+      {
+        questionId: 'q_rs_push_borrow',
+        sessionId: 'ses_weak0001',
+        category: 'bug',
+        language: 'rust',
+        isCorrect: false,
+        answeredAt: new Date().toISOString(),
+        timeSpentMs: 10,
+      },
+    ],
+    sessions: [],
+    reviewQueue: [
+      {
+        questionId: 'q_py_mutable_default',
+        interval: '3d',
+        dueAt: '2020-01-01T00:00:00.000Z',
+        language: 'python',
+        category: 'bug',
+      },
+    ],
+  }),
+})
+const resetApi = createMockApi(resetKv)
+const weakSession = await resetApi.createSession({ count: 5, formats: ['mcq'] })
+assert.equal(
+  weakSession.questions.some((question) => question.id === 'q_rs_push_borrow'),
+  true,
+)
+assert.equal(
+  weakSession.questions.some((question) => question.id === 'q_py_mutable_default'),
+  true,
+)
+const pySource = BANK.find((item) => item.id === 'q_py_mutable_default')
+assert.ok(pySource && pySource.kind !== 'tap-line' && pySource.kind !== 'review-diff')
+await resetApi.submitAnswer(weakSession.sessionId, {
+  questionId: 'q_py_mutable_default',
+  selectedOptionIndex: pySource.correctOptionIndex === 0 ? 1 : 0,
+  timeSpentMs: 15,
+})
+const resetState = JSON.parse(resetKv.getItem('staysharp.mock.v1') ?? '{}') as {
+  reviewQueue: { questionId: string; interval: string }[]
+  answers: unknown[]
+}
+const resetEntry = resetState.reviewQueue.find((entry) => entry.questionId === 'q_py_mutable_default')
+assert.equal(resetEntry?.interval, '1d')
+assert.equal(resetState.answers.length, 2)
 
 console.log(`checked ${BANK.length} questions and the mock contract`)

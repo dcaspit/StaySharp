@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Language, QuestionFix } from '../api/types.ts'
 import { getHighlighter, SHIKI_THEME } from '../lib/highlighter.ts'
 import { LANGUAGE_LABEL } from '../lib/labels.ts'
+import { useCodeWrap } from '../lib/viewport.ts'
 import { RichText } from './RichText.tsx'
+import { WrapToggle } from './WrapToggle.tsx'
 
 interface Paint {
   content: string
@@ -25,13 +27,20 @@ export function CodeBlock({
   language,
   highlightLines,
   fix,
+  wrap,
+  onWrapChange,
 }: {
   code: string
   language: Language
   highlightLines: readonly number[]
   /** When set, `removeLine` is drawn as a rose deletion and `replacement` as an emerald addition. */
   fix?: QuestionFix | null
+  /** Controlled wrap. Omit both wrap props to let the card follow the viewport until toggled. */
+  wrap?: boolean
+  onWrapChange?: (next: boolean) => void
 }) {
+  const [localWrap, setLocalWrap] = useCodeWrap()
+  const wrapped = onWrapChange ? Boolean(wrap) : localWrap
   const [painted, setPainted] = useState<Painted | null>(null)
   const hotKey = highlightLines.join(',')
   const replacement = fix?.replacement ?? ''
@@ -70,7 +79,23 @@ export function CodeBlock({
   )
 
   return (
-    <div className="code-shell" role="region" aria-label={`${LANGUAGE_LABEL[language]} code`} spellCheck={false}>
+    <div
+      className={wrapped ? 'code-shell is-wrapped' : 'code-shell'}
+      role="region"
+      aria-label={`${LANGUAGE_LABEL[language]} code`}
+      spellCheck={false}
+    >
+      <div className="code-card-head">
+        <span>{LANGUAGE_LABEL[language]}</span>
+        <WrapToggle
+          on={wrapped}
+          onToggle={() => {
+            const next = !wrapped
+            if (onWrapChange) onWrapChange(next)
+            else setLocalWrap(next)
+          }}
+        />
+      </div>
       {highlightLines.length > 0 ? (
         <p className="sr-only">Lines that explain the answer: {highlightLines.join(', ')}.</p>
       ) : null}

@@ -4,10 +4,17 @@ import type {
   CategoryAccuracy,
   Language,
   LanguageAccuracy,
+  MasteryCell,
   RecentSession,
   StatsResponse,
 } from './types.ts'
+import type { ReviewQueueEntry } from './reviewQueue.ts'
 import { RECENT_SESSION_LIMIT } from './constants.ts'
+
+/** Rolling window for the mastery map and for weak-cell scheduling. */
+export const MASTERY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
+
+export type MasteryBand = 'empty' | 'weak' | 'building' | 'solid' | 'strong'
 
 export interface StoredAnswer {
   questionId: string
@@ -33,6 +40,11 @@ export interface StoredState {
   version: 1
   answers: StoredAnswer[]
   sessions: StoredSession[]
+  /**
+   * Optional so a `staysharp.mock.v1` blob written before the review queue
+   * still loads. Missing means an empty queue, not a wiped history.
+   */
+  reviewQueue?: ReviewQueueEntry[]
 }
 
 export function emptyState(): StoredState {
@@ -42,6 +54,50 @@ export function emptyState(): StoredState {
 export function accuracyRatio(correct: number, answered: number): number {
   if (answered <= 0) return 0
   return Math.round((correct / answered) * 10_000) / 10_000
+}
+
+/**
+ * Band for a cell, using the same rounded percent the map prints.
+ * Weak is under 55, Building is 55–69, Solid is 70–84, Strong is 85 and up.
+ */
+export function masteryBand(accuracy: number | null): MasteryBand {
+  if (accuracy === null) return 'empty'
+  const percent = Math.round(accuracy * 100)
+  if (percent < 55) return 'weak'
+  if (percent < 70) return 'building'
+  if (percent < 85) return 'solid'
+  return 'strong'
+}
+
+/** 24 cells, category-major, then canonical language order. Answers older than 30 days are ignored. */
+export function masteryCells(answers: readonly StoredAnswer[], now: Date): MasteryCell[] {
+  const cutoff = now.getTime() - MASTERY_WINDOW_MS
+  return CATEGORIES.flatMap((category) =>
+    LANGUAGES.map((language) => {
+      const rows = answers.filter(
+        (answer) =>
+          answer.language === language &&
+          answer.category === category &&
+          Date.parse(answer.answeredAt) >= cutoff,
+      )
+      const correct = rows.filter((answer) => answer.isCorrect).length
+      return {
+        language,
+        category,
+        answered: rows.length,
+        correct,
+        accuracy: rows.length === 0 ? null : accuracyRatio(correct, rows.length),
+      }
+    }),
+  )
+}
+
+export function weakCellKeys(answers: readonly StoredAnswer[], now: Date): Set<string> {
+  const keys = new Set<string>()
+  for (const cell of masteryCells(answers, now)) {
+    if (masteryBand(cell.accuracy) === 'weak') keys.add(`${cell.language}:${cell.category}`)
+  }
+  return keys
 }
 
 /** Calendar day as `YYYY-MM-DD` in `timeZone`. */
@@ -217,5 +273,6 @@ export function buildStats(state: StoredState, now: Date, timeZone: string): Sta
     accuracyByCategory,
     accuracyByLanguage,
     recentSessions,
+    mastery: masteryCells(state.answers, now),
   }
 }

@@ -4,11 +4,13 @@ import {
   CATEGORIES,
   DIFFICULTIES,
   LANGUAGES,
+  QUESTION_KINDS,
   SESSION_LENGTHS,
   type Category,
   type CreateSessionRequest,
   type Difficulty,
   type Language,
+  type QuestionKind,
   type SessionLength,
   type SubmitAnswerRequest,
 } from './types.ts'
@@ -70,7 +72,7 @@ function readEnumArray<T extends string>(
 
 export function validateCreateSession(body: unknown): CreateSessionRequest {
   if (!isRecord(body)) throw validation('Request body must be a JSON object.')
-  assertOnlyKeys(body, ['count', 'languages', 'categories', 'difficulty'])
+  assertOnlyKeys(body, ['count', 'languages', 'categories', 'difficulty', 'formats'])
 
   if (!SESSION_LENGTHS.includes(body.count as SessionLength)) {
     throw validation('count must be 5 or 10.')
@@ -93,24 +95,43 @@ export function validateCreateSession(body: unknown): CreateSessionRequest {
     }
     request.difficulty = body.difficulty as Difficulty
   }
+  if (body.formats !== undefined) {
+    request.formats = readEnumArray<QuestionKind>(body.formats, 'formats', QUESTION_KINDS)
+  }
 
   return request
 }
 
 export function validateSubmitAnswer(body: unknown): SubmitAnswerRequest {
   if (!isRecord(body)) throw validation('Request body must be a JSON object.')
-  assertOnlyKeys(body, ['questionId', 'selectedOptionIndex', 'timeSpentMs'])
+  assertOnlyKeys(body, ['questionId', 'selectedOptionIndex', 'selectedLine', 'timeSpentMs'])
 
   if (typeof body.questionId !== 'string' || body.questionId.trim() === '') {
     throw validation('questionId must be a non-empty string.')
   }
-  if (
-    typeof body.selectedOptionIndex !== 'number' ||
-    !Number.isInteger(body.selectedOptionIndex) ||
-    body.selectedOptionIndex < 0 ||
-    body.selectedOptionIndex > 3
-  ) {
-    throw validation('selectedOptionIndex must be an integer from 0 to 3.')
+  const hasIndex = body.selectedOptionIndex !== undefined
+  const hasLine = body.selectedLine !== undefined
+  if (hasIndex === hasLine) {
+    throw validation('Send selectedOptionIndex or selectedLine, not both.')
+  }
+  if (hasIndex) {
+    if (
+      typeof body.selectedOptionIndex !== 'number' ||
+      !Number.isInteger(body.selectedOptionIndex) ||
+      body.selectedOptionIndex < 0 ||
+      body.selectedOptionIndex > 3
+    ) {
+      throw validation('selectedOptionIndex must be an integer from 0 to 3.')
+    }
+  }
+  if (hasLine) {
+    if (
+      typeof body.selectedLine !== 'number' ||
+      !Number.isInteger(body.selectedLine) ||
+      body.selectedLine < 1
+    ) {
+      throw validation('selectedLine must be an integer line number.')
+    }
   }
   if (
     typeof body.timeSpentMs !== 'number' ||
@@ -123,7 +144,8 @@ export function validateSubmitAnswer(body: unknown): SubmitAnswerRequest {
 
   return {
     questionId: body.questionId,
-    selectedOptionIndex: body.selectedOptionIndex,
+    ...(hasIndex ? { selectedOptionIndex: body.selectedOptionIndex as number } : {}),
+    ...(hasLine ? { selectedLine: body.selectedLine as number } : {}),
     timeSpentMs: body.timeSpentMs,
   }
 }

@@ -7,9 +7,12 @@ export type {
   CategoryAccuracy,
   CreateSessionRequest,
   CreateSessionResponse,
+  DiffLine,
   Difficulty,
   Language,
   LanguageAccuracy,
+  MasteryCell,
+  QuestionKind,
   QuestionPublic,
   RecentSession,
   SessionLength,
@@ -17,4 +20,4 @@ export type {
   SubmitAnswerRequest,
   SubmitAnswerResponse,
 } from './types.ts'
-export { CATEGORIES, DIFFICULTIES, LANGUAGES, SESSION_LENGTHS } from './types.ts'
+export { CATEGORIES, DIFFICULTIES, LANGUAGES, QUESTION_KINDS, SESSION_LENGTHS, questionKind } from './types.ts'
