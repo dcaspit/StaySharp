@@ -1,74 +1,146 @@
 import { useEffect, useState } from 'react'
-import type { Language } from '../api/types.ts'
-import { LANGUAGE_LABEL } from '../lib/labels.ts'
+import type { Language, QuestionFix } from '../api/types.ts'
 import { getHighlighter, SHIKI_THEME } from '../lib/highlighter.ts'
+import { LANGUAGE_LABEL } from '../lib/labels.ts'
+import { RichText } from './RichText.tsx'
+
+interface Paint {
+  content: string
+  color?: string
+}
+
+interface Painted {
+  lines: Paint[][]
+  replacement: Paint[] | null
+}
+
+function paints(tokens: { content: string; color?: string }[]): Paint[] {
+  return tokens
+    .filter((token) => token.content !== '\n')
+    .map((token) => ({ content: token.content, color: token.color }))
+}
 
 export function CodeBlock({
   code,
   language,
   highlightLines,
+  fix,
 }: {
   code: string
   language: Language
   highlightLines: readonly number[]
+  /** When set, `removeLine` is drawn as a rose deletion and `replacement` as an emerald addition. */
+  fix?: QuestionFix | null
 }) {
-  const [html, setHtml] = useState<string | null>(null)
+  const [painted, setPainted] = useState<Painted | null>(null)
   const hotKey = highlightLines.join(',')
+  const replacement = fix?.replacement ?? ''
 
   useEffect(() => {
     let cancelled = false
-    const hot = new Set(
-      hotKey
-        .split(',')
-        .filter((line) => line !== '')
-        .map((line) => Number(line)),
-    )
     void getHighlighter()
       .then((highlighter) => {
-        const next = highlighter.codeToHtml(code, {
-          lang: language,
-          theme: SHIKI_THEME,
-          tabindex: false,
-          transformers: [
-            {
-              name: 'morningdiff-line-marks',
-              line(node, line) {
-                if (hot.has(line)) this.addClassToHast(node, 'is-hot')
-              },
-            },
-          ],
-        })
-        if (!cancelled) setHtml(next)
+        const source = highlighter.codeToTokens(code, { lang: language, theme: SHIKI_THEME })
+        const next: Painted = {
+          lines: source.tokens.map((line) => paints(line)),
+          replacement: null,
+        }
+        if (replacement) {
+          const fixed = highlighter.codeToTokens(replacement, { lang: language, theme: SHIKI_THEME })
+          next.replacement = paints(fixed.tokens[0] ?? [])
+        }
+        if (!cancelled) setPainted(next)
       })
       .catch(() => {
-        if (!cancelled) setHtml(null)
+        if (!cancelled) setPainted(null)
       })
     return () => {
       cancelled = true
     }
-  }, [code, language, hotKey])
+  }, [code, language, replacement])
 
-  const rows = code.split('\n')
+  const plain = code.split('\n')
+  const signed = fix != null
+  const removeLine = fix?.removeLine ?? 0
+  const hot = new Set(
+    hotKey
+      .split(',')
+      .filter((line) => line !== '')
+      .map((line) => Number(line)),
+  )
 
   return (
     <div className="code-shell" role="region" aria-label={`${LANGUAGE_LABEL[language]} code`} spellCheck={false}>
       {highlightLines.length > 0 ? (
         <p className="sr-only">Lines that explain the answer: {highlightLines.join(', ')}.</p>
       ) : null}
-      {html ? (
-        <div dangerouslySetInnerHTML={{ __html: html }} />
-      ) : (
-        <pre className="plain-code">
-          {rows.map((row, index) => (
-            <span
-              key={index}
-              className={highlightLines.includes(index + 1) ? 'code-line is-hot' : 'code-line'}
-            >
-              {row.length === 0 ? ' ' : row}
+      <div className="code-rows">
+        {plain.map((row, index) => {
+          const lineNo = index + 1
+          const tokens = painted?.lines[index]
+          const isFix = fix != null && lineNo === removeLine
+          return (
+            <div key={lineNo}>
+              {isFix && fix ? (
+                <>
+                  <CodeRow lineNo={lineNo} sign="−" signed={signed} tone="del" text={row} tokens={tokens} />
+                  <CodeRow
+                    sign="+"
+                    signed={signed}
+                    tone="add"
+                    text={fix.replacement}
+                    tokens={painted?.replacement ?? undefined}
+                  />
+                  <div className="line-note">
+                    <RichText text={fix.note} />
+                  </div>
+                </>
+              ) : (
+                <CodeRow lineNo={lineNo} signed={signed} hot={hot.has(lineNo)} text={row} tokens={tokens} />
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function CodeRow({
+  lineNo,
+  sign,
+  signed,
+  tone,
+  hot,
+  text,
+  tokens,
+}: {
+  lineNo?: number
+  sign?: string
+  signed: boolean
+  tone?: 'del' | 'add'
+  hot?: boolean
+  text: string
+  tokens?: Paint[]
+}) {
+  const toneClass = tone === 'del' ? 'is-del' : tone === 'add' ? 'is-add' : hot ? 'is-hot' : ''
+  return (
+    <div className={`code-row ${toneClass}`} data-signed={signed ? 'true' : 'false'}>
+      <span className="code-gutter">{lineNo ?? ''}</span>
+      {signed ? <span className="code-sign">{sign ?? ''}</span> : null}
+      <span className="code-text">
+        {tokens && tokens.length > 0 ? (
+          tokens.map((token, index) => (
+            <span key={index} style={token.color ? { color: token.color } : undefined}>
+              {token.content}
             </span>
-          ))}
-        </pre>
-      )}
+          ))
+        ) : text.length > 0 ? (
+          text
+        ) : (
+          ' '
+        )}
+      </span>
     </div>
   )
 }

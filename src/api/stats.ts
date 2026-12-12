@@ -76,24 +76,91 @@ export function previousDay(day: string): string {
   return `${y}-${m}-${d}`
 }
 
+/** Monday of the ISO week that contains `day` (`YYYY-MM-DD`), as `YYYY-MM-DD`. */
+export function isoWeekStart(day: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) throw new Error(`Invalid calendar day: ${day}`)
+  const utc = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  const dow = utc.getUTCDay()
+  const sinceMonday = dow === 0 ? 6 : dow - 1
+  utc.setUTCDate(utc.getUTCDate() - sinceMonday)
+  const year = String(utc.getUTCFullYear()).padStart(4, '0')
+  const month = String(utc.getUTCMonth() + 1).padStart(2, '0')
+  const date = String(utc.getUTCDate()).padStart(2, '0')
+  return `${year}-${month}-${date}`
+}
+
+export interface StreakAnalysis {
+  /** Completed days in the current run. Forgiven days are not included. */
+  streak: number
+  /** Missed days that were forgiven so the run could continue. Oldest last. */
+  graceDays: readonly string[]
+  /** True when one of those forgiven days falls in the current ISO week. */
+  graceUsedThisWeek: boolean
+}
+
 /**
- * Streak counts consecutive calendar days that contain a completed session,
- * ending today if one was completed today, otherwise ending yesterday.
- * A gap before yesterday resets it to 0.
+ * Streak counts completed-session days, walking backward from today
+ * (or from yesterday, when today has none yet). One missed calendar day
+ * per ISO week is forgiven and does not increment the count. A second miss
+ * in that same week ends the walk. Today is never itself a miss.
  */
-export function computeStreak(completedAt: readonly string[], now: Date, timeZone: string): number {
+export function analyzeStreak(
+  completedAt: readonly string[],
+  now: Date,
+  timeZone: string,
+): StreakAnalysis {
   const days = new Set(completedAt.map((iso) => calendarDay(new Date(iso), timeZone)))
-  let cursor = calendarDay(now, timeZone)
-  if (!days.has(cursor)) {
-    cursor = previousDay(cursor)
-    if (!days.has(cursor)) return 0
+  const today = calendarDay(now, timeZone)
+  if (days.size === 0) {
+    return { streak: 0, graceDays: [], graceUsedThisWeek: false }
   }
+
+  const earliest = [...days].reduce((min, day) => (day < min ? day : min))
+  let cursor = days.has(today) ? today : previousDay(today)
   let streak = 0
-  while (days.has(cursor)) {
-    streak += 1
-    cursor = previousDay(cursor)
+  const graceDays: string[] = []
+  const usedInWeek = new Map<string, number>()
+
+  while (cursor >= earliest) {
+    if (days.has(cursor)) {
+      streak += 1
+      cursor = previousDay(cursor)
+      continue
+    }
+
+    const gap: string[] = []
+    const tentative = new Map(usedInWeek)
+    let probe = cursor
+    let legal = true
+    while (probe >= earliest && !days.has(probe)) {
+      const week = isoWeekStart(probe)
+      const used = tentative.get(week) ?? 0
+      if (used >= 1) {
+        legal = false
+        break
+      }
+      tentative.set(week, used + 1)
+      gap.push(probe)
+      probe = previousDay(probe)
+    }
+
+    if (!legal || !days.has(probe)) break
+    for (const [week, count] of tentative) usedInWeek.set(week, count)
+    graceDays.push(...gap)
+    cursor = probe
   }
-  return streak
+
+  const thisWeek = isoWeekStart(today)
+  return {
+    streak,
+    graceDays,
+    graceUsedThisWeek: graceDays.some((day) => isoWeekStart(day) === thisWeek),
+  }
+}
+
+export function computeStreak(completedAt: readonly string[], now: Date, timeZone: string): number {
+  return analyzeStreak(completedAt, now, timeZone).streak
 }
 
 export function browserTimeZone(): string {

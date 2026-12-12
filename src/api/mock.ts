@@ -47,6 +47,10 @@ function gradeOf(question: BankQuestion, selectedOptionIndex: number): SubmitAns
     correctOptionIndex: question.correctOptionIndex,
     explanation: question.explanation,
     highlightLines: [...question.highlightLines],
+    ...(question.optionExplanations
+      ? { optionExplanations: { ...question.optionExplanations } }
+      : {}),
+    ...(question.fix ? { fix: { ...question.fix } } : {}),
   }
 }
 
@@ -105,6 +109,10 @@ export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
           return {
             ...existing.response,
             highlightLines: [...existing.response.highlightLines],
+            ...(existing.response.optionExplanations
+              ? { optionExplanations: { ...existing.response.optionExplanations } }
+              : {}),
+            ...(existing.response.fix ? { fix: { ...existing.response.fix } } : {}),
           }
         }
         throw new ApiError(

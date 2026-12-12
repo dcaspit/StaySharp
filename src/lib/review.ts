@@ -18,4 +18,6 @@ export interface SessionReview {
   elapsedMs: number
   request: CreateSessionRequest
   endedEarly: boolean
+  /** Started from the Today sun hero, with no filters. */
+  drill: boolean
 }

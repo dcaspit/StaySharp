@@ -50,12 +50,30 @@ export interface SubmitAnswerRequest {
   timeSpentMs: number
 }
 
+/**
+ * One-line diff shown after the question is answered.
+ * `removeLine` is a 1-based line in `code`. `replacement` is a single line.
+ * Absent on questions that have no fix to show.
+ */
+export interface QuestionFix {
+  removeLine: number
+  replacement: string
+  note: string
+}
+
 export interface SubmitAnswerResponse {
   isCorrect: boolean
   correctOptionIndex: number
   explanation: string
   /** 1-based line numbers in `code` that support the explanation. */
   highlightLines: number[]
+  /**
+   * Notes for choices A–D. Optional. Clients fall back to `explanation`
+   * when a server omits this.
+   */
+  optionExplanations?: Record<string, string>
+  /** Optional one-line fix. Clients hide the fix view when this is omitted. */
+  fix?: QuestionFix
 }
 
 export interface CategoryAccuracy {
@@ -88,7 +106,10 @@ export interface RecentSession {
 }
 
 export interface StatsResponse {
-  /** Consecutive local calendar days ending today or yesterday with a completed session. */
+  /**
+   * Consecutive local calendar days with a completed session, allowing one
+   * missed day per ISO week. See `analyzeStreak`.
+   */
   streak: number
   totalAnswered: number
   /** One entry per category, in `CATEGORIES` order, including zeroes. */
@@ -118,4 +139,8 @@ export interface BankQuestion extends QuestionPublic {
   correctOptionIndex: 0 | 1 | 2 | 3
   explanation: string
   highlightLines: readonly number[]
+  /** Keys are A, B, C, and D. Omitted from the public session payload. */
+  optionExplanations?: Record<string, string>
+  /** Omitted from the public session payload. Revealed with the grade. */
+  fix?: QuestionFix
 }

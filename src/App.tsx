@@ -1,24 +1,46 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, apiMode } from './api/index.ts'
-import type { CreateSessionRequest, CreateSessionResponse, StatsResponse } from './api/types.ts'
+import type {
+  Category,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  Language,
+  SessionLength,
+  StatsResponse,
+} from './api/types.ts'
+import { PRODUCT_NAME } from './components/Brand.tsx'
+import { SunHero } from './components/SunHero.tsx'
+import { TopNav, type AppTab } from './components/TopNav.tsx'
 import { formatApiError } from './lib/format.ts'
 import type { SessionReview } from './lib/review.ts'
-import { PRODUCT_NAME } from './components/Brand.tsx'
+import { Landing } from './screens/Landing.tsx'
 import { Launcher } from './screens/Launcher.tsx'
 import { Recap } from './screens/Recap.tsx'
 import { SessionScreen } from './screens/Session.tsx'
+import { StreakScreen } from './screens/Streak.tsx'
 
 type View =
-  | { name: 'home' }
-  | { name: 'session'; session: CreateSessionResponse; request: CreateSessionRequest; startedAt: number }
+  | { name: 'tabs' }
+  | {
+      name: 'session'
+      session: CreateSessionResponse
+      request: CreateSessionRequest
+      startedAt: number
+      drill: boolean
+      returnTab: AppTab
+    }
   | { name: 'recap'; review: SessionReview }
 
 export default function App() {
-  const [view, setView] = useState<View>({ name: 'home' })
+  const [view, setView] = useState<View>({ name: 'tabs' })
+  const [tab, setTab] = useState<AppTab>('today')
   const [stats, setStats] = useState<StatsResponse | null>(null)
   const [statsError, setStatsError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [count, setCount] = useState<SessionLength>(5)
+  const [languages, setLanguages] = useState<Language[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
 
   const refreshStats = useCallback(() => {
     return api.getStats().then(
@@ -56,17 +78,37 @@ export default function App() {
         ? `${PRODUCT_NAME} · Session`
         : view.name === 'recap'
           ? `${PRODUCT_NAME} · Recap`
-          : PRODUCT_NAME
+          : tab === 'practice'
+            ? `${PRODUCT_NAME} · Practice`
+            : tab === 'streak'
+              ? `${PRODUCT_NAME} · Streak`
+              : PRODUCT_NAME
     document.title = title
     window.scrollTo(0, 0)
-  }, [view])
+  }, [view, tab])
 
-  async function start(request: CreateSessionRequest) {
+  function selectTab(next: AppTab) {
+    setError(null)
+    setTab(next)
+    setView({ name: 'tabs' })
+  }
+
+  function openPractice(filter?: { languages?: Language[]; categories?: Category[] }) {
+    if (filter) {
+      setLanguages(filter.languages ?? [])
+      setCategories(filter.categories ?? [])
+    }
+    setError(null)
+    setTab('practice')
+    setView({ name: 'tabs' })
+  }
+
+  async function start(request: CreateSessionRequest, drill: boolean, returnTab: AppTab) {
     setBusy(true)
     setError(null)
     try {
       const session = await api.createSession(request)
-      setView({ name: 'session', session, request, startedAt: Date.now() })
+      setView({ name: 'session', session, request, startedAt: Date.now(), drill, returnTab })
     } catch (cause) {
       setError(formatApiError(cause))
     } finally {
@@ -74,27 +116,71 @@ export default function App() {
     }
   }
 
+  function startToday() {
+    setTab('today')
+    void start({ count: 5 }, true, 'today')
+  }
+
+  function startPractice() {
+    void start(
+      {
+        count,
+        ...(languages.length > 0 ? { languages } : {}),
+        ...(categories.length > 0 ? { categories } : {}),
+      },
+      false,
+      'practice',
+    )
+  }
+
+  const showNav = view.name !== 'session'
+
   return (
-    <main>
-      {view.name === 'home' ? (
+    <>
+      {view.name === 'tabs' && tab === 'today' ? (
+        <div className="flex min-h-dvh flex-col">
+          <TopNav active="today" onSelect={selectTab} />
+          <SunHero busy={busy} error={error} onStart={startToday} className="min-h-0 flex-1" />
+        </div>
+      ) : null}
+      {view.name === 'tabs' && tab === 'today' ? (
+        <Landing busy={busy} onStart={startToday} onFilter={openPractice} />
+      ) : null}
+
+      {showNav && !(view.name === 'tabs' && tab === 'today') ? (
+        <TopNav active={view.name === 'tabs' ? tab : undefined} onSelect={selectTab} />
+      ) : null}
+
+      {view.name === 'tabs' && tab === 'practice' ? (
         <Launcher
-          stats={stats}
-          statsError={statsError}
+          count={count}
+          languages={languages}
+          categories={categories}
           mode={apiMode}
           busy={busy}
           error={error}
-          onStart={(request) => void start(request)}
+          onCount={setCount}
+          onLanguages={setLanguages}
+          onCategories={setCategories}
+          onStart={startPractice}
           onEdit={() => setError(null)}
         />
       ) : null}
+
+      {view.name === 'tabs' && tab === 'streak' ? (
+        <StreakScreen stats={stats} statsError={statsError} busy={busy} onStart={startToday} />
+      ) : null}
+
       {view.name === 'session' ? (
         <SessionScreen
           session={view.session}
           request={view.request}
           startedAt={view.startedAt}
+          drill={view.drill}
           onAbandon={() => {
             setError(null)
-            setView({ name: 'home' })
+            setTab(view.returnTab)
+            setView({ name: 'tabs' })
             void refreshStats()
           }}
           onComplete={(review) => {
@@ -104,19 +190,16 @@ export default function App() {
           }}
         />
       ) : null}
+
       {view.name === 'recap' ? (
         <Recap
           review={view.review}
           busy={busy}
           error={error}
-          onHome={() => {
-            setError(null)
-            setView({ name: 'home' })
-            void refreshStats()
-          }}
-          onAgain={() => void start(view.review.request)}
+          onHome={() => selectTab('today')}
+          onAgain={() => void start(view.review.request, view.review.drill, view.review.drill ? 'today' : 'practice')}
         />
       ) : null}
-    </main>
+    </>
   )
 }

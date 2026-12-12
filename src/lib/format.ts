@@ -1,4 +1,4 @@
-import { ApiError, notEnoughMessage } from '../api/index.ts'
+import { ApiError } from '../api/index.ts'
 import { browserTimeZone, calendarDay, previousDay } from '../api/stats.ts'
 
 export function formatDuration(ms: number): string {
@@ -24,14 +24,8 @@ export function formatWhen(iso: string, now = new Date()): string {
 
 export function formatApiError(error: unknown): string {
   if (error instanceof ApiError) {
-    const available = error.details?.available
-    const requested = error.details?.requested
-    if (
-      error.code === 'NOT_ENOUGH_QUESTIONS' &&
-      typeof available === 'number' &&
-      typeof requested === 'number'
-    ) {
-      return notEnoughMessage(available, requested)
+    if (error.code === 'NOT_ENOUGH_QUESTIONS') {
+      return "There aren't enough questions for that filter. Try adding a language or category."
     }
     return error.message
   }

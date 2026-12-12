@@ -2,9 +2,9 @@
  * Diff Horizon mark, from the official `logo-mark-light.svg`.
  * The artwork includes its own tile and hairline, so it is not wrapped in another background.
  */
-export function BrandMark() {
+export function BrandMark({ className = 'h-7 w-7 shrink-0' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className="h-7 w-7 shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <rect
         x="0.375"
         y="0.375"

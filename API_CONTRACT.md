@@ -35,7 +35,7 @@ Reject a missing client header with `400 CLIENT_ID_REQUIRED`. Reject a present b
 - `highlightLines` is a non-empty array of 1-based line numbers in `code` (split on `\n`). Values are unique and ascending, and each one is within the snippet.
 - `accuracy` values are fractions in `[0, 1]`, rounded to 4 decimal places (`1/3` → `0.3333`). When `answered` is `0`, `accuracy` is `0`. Clients should show that case as “no data”, not as a measured zero.
 - Timestamps are ISO-8601 UTC (`2026-12-11T18:00:00.000Z`).
-- `POST /api/sessions` does not include `correctOptionIndex`, `explanation`, or `highlightLines`. Those appear only from the answer endpoint.
+- `POST /api/sessions` does not include `correctOptionIndex`, `explanation`, `highlightLines`, `optionExplanations`, or `fix`. Those appear only from the answer endpoint, and the last two are optional there.
 - A session does not exclude questions the client has seen before. v1 is not a spaced-repetition scheduler.
 - The server picks matching questions uniformly at random, without replacement, and returns exactly `count` of them. If fewer than `count` match, it does not return a short session.
 
@@ -355,10 +355,26 @@ Example:
       "minItems": 1,
       "uniqueItems": true,
       "items": { "type": "integer", "minimum": 1 }
+    },
+    "optionExplanations": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "fix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["removeLine", "replacement", "note"],
+      "properties": {
+        "removeLine": { "type": "integer", "minimum": 1 },
+        "replacement": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "minLength": 1 }
+      }
     }
   }
 }
 ```
+
+`optionExplanations` and `fix` are optional. Old servers omit them. Clients must not require them: fall back to `explanation` and `highlightLines`, and hide the fix view when `fix` is absent. When present, `optionExplanations` maps `"A"`–`"D"` to a short note, and `fix.removeLine` is a 1-based line in that question’s `code`. `replacement` is a single line. The same optional fields may be copied into `ALREADY_ANSWERED` `details` beside the stored grade. They are never included on `POST /api/sessions`.
 
 Example:
 
@@ -398,14 +414,14 @@ Returns the calling client’s record. There is no request body.
 
 `totalAnswered` counts every accepted answer for the client, including answers in sessions that are not finished yet.
 
-`streak` is the number of consecutive civil days, in the client’s timezone, that contain at least one **completed** session:
+`streak` is the number of consecutive civil days, in the client’s timezone, that contain at least one **completed** session. One missed calendar day per ISO week (Monday through Sunday) is forgiven. A forgiven day does not add to the count. It only keeps the walk from ending.
 
 1. Bucket each completed session’s `completedAt` into a `YYYY-MM-DD` in `X-StaySharp-Timezone` (or `UTC`). Do not subtract 24 hours to find the previous day; step the calendar date, so a DST change does not skip or double a day.
-2. Let `today` be the current civil day in that timezone.
-3. If `today` has a completed session, start there. Otherwise start at yesterday. If yesterday also has none, the streak is `0`.
-4. Count backward through contiguous days that have a completed session.
+2. Let `today` be the current civil day in that timezone. Today is not a missed day while it is still today.
+3. If `today` has a completed session, start there. Otherwise start at yesterday.
+4. Walk backward. A day with a completed session adds 1. A day without one may be skipped when this walk has not already skipped another day in that day’s ISO week. A second skipped day in the same ISO week ends the walk. If the walk never reaches a completed session, the streak is `0`.
 
-Answering questions without finishing the session does not affect `streak` or `recentSessions`. Finishing one today, or having finished one yesterday and not yet today, keeps the streak alive. Missing both today and yesterday resets it.
+Answering questions without finishing the session does not affect `streak` or `recentSessions`. Finishing one today, finishing one yesterday, or bridging a single missed day in an ISO week from a completion on the other side of that day, keeps the streak alive. Two missed days in the same ISO week end it. The wire value is still the integer `streak`. Clients that want to say whether this week’s grace day was used can derive that from `recentSessions` with the same walk; servers do not add a field for it.
 
 A client with no history:
 
