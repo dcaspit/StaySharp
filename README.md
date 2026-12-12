@@ -63,7 +63,7 @@ During a session:
 - Tap the line: arrow keys, Tab, Enter, or Space, then submit the highlighted line
 - `Enter` moves to the next question after feedback
 - Wrap on the code card soft-wraps long lines. It starts on under 1024px.
-- On a phone the choices sit in a bottom sheet
+- On a phone the answer sheet starts collapsed. Choose answer, Review PR, or the grab handle opens it; Hide, the scrim, a downward swipe, or Escape closes it again. Tap the line keeps Submit on that bar until you answer.
 - End asks first, then leaves a recap if at least one question was answered
 - After an answer, Original / Show fix can reveal a one-line diff when the question has one
 

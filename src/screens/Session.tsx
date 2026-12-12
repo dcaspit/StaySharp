@@ -72,6 +72,19 @@ export function SessionScreen({
   const answer = question ? (answers.find((item) => item.questionId === question.id) ?? null) : null
   const locked = pending !== null || answer !== null
   const fix: QuestionFix | null = answer?.feedback.fix ?? null
+  const questionId = question?.id
+  const revealedKey = answer ? answer.questionId : pending?.error ? `err:${questionId ?? ''}` : null
+  const [sheetQuestion, setSheetQuestion] = useState(questionId)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [openedFor, setOpenedFor] = useState<string | null>(null)
+  if (questionId !== sheetQuestion) {
+    setSheetQuestion(questionId)
+    setSheetOpen(false)
+    setOpenedFor(null)
+  } else if (narrow && revealedKey && openedFor !== revealedKey) {
+    setOpenedFor(revealedKey)
+    setSheetOpen(true)
+  }
 
   const submit = useCallback(
     async (selection: { optionIndex?: number; line?: number }, timeSpentMs: number) => {
@@ -172,6 +185,13 @@ export function SessionScreen({
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, textarea, select')) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Escape') {
+        if (!narrow || !sheetOpen) return
+        if (document.querySelector('.ask-why[aria-expanded="true"]')) return
+        event.preventDefault()
+        setSheetOpen(false)
+        return
+      }
       if (event.key >= '1' && event.key <= '4') {
         if (shortcuts.current.kind === 'tap-line') return
         event.preventDefault()
@@ -184,15 +204,15 @@ export function SessionScreen({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [narrow, sheetOpen])
 
   useEffect(() => {
-    if (!answer) return
+    if (!answer || narrow) return
     optionsRef.current?.scrollIntoView({
       block: 'nearest',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     })
-  }, [answer])
+  }, [answer, narrow])
 
   useEffect(() => {
     if (narrow) return
@@ -225,7 +245,7 @@ export function SessionScreen({
   )
 
   return (
-    <div className="runner">
+    <div className="runner" data-sheet={narrow ? (sheetOpen ? 'expanded' : 'collapsed') : undefined}>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas">
         <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center gap-3 px-4 sm:px-6">
           <Brand />
@@ -263,7 +283,10 @@ export function SessionScreen({
         key={question.id}
         className="runner-stage stage-enter mx-auto grid w-full max-w-[1180px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]"
       >
-        <section className="runner-code flex min-w-0 flex-col gap-3.5 border-line px-4 py-5 sm:px-6 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-auto lg:border-r lg:px-8 lg:py-7">
+        <section
+          className="runner-code flex min-w-0 flex-col gap-3.5 border-line px-4 py-5 sm:px-6 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-auto lg:border-r lg:px-8 lg:py-7"
+          inert={narrow && sheetOpen ? true : undefined}
+        >
           <div className="flex flex-wrap items-center gap-3">
             <p className="font-mono text-xs text-faint">
               {LANGUAGE_LABEL[question.language]}
@@ -327,8 +350,57 @@ export function SessionScreen({
           <p className="hidden text-xs text-faint lg:block">Code stays pinned while you answer.</p>
         </section>
 
-        <section ref={optionsRef} className="runner-sheet flex flex-col gap-4 px-4 py-5 sm:px-6 lg:min-h-[calc(100dvh-3.5rem)] lg:px-8 lg:py-7">
-          <span className="sheet-grab" aria-hidden="true" />
+        {narrow ? (
+          <button
+            type="button"
+            className={sheetOpen ? 'sheet-scrim is-open' : 'sheet-scrim'}
+            aria-label="Hide answers"
+            aria-hidden={sheetOpen ? undefined : true}
+            tabIndex={sheetOpen ? 0 : -1}
+            inert={sheetOpen ? undefined : true}
+            onClick={() => setSheetOpen(false)}
+          />
+        ) : null}
+
+        {narrow ? (
+          <div className={sheetOpen ? 'sheet-dock is-covered' : 'sheet-dock'} inert={sheetOpen ? true : undefined} aria-hidden={sheetOpen ? true : undefined}>
+            <SheetHandle open={sheetOpen} onToggle={setSheetOpen} label="Show answers" />
+            <CollapsedAnswers
+              kind={kind}
+              answer={answer}
+              line={line}
+              locked={locked}
+              last={last}
+              onExpand={() => setSheetOpen(true)}
+              onSubmitLine={submitLine}
+              onClear={() => setLine(null)}
+              onAdvance={advance}
+            />
+          </div>
+        ) : null}
+
+        <section
+          ref={optionsRef}
+          className={
+            narrow
+              ? `sheet-drawer flex flex-col gap-4 px-4${sheetOpen ? ' is-open' : ''}`
+              : 'runner-sheet flex flex-col gap-4 px-4 py-5 sm:px-6 lg:min-h-[calc(100dvh-3.5rem)] lg:px-8 lg:py-7'
+          }
+          aria-label={narrow ? 'Answers' : undefined}
+          aria-hidden={narrow && !sheetOpen ? true : undefined}
+          inert={narrow && !sheetOpen ? true : undefined}
+        >
+          {narrow ? (
+            <div className="sheet-head">
+              <SheetHandle open={sheetOpen} onToggle={setSheetOpen} label="Hide answers" />
+              <button type="button" className="sheet-hide" aria-label="Hide answers" onClick={() => setSheetOpen(false)}>
+                Hide
+                <ChevronDown />
+              </button>
+            </div>
+          ) : (
+            <span className="sheet-grab" aria-hidden="true" />
+          )}
           {narrow ? null : prompt}
 
           {question.kind === 'tap-line' ? (
@@ -462,6 +534,141 @@ export function SessionScreen({
         </section>
       </div>
     </div>
+  )
+}
+
+function SheetHandle({
+  open,
+  onToggle,
+  label,
+}: {
+  open: boolean
+  onToggle: (next: boolean) => void
+  label: string
+}) {
+  const origin = useRef<number | null>(null)
+  const dragged = useRef(false)
+  const fromPointer = useRef(false)
+
+  return (
+    <button
+      type="button"
+      className="sheet-handle"
+      aria-label={label}
+      aria-expanded={open}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        // Cancel the compatibility click so a swipe does not also toggle.
+        event.preventDefault()
+        origin.current = event.clientY
+        dragged.current = false
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // Pointer capture is unavailable for this event.
+        }
+      }}
+      onPointerMove={(event) => {
+        if (origin.current === null) return
+        if (Math.abs(event.clientY - origin.current) > 6) dragged.current = true
+      }}
+      onPointerUp={(event) => {
+        if (origin.current === null) return
+        const dy = event.clientY - origin.current
+        origin.current = null
+        fromPointer.current = true
+        if (dy > 48) onToggle(false)
+        else if (dy < -48) onToggle(true)
+        else if (!dragged.current) onToggle(!open)
+      }}
+      onPointerCancel={() => {
+        origin.current = null
+      }}
+      onClick={() => {
+        if (fromPointer.current) {
+          fromPointer.current = false
+          return
+        }
+        onToggle(!open)
+      }}
+    >
+      <span className="sheet-grab" />
+    </button>
+  )
+}
+
+function CollapsedAnswers({
+  kind,
+  answer,
+  line,
+  locked,
+  last,
+  onExpand,
+  onSubmitLine,
+  onClear,
+  onAdvance,
+}: {
+  kind: QuestionKind
+  answer: ReviewedAnswer | null
+  line: number | null
+  locked: boolean
+  last: boolean
+  onExpand: () => void
+  onSubmitLine: () => void
+  onClear: () => void
+  onAdvance: () => void
+}) {
+  if (answer) {
+    const correct = answer.feedback.isCorrect
+    return (
+      <div className="sheet-bar">
+        <span className="result-pill" data-result={correct ? 'correct' : 'wrong'}>
+          {correct ? 'Correct' : 'Not quite'}
+        </span>
+        <button type="button" className="btn btn-secondary sheet-pill" onClick={onExpand}>
+          Details
+        </button>
+        <button type="button" className="btn btn-primary sheet-pill" onClick={onAdvance}>
+          {last ? 'See the recap' : 'Next question'}
+        </button>
+      </div>
+    )
+  }
+
+  if (kind === 'tap-line') {
+    if (line === null) {
+      return (
+        <div className="sheet-bar">
+          <p className="sheet-hint">Tap a line in the code</p>
+        </div>
+      )
+    }
+    return (
+      <div className="sheet-bar">
+        <button type="button" className="btn btn-primary sheet-pill" disabled={locked} onClick={onSubmitLine}>
+          Submit line {line}
+        </button>
+        <button type="button" className="btn btn-secondary sheet-pill" disabled={locked} onClick={onClear}>
+          Clear
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="sheet-bar sheet-bar-center">
+      <button type="button" className="btn btn-primary sheet-pill" onClick={onExpand}>
+        {kind === 'review-diff' ? 'Review PR' : 'Choose answer'}
+      </button>
+    </div>
+  )
+}
+
+function ChevronDown() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 6.25 8 10.75l4.5-4.5" />
+    </svg>
   )
 }
 
