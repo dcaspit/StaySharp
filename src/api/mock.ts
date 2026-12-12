@@ -6,7 +6,7 @@ import { loadState, saveState, type Kv } from './storage.ts'
 import type {
   BankQuestion,
   CreateSessionResponse,
-  StaySharpApi,
+  MorningDiffApi,
   SubmitAnswerResponse,
 } from './types.ts'
 import { validateCreateSession, validateSubmitAnswer } from './validate.ts'
@@ -54,7 +54,7 @@ function defaultKv(): Kv {
   return localStorage
 }
 
-export function createMockApi(kv: Kv = defaultKv()): StaySharpApi {
+export function createMockApi(kv: Kv = defaultKv()): MorningDiffApi {
   const sessions = new Map<string, LiveSession>()
 
   return {

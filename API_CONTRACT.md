@@ -1,6 +1,8 @@
-# StaySharp API contract (v1)
+# MorningDiff API contract (v1)
 
-This is the HTTP contract for the StaySharp backend. The browser app in this repo is the client. It does not authenticate users. A backend that implements this document can replace the in-browser mock by setting `VITE_API_BASE_URL`.
+This is the HTTP contract for the MorningDiff backend. The browser app in this repo is the client. It does not authenticate users. A backend that implements this document can replace the in-browser mock by setting `VITE_API_BASE_URL`.
+
+The product was renamed from StaySharp to MorningDiff. Request headers and localStorage keys are unchanged, so existing backends and browser streaks stay compatible: `X-StaySharp-Client`, `X-StaySharp-Timezone`, `staysharp.clientId`, and `staysharp.mock.v1`.
 
 The sample questions in `src/api/bank.ts` are the mock bank only. The server owns its own bank and must not assume those ids. Questions must use the same field shapes.
 

@@ -7,7 +7,7 @@ import type {
   CreateSessionRequest,
   CreateSessionResponse,
   ErrorBody,
-  StaySharpApi,
+  MorningDiffApi,
   StatsResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
@@ -55,7 +55,7 @@ export function getOrCreateClientId(kv: Kv): string {
   return id
 }
 
-export function createHttpApi(baseUrl: string, kv: Kv = localStorage): StaySharpApi {
+export function createHttpApi(baseUrl: string, kv: Kv = localStorage): MorningDiffApi {
   let resolvedBase: string | null = null
 
   function base(): string {

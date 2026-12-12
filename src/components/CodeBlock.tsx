@@ -31,7 +31,7 @@ export function CodeBlock({
           tabindex: false,
           transformers: [
             {
-              name: 'staysharp-line-marks',
+              name: 'morningdiff-line-marks',
               line(node, line) {
                 if (hot.has(line)) this.addClassToHast(node, 'is-hot')
               },

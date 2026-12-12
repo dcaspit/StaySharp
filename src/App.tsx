@@ -3,6 +3,7 @@ import { api, apiMode } from './api/index.ts'
 import type { CreateSessionRequest, CreateSessionResponse, StatsResponse } from './api/types.ts'
 import { formatApiError } from './lib/format.ts'
 import type { SessionReview } from './lib/review.ts'
+import { PRODUCT_NAME } from './components/Brand.tsx'
 import { Launcher } from './screens/Launcher.tsx'
 import { Recap } from './screens/Recap.tsx'
 import { SessionScreen } from './screens/Session.tsx'
@@ -51,7 +52,11 @@ export default function App() {
 
   useEffect(() => {
     const title =
-      view.name === 'session' ? 'StaySharp · Session' : view.name === 'recap' ? 'StaySharp · Recap' : 'StaySharp'
+      view.name === 'session'
+        ? `${PRODUCT_NAME} · Session`
+        : view.name === 'recap'
+          ? `${PRODUCT_NAME} · Recap`
+          : PRODUCT_NAME
     document.title = title
     window.scrollTo(0, 0)
   }, [view])

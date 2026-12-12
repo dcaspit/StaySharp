@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { BANK } from '../src/api/bank.ts'
+import { CLIENT_ID_HEADER, CLIENT_ID_STORAGE_KEY, MOCK_STATE_STORAGE_KEY, TIMEZONE_HEADER } from '../src/api/constants.ts'
+import { ApiError } from '../src/api/errors.ts'
+import { getOrCreateClientId } from '../src/api/http.ts'
 import { createMockApi } from '../src/api/mock.ts'
 import { resolveApiMode } from '../src/api/mode.ts'
 import { accuracyRatio, calendarDay, computeStreak, previousDay } from '../src/api/stats.ts'
 import { memoryKv } from '../src/api/storage.ts'
-import { ApiError } from '../src/api/errors.ts'
 import { isUuid, isValidTimeZone } from '../src/api/validate.ts'
 
 const publicKeys = ['id', 'language', 'category', 'difficulty', 'prompt', 'code', 'options'].sort()
@@ -199,5 +201,47 @@ await assert.rejects(
     return true
   },
 )
+
+assert.equal(CLIENT_ID_HEADER, 'X-StaySharp-Client')
+assert.equal(TIMEZONE_HEADER, 'X-StaySharp-Timezone')
+assert.equal(CLIENT_ID_STORAGE_KEY, 'staysharp.clientId')
+assert.equal(MOCK_STATE_STORAGE_KEY, 'staysharp.mock.v1')
+
+const storedClientId = '550e8400-e29b-41d4-a716-446655440000'
+const storedHistory = {
+  version: 1,
+  answers: [
+    {
+      questionId: 'q_legacy',
+      sessionId: 'ses_legacy01',
+      category: 'bug',
+      language: 'typescript',
+      isCorrect: true,
+      answeredAt: '2026-12-11T18:00:00.000Z',
+      timeSpentMs: 800,
+    },
+  ],
+  sessions: [
+    {
+      sessionId: 'ses_legacy01',
+      completedAt: '2026-12-11T18:00:00.000Z',
+      questionCount: 5,
+      correctCount: 4,
+      elapsedMs: 3200,
+      languages: ['typescript'],
+      categories: ['bug'],
+    },
+  ],
+}
+const storedKv = memoryKv({
+  'staysharp.clientId': storedClientId,
+  'staysharp.mock.v1': JSON.stringify(storedHistory),
+})
+const stored = await createMockApi(storedKv).getStats()
+assert.equal(stored.totalAnswered, 1)
+assert.equal(stored.recentSessions[0]?.correctCount, 4)
+assert.equal(storedKv.getItem('staysharp.mock.v1'), JSON.stringify(storedHistory))
+assert.equal(getOrCreateClientId(storedKv), storedClientId)
+assert.equal(storedKv.getItem('staysharp.clientId'), storedClientId)
 
 console.log(`checked ${BANK.length} questions and the mock contract`)

@@ -1,5 +1,5 @@
 /**
- * Wire types for the StaySharp API.
+ * Wire types for the MorningDiff API.
  * Keep this file in sync with API_CONTRACT.md.
  */
 
@@ -107,7 +107,7 @@ export interface ErrorBody {
   }
 }
 
-export interface StaySharpApi {
+export interface MorningDiffApi {
   createSession(request: CreateSessionRequest): Promise<CreateSessionResponse>
   submitAnswer(sessionId: string, request: SubmitAnswerRequest): Promise<SubmitAnswerResponse>
   getStats(): Promise<StatsResponse>
