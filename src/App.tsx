@@ -20,14 +20,14 @@ import { Landing } from './screens/Landing.tsx'
 import { Launcher } from './screens/Launcher.tsx'
 import { Recap } from './screens/Recap.tsx'
 import { SessionScreen } from './screens/session/SessionScreen.tsx'
-import { StreakScreen } from './screens/Streak.tsx'
+import { ProgressScreen } from './screens/Progress.tsx'
 
 let visitTracked = false
 
 const TITLES: Record<Route['name'], string> = {
   today: PRODUCT_NAME,
   practice: `${PRODUCT_NAME} · Practice`,
-  streak: `${PRODUCT_NAME} · Streak`,
+  progress: `${PRODUCT_NAME} · Progress`,
   session: `${PRODUCT_NAME} · Session`,
   recap: `${PRODUCT_NAME} · Recap`,
 }
@@ -98,10 +98,13 @@ export default function App() {
   // A new set at local midnight. Also catch a tab that slept through it.
   useEffect(() => {
     const zone = browserTimeZone()
-    const timer = window.setTimeout(() => {
-      void loadDaily()
-      void refreshStats()
-    }, msUntilNextDay(new Date(), zone) + 500)
+    const timer = window.setTimeout(
+      () => {
+        void loadDaily()
+        void refreshStats()
+      },
+      msUntilNextDay(new Date(), zone) + 500,
+    )
     function onVisible() {
       if (document.visibilityState !== 'visible' || !daily?.daily) return
       if (calendarDay(new Date(), zone) !== daily.daily.date) {
@@ -117,8 +120,8 @@ export default function App() {
   }, [daily, loadDaily, refreshStats])
 
   useEffect(() => {
-    if (!known) navigate({ name: 'today' }, { replace: true })
-  }, [known])
+    if (!known) navigate(route, { replace: true })
+  }, [known, route])
 
   useEffect(() => {
     document.title = TITLES[route.name]
@@ -169,18 +172,15 @@ export default function App() {
     navigate({ name: 'practice' })
   }
 
-  const recordAnswer = useCallback(
-    (sessionId: string, answer: RecordedAnswer) => {
-      setSessions((current) => {
-        const session = current[sessionId]
-        if (!session) return current
-        const next = { ...session, answers: [...session.answers, answer] }
-        if (next.daily) setDaily((today) => (today?.sessionId === sessionId ? next : today))
-        return { ...current, [sessionId]: next }
-      })
-    },
-    [],
-  )
+  const recordAnswer = useCallback((sessionId: string, answer: RecordedAnswer) => {
+    setSessions((current) => {
+      const session = current[sessionId]
+      if (!session) return current
+      const next = { ...session, answers: [...session.answers, answer] }
+      if (next.daily) setDaily((today) => (today?.sessionId === sessionId ? next : today))
+      return { ...current, [sessionId]: next }
+    })
+  }, [])
 
   const locked = isLocked()
   // Unknown until stats load, so neither the landing nor the returning panel flashes.
@@ -216,17 +216,19 @@ export default function App() {
           ) : (
             <>
               <TopNav active={undefined} />
-              <Recap
-                review={reviewOf(session)}
-                stats={stats}
-                busy={busy}
-                error={error}
-                practiceCount={filters.count}
-                practiceLocked={locked}
-                onAgain={() => void startPractice()}
-                onPractice={() => navigate({ name: 'practice' })}
-                onHome={() => navigate({ name: 'today' })}
-              />
+              <main id="main" tabIndex={-1}>
+                <Recap
+                  review={reviewOf(session)}
+                  stats={stats}
+                  busy={busy}
+                  error={error}
+                  practiceCount={filters.count}
+                  practiceLocked={locked}
+                  onAgain={() => void startPractice()}
+                  onPractice={() => navigate({ name: 'practice' })}
+                  onHome={() => navigate({ name: 'today' })}
+                />
+              </main>
             </>
           )
         }
@@ -237,21 +239,23 @@ export default function App() {
   if (route.name === 'today') {
     return (
       <>
-        <div className="flex min-h-dvh flex-col">
-          <TopNav active="today" />
-          <SunHero
-            daily={daily}
-            busy={busy}
-            error={error ?? (daily ? null : dailyError)}
-            onStart={() => void startDaily()}
-            className="min-h-0 flex-1"
-          >
-            {returning && stats ? <ReturningPanel stats={stats} /> : null}
-          </SunHero>
-        </div>
-        {returning === false ? (
-          <Landing busy={busy} onStart={() => void startDaily()} onFilter={openPractice} />
-        ) : null}
+        <TopNav active="today" />
+        <main id="main" tabIndex={-1}>
+          <div className="flex min-h-[calc(100dvh-68px)] flex-col">
+            <SunHero
+              daily={daily}
+              busy={busy}
+              error={error ?? (daily ? null : dailyError)}
+              onStart={() => void startDaily()}
+              className="min-h-0 flex-1"
+            >
+              {returning && stats ? <ReturningPanel stats={stats} /> : null}
+            </SunHero>
+          </div>
+          {returning === false ? (
+            <Landing busy={busy} onStart={() => void startDaily()} onFilter={openPractice} />
+          ) : null}
+        </main>
       </>
     )
   }
@@ -259,35 +263,37 @@ export default function App() {
   return (
     <>
       <TopNav active={route.name} />
-      {route.name === 'practice' && locked ? (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-10 sm:px-8 sm:py-14">
-          <h1 className="font-serif text-4xl leading-tight font-medium tracking-tight text-balance text-ink">
-            Practice is part of Pro.
-          </h1>
-          <p className="text-base leading-relaxed text-muted">
-            Today's five stay free every day. Pro adds as many extra sessions as you want.
-          </p>
-          <ProOffer placement="practice" heading="MorningDiff Pro" />
-        </div>
-      ) : route.name === 'practice' ? (
-        <Launcher
-          filters={filters}
-          mode={apiMode}
-          busy={busy}
-          error={error}
-          onChange={setFilters}
-          onStart={() => void startPractice()}
-        />
-      ) : (
-        <StreakScreen
-          stats={stats}
-          statsError={statsError}
-          busy={busy}
-          onStart={() => void startDaily()}
-          onPractice={(language, category) => openPractice({ languages: [language], categories: [category] })}
-          onRetry={refreshStats}
-        />
-      )}
+      <main id="main" tabIndex={-1}>
+        {route.name === 'practice' && locked ? (
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-10 sm:px-8 sm:py-14">
+            <h1 className="font-serif text-4xl leading-tight font-medium tracking-tight text-balance text-ink">
+              Practice is part of Pro.
+            </h1>
+            <p className="text-base leading-relaxed text-muted">
+              Today's five stay free every day. Pro adds as many extra sessions as you want.
+            </p>
+            <ProOffer placement="practice" heading="MorningDiff Pro" />
+          </div>
+        ) : route.name === 'practice' ? (
+          <Launcher
+            filters={filters}
+            mode={apiMode}
+            busy={busy}
+            error={error}
+            onChange={setFilters}
+            onStart={() => void startPractice()}
+          />
+        ) : (
+          <ProgressScreen
+            stats={stats}
+            statsError={statsError}
+            busy={busy}
+            onStart={() => void startDaily()}
+            onPractice={(language, category) => openPractice({ languages: [language], categories: [category] })}
+            onRetry={refreshStats}
+          />
+        )}
+      </main>
     </>
   )
 }
@@ -347,7 +353,11 @@ function SessionLoader({
   return (
     <>
       <TopNav active={undefined} />
-      <div className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 px-5 py-14 sm:px-8">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 px-5 py-14 sm:px-8"
+      >
         {failure ? (
           <>
             <Banner
@@ -378,7 +388,7 @@ function SessionLoader({
         ) : (
           <p className="text-sm text-muted">Loading your session…</p>
         )}
-      </div>
+      </main>
     </>
   )
 }
@@ -386,7 +396,11 @@ function SessionLoader({
 function ReturningPanel({ stats }: { stats: StatsResponse }) {
   const now = useNow(60_000)
   const title =
-    stats.streak === 0 ? 'Start a new streak today.' : stats.streak === 1 ? '1-day streak' : `${stats.streak}-day streak`
+    stats.streak === 0
+      ? 'Start a new streak today.'
+      : stats.streak === 1
+        ? '1-day streak'
+        : `${stats.streak}-day streak`
   return (
     <>
       <p className="font-serif text-2xl font-medium tracking-tight text-ink">{title}</p>

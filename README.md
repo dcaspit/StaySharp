@@ -50,16 +50,18 @@ The request and response shapes are in [`API_CONTRACT.md`](API_CONTRACT.md). `sr
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run build` | Typecheck and production build |
 | `npm run lint` | oxlint |
-| `npm run check` | Bank invariants and mock-contract behavior |
+| `npm run check` | Bank invariants, the daily set, and mock-contract behavior |
+| `npm test` | Vitest unit tests for `src/lib` and `src/api` |
+| `npm run e2e` | Playwright smoke tests at 1440×900 and 390×844 (run `npx playwright install chromium` once) |
 | `npm run preview` | Serve the production build |
 
 ## Using the app
 
 Today opens on the sun. Start begins **today's set**: 5 questions, the same for everyone on the same date, numbered from the launch date ("MorningDiff #12"). It changes at local midnight and no question repeats until the bank has been used up (6 days with the current 30 questions). There is one attempt per day: after finishing, Today shows the score, the time until the next set, and a link back to the recap.
 
-Practice is the launcher for extra sessions: pick 5 or 10 questions and, if you want, limit languages, categories, and formats (A–D choice, Tap the line, Review the diff). Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error beside the Start button instead of a short session. The filters are remembered in this browser. Streak is the record kept in this browser, including a language × category mastery map for the last 30 days.
+Practice is the launcher for extra sessions: pick 5 or 10 questions and, if you want, limit languages, categories, and formats (A–D choice, Tap the line, Review the diff). Leaving a group unselected means all of it. Filters that match fewer questions than the session length return a clear error beside the Start button instead of a short session. The filters are remembered in this browser. Progress is the record kept in this browser: the streak and grace day, a four-week calendar, a language × category mastery map for the last 30 days (a cell needs 3 answers before it is rated; tap one to practice it), and finished sessions.
 
-Every screen has its own URL (`/`, `/practice`, `/streak`, `/session/:id`, `/recap/:id`), so Back works and a reload returns to the same question. Leaving today's set midway keeps the answers; Today offers Resume.
+Every screen has its own URL (`/`, `/practice`, `/progress`, `/session/:id`, `/recap/:id`; `/streak` still redirects), so Back works and a reload returns to the same question. Leaving today's set midway keeps the answers; Today offers Resume.
 
 During a session:
 
@@ -90,11 +92,14 @@ Pro is stored in this browser only (`staysharp.pro`); there are no accounts. `re
 
 Funnel events go through `track(event, props)` in `src/lib/track.ts`: `visit`, `daily_started`, `daily_finished`, `offer_seen`, `offer_clicked`, and `paid`. It does nothing until a provider is plugged in with `setTracker`; in development it logs to the console.
 
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, check, unit tests, build, and the end-to-end tests on every pull request.
+
 ## Layout
 
 ```
 src/api/        typed client, mock bank, local stats
-src/screens/    today, practice, streak, session (split under session/), recap
+src/screens/    landing, practice, progress, session (split under session/), recap
+e2e/            Playwright smoke tests, one per question format at both widths
 src/components/ code view and small chrome
 API_CONTRACT.md contract for the backend service
 ```

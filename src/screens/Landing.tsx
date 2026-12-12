@@ -1,15 +1,8 @@
 import type { Category, Language } from '../api/types.ts'
 import { CATEGORIES, LANGUAGES } from '../api/types.ts'
 import { ProOffer } from '../components/ProOffer.tsx'
-import { CATEGORY_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
+import { CATEGORY_DESCRIPTION, CATEGORY_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
 import { FREE_FEATURES } from '../lib/offer.ts'
-
-const CATEGORY_COPY: Record<Category, string> = {
-  bug: 'Off-by-one errors, empty inputs, nil and null, boundary conditions.',
-  output: 'Work out what the code does before you run it.',
-  systems: 'Races, ordering, allocations, and the cost of a choice.',
-  architecture: 'Decide whether a design or change holds up.',
-}
 
 const STEPS = [
   {
@@ -106,7 +99,7 @@ export function Landing({
                 } ${index >= 2 ? 'sm:border-b-0' : ''} ${index % 2 === 0 ? 'sm:border-r sm:border-line' : ''}`}
               >
                 <span className="block text-base font-medium text-ink">{CATEGORY_LABEL[category]}</span>
-                <span className="mt-1.5 block text-sm leading-relaxed text-muted">{CATEGORY_COPY[category]}</span>
+                <span className="mt-1.5 block text-sm leading-relaxed text-muted">{CATEGORY_DESCRIPTION[category]}</span>
               </button>
             ))}
           </div>

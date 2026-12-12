@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore, type MouseEvent } from 'react'
 export type Route =
   | { name: 'today' }
   | { name: 'practice' }
-  | { name: 'streak' }
+  | { name: 'progress' }
   | { name: 'session'; id: string }
   | { name: 'recap'; id: string }
 
@@ -15,7 +15,7 @@ const RECAP_RE = new RegExp(`^/recap/${ID}/?$`)
 export function parseRoute(pathname: string): Route | null {
   if (pathname === '/' || pathname === '') return { name: 'today' }
   if (pathname === '/practice' || pathname === '/practice/') return { name: 'practice' }
-  if (pathname === '/streak' || pathname === '/streak/') return { name: 'streak' }
+  if (pathname === '/progress' || pathname === '/progress/') return { name: 'progress' }
   const session = SESSION_RE.exec(pathname)
   if (session?.[1]) return { name: 'session', id: session[1] }
   const recap = RECAP_RE.exec(pathname)
@@ -29,8 +29,8 @@ export function routePath(route: Route): string {
       return '/'
     case 'practice':
       return '/practice'
-    case 'streak':
-      return '/streak'
+    case 'progress':
+      return '/progress'
     case 'session':
       return `/session/${encodeURIComponent(route.id)}`
     case 'recap':
@@ -61,12 +61,16 @@ function currentPath(): string {
   return window.location.pathname
 }
 
-/** The current route. An unknown path reads as Today; the caller may replace the URL. */
+/** Old paths that still work. The caller replaces the URL with the canonical one. */
+const ALIASES: Record<string, Route> = { '/streak': { name: 'progress' }, '/streak/': { name: 'progress' } }
+
+/** The current route. An unknown path reads as Today; the caller replaces the URL when `known` is false. */
 export function useRoute(): { route: Route; known: boolean } {
   const path = useSyncExternalStore(subscribe, currentPath)
   return useMemo(() => {
     const route = parseRoute(path)
-    return { route: route ?? { name: 'today' }, known: route !== null }
+    if (route) return { route, known: true }
+    return { route: ALIASES[path] ?? { name: 'today' }, known: false }
   }, [path])
 }
 
