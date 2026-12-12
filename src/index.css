@@ -1132,7 +1132,7 @@ button.mastery-cell:hover {
 }
 
 .result-line {
-  overflow-x: auto;
+  min-width: 0;
   border: 1px solid var(--color-line);
   border-radius: 10px;
   background: var(--color-code);
@@ -1141,7 +1141,20 @@ button.mastery-cell:hover {
   font-family: var(--font-mono);
   font-size: 0.95rem;
   line-height: 1.4;
-  white-space: nowrap;
+}
+
+.link-quiet {
+  background: transparent;
+  padding: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 3px;
+}
+
+.link-quiet:hover {
+  text-decoration-color: currentColor;
 }
 
 .sun-stage {
@@ -1231,6 +1244,114 @@ button.mastery-cell:hover {
 .sun-start:disabled {
   cursor: progress;
   opacity: 0.72;
+}
+
+.today-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 3.25rem;
+  padding: 0 1rem 2rem;
+  text-align: center;
+  animation: rise-in 400ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+.week-strip {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: 1.75rem;
+}
+
+.week-dot {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.week-day[data-state='done'] .week-dot {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.week-day[data-state='grace'] .week-dot {
+  border-style: dashed;
+  border-color: var(--color-accent);
+}
+
+.week-day[data-state='today'] .week-dot {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.week-day[data-state='missed'] .week-dot {
+  border-color: var(--color-line);
+  background: var(--color-fill);
+}
+
+.week-name {
+  color: var(--color-faint);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.week-day[data-state='today'] .week-name {
+  color: var(--color-ink);
+}
+
+.pro-offer {
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  padding: 1.25rem 1.25rem 1.1rem;
+}
+
+.recap-item > summary {
+  display: flex;
+  cursor: pointer;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  list-style: none;
+}
+
+.recap-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.recap-item > summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  flex: none;
+  align-self: center;
+  border-right: 1.5px solid var(--color-faint);
+  border-bottom: 1.5px solid var(--color-faint);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease;
+}
+
+.recap-item[open] > summary::after {
+  transform: rotate(-135deg) translateY(-1px);
+}
+
+.recap-item > summary:hover {
+  background: var(--color-fill);
 }
 
 .sun-cue {
