@@ -176,12 +176,80 @@
   }
 }
 
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 60;
+  transform: translateY(-200%);
+  border-radius: 8px;
+  background: var(--color-accent);
+  padding: 0.5rem 0.85rem;
+  color: var(--brand-on-navy);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.nav-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 0 0.45rem;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+@media (max-width: 420px) {
+  .nav-link {
+    padding: 0 0.3rem;
+    font-size: 13px;
+  }
+
+  .theme-toggle {
+    width: 40px;
+  }
+}
+
+@media (max-width: 380px) {
+  .nav-link {
+    padding: 0 0.2rem;
+  }
+
+  .theme-toggle {
+    width: 36px;
+  }
+
+  .brand-wordmark {
+    font-size: 15px;
+  }
+}
+
+/* The smallest phones keep the logo as the home link and drop the wordmark. */
+@media (max-width: 340px) {
+  .top-nav .brand-wordmark {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+main:focus {
+  outline: none;
+}
+
 .theme-toggle {
   display: inline-grid;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  margin-left: -0.35rem;
   border-radius: 999px;
   background: transparent;
   color: var(--color-faint);
@@ -926,6 +994,90 @@
   font-size: 0.8rem;
 }
 
+.calendar {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 22rem;
+}
+
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.calendar-head {
+  color: var(--color-faint);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-day {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day[data-state='done'],
+.calendar-key[data-state='done'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--brand-on-navy);
+  font-weight: 600;
+}
+
+.calendar-day[data-state='grace'],
+.calendar-key[data-state='grace'] {
+  border: 1.5px dashed var(--color-accent);
+  color: var(--color-accent);
+}
+
+.calendar-day[data-state='missed'],
+.calendar-key[data-state='missed'] {
+  background: var(--color-fill);
+}
+
+.calendar-day[data-state='today'] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.calendar-day[data-state='future'],
+.calendar-day[data-state='unknown'] {
+  border-style: dotted;
+  opacity: 0.6;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.calendar-key {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+}
+
 .mastery-card {
   border: 1px solid var(--color-line);
   border-radius: 16px;
@@ -933,36 +1085,51 @@
   padding: 1.35rem 1.25rem 1.15rem;
 }
 
-.mastery-grid {
-  display: grid;
-  grid-template-columns: 5.4rem repeat(6, minmax(0, 1fr));
-  gap: 0.45rem;
-  align-items: stretch;
+.mastery-scroll {
+  margin-top: 1rem;
 }
 
-.mastery-col,
+.mastery-scroll-hint {
+  display: none;
+}
+
+.mastery-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.4rem;
+  margin: -0.4rem;
+  width: calc(100% + 0.8rem);
+  table-layout: fixed;
+}
+
+.mastery-table td:first-child,
 .mastery-row {
-  display: flex;
-  align-items: center;
+  width: 8.5rem;
 }
 
 .mastery-col {
-  justify-content: center;
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 600;
+  text-align: center;
+}
+
+.mastery-col abbr {
+  text-decoration: none;
 }
 
 .mastery-row {
   color: var(--color-ink);
   font-size: 0.8125rem;
   font-weight: 500;
+  text-align: left;
 }
 
 .mastery-cell {
   display: flex;
-  min-height: 2.55rem;
+  width: 100%;
+  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
@@ -970,10 +1137,6 @@
   font-family: var(--font-mono);
   font-size: 0.8rem;
   font-weight: 600;
-}
-
-button.mastery-cell {
-  width: 100%;
 }
 
 button.mastery-cell:hover {
@@ -996,6 +1159,13 @@ button.mastery-cell:hover {
 .mastery-cell.is-building {
   border-color: var(--color-line);
   background: var(--brand-building-bg);
+  color: var(--color-muted);
+}
+
+.mastery-cell.is-sparse,
+.mastery-swatch.is-sparse {
+  border: 1px dashed var(--color-line-strong);
+  background: transparent;
   color: var(--color-muted);
 }
 
@@ -1615,14 +1785,30 @@ button.mastery-cell:hover {
     min-height: 44px;
   }
 
-  .mastery-card {
+  .mastery-scroll {
+    position: relative;
     overflow-x: auto;
+    margin-right: -1.25rem;
+    padding-right: 1.5rem;
+    scrollbar-width: thin;
+    /* Fade the right edge so a cut-off column reads as more to scroll to. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
   }
 
-  .mastery-grid {
-    min-width: 36rem;
-    grid-template-columns: 4.6rem repeat(6, minmax(3.6rem, 1fr));
-    gap: 0.35rem;
+  .mastery-scroll-hint {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--color-faint);
+    font-size: 0.75rem;
+  }
+
+  .mastery-table {
+    min-width: 34rem;
+  }
+
+  .mastery-table td:first-child,
+  .mastery-row {
+    width: 6.5rem;
   }
 
   .mastery-col {

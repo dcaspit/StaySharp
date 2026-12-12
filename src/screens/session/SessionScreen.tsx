@@ -5,7 +5,7 @@ import { Banner } from '../../components/Banner.tsx'
 import { Brand } from '../../components/Brand.tsx'
 import { CodeView } from '../../components/CodeView.tsx'
 import { RichText } from '../../components/RichText.tsx'
-import { CATEGORY_SHORT, LANGUAGE_LABEL } from '../../lib/labels.ts'
+import { CATEGORY_LABEL, LANGUAGE_LABEL } from '../../lib/labels.ts'
 import { prefersReducedMotion, useCodeWrap, useMediaQuery } from '../../lib/viewport.ts'
 import { McqChoices, ReviewChoices } from './Choices.tsx'
 import { Feedback } from './Feedback.tsx'
@@ -144,7 +144,7 @@ export function SessionScreen({
       <p className="font-mono text-xs text-faint">
         {LANGUAGE_LABEL[question.language]}
         <span aria-hidden="true"> · </span>
-        {CATEGORY_SHORT[question.category]}
+        {CATEGORY_LABEL[question.category]}
       </p>
       <h1
         ref={promptRef}
@@ -197,7 +197,8 @@ export function SessionScreen({
         </div>
       </header>
 
-      <div
+      <main
+        id="main"
         key={question.id}
         className="runner-stage stage-enter mx-auto grid w-full max-w-[1180px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]"
       >
@@ -330,7 +331,7 @@ export function SessionScreen({
             </div>
           )}
         </section>
-      </div>
+      </main>
 
       {showBar ? (
         <div className="runner-bar">

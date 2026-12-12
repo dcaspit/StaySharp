@@ -1,6 +1,6 @@
 import { CATEGORIES, LANGUAGES, QUESTION_KINDS, SESSION_LENGTHS } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
-import { CATEGORY_LABEL, CATEGORY_SHORT, FORMAT_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
+import { CATEGORY_DESCRIPTION, CATEGORY_LABEL, FORMAT_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
 import type { PracticeFilters } from '../lib/prefs.ts'
 
 function toggleItem<T>(items: readonly T[], item: T): T[] {
@@ -97,11 +97,11 @@ export function Launcher({
                     key={category}
                     type="button"
                     aria-pressed={selected}
-                    title={CATEGORY_LABEL[category]}
+                    title={CATEGORY_DESCRIPTION[category]}
                     onClick={() => onChange({ ...filters, categories: toggleItem(categories, category) })}
                     className="pill"
                   >
-                    {CATEGORY_SHORT[category]}
+                    {CATEGORY_LABEL[category]}
                   </button>
                 )
               })}

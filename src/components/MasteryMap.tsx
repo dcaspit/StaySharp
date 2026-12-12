@@ -2,35 +2,13 @@ import type { Category, Language, MasteryCell } from '../api/types.ts'
 import { CATEGORIES, LANGUAGES } from '../api/types.ts'
 import { masteryBand } from '../api/stats.ts'
 import { formatPercent } from '../lib/format.ts'
+import { CATEGORY_LABEL, LANGUAGE_LABEL, LANGUAGE_SHORT } from '../lib/labels.ts'
 
-const COLUMNS: readonly Language[] = ['typescript', 'python', 'go', 'rust', 'swift', 'kotlin']
+/** Below this many answers a cell shows its count instead of a rating. One answer is not a trend. */
+const MASTERY_MIN_SAMPLE = 3
 
-const COLUMN_LABEL: Record<Language, string> = {
-  typescript: 'TS',
-  python: 'Py',
-  go: 'Go',
-  rust: 'Rust',
-  swift: 'Swift',
-  kotlin: 'Kotlin',
-}
-
-const ROW_LABEL: Record<Category, string> = {
-  bug: 'Bugs',
-  output: 'Output',
-  systems: 'Concurrency',
-  architecture: 'Arch',
-}
-
-function emptyCells(): MasteryCell[] {
-  return CATEGORIES.flatMap((category) =>
-    LANGUAGES.map((language) => ({
-      language,
-      category,
-      answered: 0,
-      correct: 0,
-      accuracy: null,
-    })),
-  )
+function emptyCell(language: Language, category: Category): MasteryCell {
+  return { language, category, answered: 0, correct: 0, accuracy: null }
 }
 
 export function MasteryMap({
@@ -40,66 +18,73 @@ export function MasteryMap({
   cells: readonly MasteryCell[] | undefined
   onPractice: (language: Language, category: Category) => void
 }) {
-  const rows = cells && cells.length > 0 ? cells : emptyCells()
-
-  function cellFor(language: Language, category: Category): MasteryCell {
-    return (
-      rows.find((cell) => cell.language === language && cell.category === category) ?? {
-        language,
-        category,
-        answered: 0,
-        correct: 0,
-        accuracy: null,
-      }
-    )
-  }
+  const rows = cells ?? []
+  const cellFor = (language: Language, category: Category) =>
+    rows.find((cell) => cell.language === language && cell.category === category) ?? emptyCell(language, category)
 
   return (
     <section className="mastery-card" aria-labelledby="mastery-heading">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="mastery-heading" className="text-[17px] font-semibold text-ink">
           Mastery map
         </h2>
         <p className="font-mono text-xs text-faint">Accuracy · last 30 days</p>
       </div>
-      <div className="mastery-grid mt-4" role="grid" aria-label="Accuracy by category and language over the last 30 days">
-        <div />
-        {COLUMNS.map((language) => (
-          <div key={language} role="columnheader" className="mastery-col">
-            {COLUMN_LABEL[language]}
-          </div>
-        ))}
-        {CATEGORIES.map((category) => (
-          <div key={category} role="row" className="contents">
-            <div role="rowheader" className="mastery-row">
-              {ROW_LABEL[category]}
-            </div>
-            {COLUMNS.map((language) => {
-              const cell = cellFor(language, category)
-              const band = masteryBand(cell.accuracy)
-              const label = `${ROW_LABEL[category]}, ${COLUMN_LABEL[language]}`
-              if (cell.answered === 0 || cell.accuracy === null) {
-                return (
-                  <div key={language} role="gridcell" className="mastery-cell is-empty" aria-label={`${label}, no answers`}>
-                    —
-                  </div>
-                )
-              }
-              return (
-                <button
-                  key={language}
-                  type="button"
-                  role="gridcell"
-                  className={`mastery-cell is-${band}`}
-                  aria-label={`${label}, ${formatPercent(cell.accuracy, cell.answered)}. Practice this cell.`}
-                  onClick={() => onPractice(language, category)}
-                >
-                  {formatPercent(cell.accuracy, cell.answered)}
-                </button>
-              )
-            })}
-          </div>
-        ))}
+      <p className="mastery-scroll-hint">Scroll sideways for all six languages.</p>
+      <div className="mastery-scroll">
+        <table className="mastery-table">
+          <caption className="sr-only">Accuracy by category and language over the last 30 days</caption>
+          <thead>
+            <tr>
+              <td />
+              {LANGUAGES.map((language) => (
+                <th key={language} scope="col" className="mastery-col">
+                  <abbr title={LANGUAGE_LABEL[language]}>{LANGUAGE_SHORT[language]}</abbr>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {CATEGORIES.map((category) => (
+              <tr key={category}>
+                <th scope="row" className="mastery-row">
+                  {CATEGORY_LABEL[category]}
+                </th>
+                {LANGUAGES.map((language) => {
+                  const cell = cellFor(language, category)
+                  const name = `${CATEGORY_LABEL[category]} in ${LANGUAGE_LABEL[language]}`
+                  if (cell.answered === 0 || cell.accuracy === null) {
+                    return (
+                      <td key={language}>
+                        <span className="mastery-cell is-empty" aria-label={`${name}: no answers`}>
+                          —
+                        </span>
+                      </td>
+                    )
+                  }
+                  const sparse = cell.answered < MASTERY_MIN_SAMPLE
+                  const band = sparse ? 'sparse' : masteryBand(cell.accuracy)
+                  const text = sparse ? `${cell.correct}/${cell.answered}` : formatPercent(cell.accuracy, cell.answered)
+                  const detail = sparse
+                    ? `${cell.correct} of ${cell.answered} correct, too few to rate`
+                    : `${text}, ${band}`
+                  return (
+                    <td key={language}>
+                      <button
+                        type="button"
+                        className={`mastery-cell is-${band}`}
+                        aria-label={`${name}: ${detail}. Practice this.`}
+                        onClick={() => onPractice(language, category)}
+                      >
+                        {text}
+                      </button>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <div className="mastery-legend">
         <span>
@@ -118,7 +103,11 @@ export function MasteryMap({
           <i className="mastery-swatch is-strong" />
           Strong
         </span>
-        <span className="mastery-note">Weak cells feed tomorrow's drill</span>
+        <span>
+          <i className="mastery-swatch is-sparse" />
+          Under {MASTERY_MIN_SAMPLE} answers
+        </span>
+        <span className="mastery-note">Tap a cell to practice it. Weak cells come first in Practice.</span>
       </div>
     </section>
   )
