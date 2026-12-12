@@ -36,10 +36,32 @@ export interface StoredSession {
   categories: Category[]
 }
 
+/** A selection as the mock stores it. The grade is recomputed from the bank on read. */
+export interface StoredSelection {
+  questionId: string
+  selectedOptionIndex: number | null
+  selectedLine: number | null
+  timeSpentMs: number
+}
+
+/** A session that may still be in progress, kept so a reload can resume it. */
+export interface StoredLiveSession {
+  sessionId: string
+  createdAt: string
+  questionIds: string[]
+  selections: StoredSelection[]
+  daily?: { number: number; date: string }
+}
+
 export interface StoredState {
   version: 1
   answers: StoredAnswer[]
   sessions: StoredSession[]
+  /**
+   * Optional, like `reviewQueue`. Older blobs omit it; a missing or malformed
+   * field means no resumable sessions, never a reset of the streak.
+   */
+  liveSessions?: StoredLiveSession[]
   /**
    * Optional so a `staysharp.mock.v1` blob written before the review queue
    * still loads. Missing means an empty queue, not a wiped history.

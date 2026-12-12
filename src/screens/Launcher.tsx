@@ -1,49 +1,36 @@
-import type { Category, Language, QuestionKind, SessionLength } from '../api/types.ts'
 import { CATEGORIES, LANGUAGES, QUESTION_KINDS, SESSION_LENGTHS } from '../api/types.ts'
 import { Banner } from '../components/Banner.tsx'
 import { CATEGORY_LABEL, CATEGORY_SHORT, FORMAT_LABEL, LANGUAGE_LABEL } from '../lib/labels.ts'
+import type { PracticeFilters } from '../lib/prefs.ts'
 
 function toggleItem<T>(items: readonly T[], item: T): T[] {
   return items.includes(item) ? items.filter((entry) => entry !== item) : [...items, item]
 }
 
 export function Launcher({
-  count,
-  languages,
-  categories,
-  formats,
+  filters,
   mode,
   busy,
   error,
-  onCount,
-  onLanguages,
-  onCategories,
-  onFormats,
+  onChange,
   onStart,
-  onEdit,
 }: {
-  count: SessionLength
-  languages: Language[]
-  categories: Category[]
-  formats: QuestionKind[]
+  filters: PracticeFilters
   mode: 'mock' | 'http'
   busy: boolean
   error: string | null
-  onCount: (count: SessionLength) => void
-  onLanguages: (languages: Language[]) => void
-  onCategories: (categories: Category[]) => void
-  onFormats: (formats: QuestionKind[]) => void
+  onChange: (next: PracticeFilters) => void
   onStart: () => void
-  onEdit: () => void
 }) {
+  const { count, languages, categories, formats } = filters
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
       <header>
         <h1 className="font-serif text-4xl leading-tight font-medium tracking-tight text-balance text-ink">
-          Five minutes of sharp code reading, every morning.
+          Practice beyond today's five.
         </h1>
         <p className="mt-4 text-base leading-relaxed text-muted">
-          Read the snippet, choose an answer, tap the line, or review a diff. Sessions of 5 or 10 questions.
+          Pick a length and, if you like, narrow it to a language, a kind of question, or a format.
         </p>
       </header>
 
@@ -57,10 +44,7 @@ export function Launcher({
                 key={length}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => {
-                  onEdit()
-                  onCount(length)
-                }}
+                onClick={() => onChange({ ...filters, count: length })}
                 className="length-card"
               >
                 <span className="block text-[1.75rem] leading-none font-semibold tabular-nums">{length}</span>
@@ -88,10 +72,7 @@ export function Launcher({
                     key={language}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => {
-                      onEdit()
-                      onLanguages(toggleItem(languages, language))
-                    }}
+                    onClick={() => onChange({ ...filters, languages: toggleItem(languages, language) })}
                     className="pill"
                   >
                     {LANGUAGE_LABEL[language]}
@@ -117,10 +98,7 @@ export function Launcher({
                     type="button"
                     aria-pressed={selected}
                     title={CATEGORY_LABEL[category]}
-                    onClick={() => {
-                      onEdit()
-                      onCategories(toggleItem(categories, category))
-                    }}
+                    onClick={() => onChange({ ...filters, categories: toggleItem(categories, category) })}
                     className="pill"
                   >
                     {CATEGORY_SHORT[category]}
@@ -143,10 +121,7 @@ export function Launcher({
                     key={format}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => {
-                      onEdit()
-                      onFormats(toggleItem(formats, format))
-                    }}
+                    onClick={() => onChange({ ...filters, formats: toggleItem(formats, format) })}
                     className="pill"
                   >
                     {FORMAT_LABEL[format]}

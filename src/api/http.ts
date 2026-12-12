@@ -8,6 +8,7 @@ import type {
   CreateSessionResponse,
   ErrorBody,
   MorningDiffApi,
+  SessionStateResponse,
   StatsResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
@@ -99,6 +100,12 @@ export function createHttpApi(baseUrl: string, kv: Kv = localStorage): MorningDi
         `/api/sessions/${encodeURIComponent(sessionId)}/answers`,
         { method: 'POST', body },
       )
+    },
+    getDaily() {
+      return request<SessionStateResponse>('/api/daily')
+    },
+    getSession(sessionId: string) {
+      return request<SessionStateResponse>(`/api/sessions/${encodeURIComponent(sessionId)}`)
     },
     getStats() {
       return request<StatsResponse>('/api/stats')

@@ -6,7 +6,7 @@ The product was renamed from StaySharp to MorningDiff. Request headers and local
 
 The sample questions in `src/api/bank.ts` are the mock bank only. The server owns its own bank and must not assume those ids. Questions must use the same field shapes.
 
-Paths below are relative to the deployment origin, or to whatever prefix the client is configured with. The client requests `/api/sessions`, `/api/sessions/:sessionId/answers`, and `/api/stats`.
+Paths below are relative to the deployment origin, or to whatever prefix the client is configured with. The client requests `/api/daily`, `/api/sessions`, `/api/sessions/:sessionId`, `/api/sessions/:sessionId/answers`, and `/api/stats`.
 
 ## Identity
 
@@ -105,6 +105,28 @@ interface SubmitAnswerResponse {
   highlightLines: number[]
   /** `tap-line` only. For that kind, `correctOptionIndex` is `0` and is not a choice. */
   correctLines?: number[]
+}
+
+interface DailyInfo {
+  /** Day #1 is the launch date (`DAILY_EPOCH`). */
+  number: number
+  /** The client's civil day, `YYYY-MM-DD`. */
+  date: string
+}
+
+interface RecordedAnswer extends SubmitAnswerResponse {
+  questionId: string
+  selectedOptionIndex?: number
+  selectedLine?: number
+  timeSpentMs: number
+}
+
+interface SessionStateResponse extends CreateSessionResponse {
+  createdAt: string
+  /** Accepted answers so far, in the order they were accepted, each with its grade. */
+  answers: RecordedAnswer[]
+  /** Present only on a daily session. */
+  daily?: DailyInfo
 }
 
 interface CategoryAccuracy {
@@ -382,6 +404,35 @@ Example:
 
 The example is abbreviated to one question. A real `201` for `"count": 5` contains five.
 
+## `GET /api/daily`
+
+Returns today's daily set for the calling client: the same 5 questions for every client on the same civil date. The first call of a day creates the client's daily session; every later call that day returns that same session, with the answers recorded so far. That makes it safe to call on every visit to Today and lets the client resume after a reload. One attempt per day: there is no way to start the daily set over.
+
+**Status:** `200 OK` · **Response:** `SessionStateResponse`, with `daily` present and `questions.length` equal to 5. Questions carry no answer key, the same as `POST /api/sessions`. Grades appear only inside `answers`, for questions already answered.
+
+"Today" is the civil date in `X-StaySharp-Timezone` (or `UTC`), so the set changes at the client's local midnight. A session started before midnight stays answerable after it; the next call to `/api/daily` returns the new day's session.
+
+### Choosing the set
+
+The set depends only on the date and the bank. The reference implementation is `dailyQuestions` in `src/api/daily.ts`; a server should port it rather than invent its own, so the day number and the share line mean the same thing everywhere.
+
+1. `number` is the count of civil days from `DAILY_EPOCH` (day #1) to `date`, plus one.
+2. Days are grouped into cycles of `floor(bankSize / 5)` days. Day index `number − 1` falls in cycle `floor(index / daysPerCycle)` at slot `index mod daysPerCycle`.
+3. For each cycle, sort the bank by `id`, split it by `kind`, shuffle each kind and the order of kinds with a PRNG seeded from the cycle number, then interleave the kinds in proportion to their size (smooth weighted round robin).
+4. The day's set is the 5 questions at `slot × 5` in that cycle's order.
+
+No question repeats inside a cycle, and each day mixes formats. A bank that is not a multiple of 5 leaves up to 4 questions out of each cycle; they come back in later cycles. Adding questions to the bank reshuffles every cycle, so past day numbers will not keep their old questions once the bank changes.
+
+Completing the daily set counts toward `streak` exactly like any other completed session.
+
+## `GET /api/sessions/:sessionId`
+
+Returns one of the calling client's sessions, with its questions and the answers recorded so far, so a reload or a shared link can resume where it left off.
+
+**Status:** `200 OK` · **Response:** `SessionStateResponse`. `daily` is present when the session is a daily set.
+
+`404 SESSION_NOT_FOUND` when the id is unknown or belongs to another client. A server may expire sessions that were never finished; the mock keeps the last 40 sessions from the last 14 days.
+
 ## `POST /api/sessions/:sessionId/answers`
 
 Grades one question. The server decides correctness. The client never receives the answer key up front.
@@ -649,16 +700,17 @@ The typed client is `src/api/`. `resolveApiMode` selects the mock when `VITE_USE
 
 The UI flow is:
 
-1. `GET /api/stats` for the launcher.
-2. `POST /api/sessions` when a session starts.
+1. `GET /api/stats` and `GET /api/daily` when the app opens, and `GET /api/daily` again after local midnight.
+2. Start on Today opens the daily session from step 1. Practice calls `POST /api/sessions`.
 3. `POST /api/sessions/:sessionId/answers` as each question is answered. The same body is retried if the network failed.
-4. The recap is rendered from those answer responses. There is no complete-session endpoint.
-5. `GET /api/stats` again when the user returns to the launcher.
+4. The URL holds the session id (`/session/:id`, `/recap/:id`). After a reload, the client calls `GET /api/sessions/:sessionId` and continues at the first unanswered question.
+5. The recap is rendered from the recorded answers. There is no complete-session endpoint.
+6. `GET /api/stats` again when the user leaves a session.
 
-The wall-clock timer on the recap is measured in the browser. It includes time spent reading explanations, so it will not match `recentSessions[].elapsedMs`, which is only the sum of `timeSpentMs`.
+The time on the recap is the sum of `timeSpentMs`, so it matches `recentSessions[].elapsedMs` for a finished session.
 
 ## Reference behavior
 
-`createMockApi` in `src/api/mock.ts` implements grading, validation, retries, and stat rules in process. It stores state in `localStorage` (`staysharp.mock.v1`) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.
+`createMockApi` in `src/api/mock.ts` implements grading, validation, retries, the daily set, and stat rules in process. It stores state in `localStorage` (`staysharp.mock.v1`), including an optional `liveSessions` array so sessions survive a reload (older blobs omit it and still load) and does not check the client headers, because there is only one browser. The HTTP service must still enforce the headers and the client partition. `npm run check` exercises the mock against this contract.
 
 The mock may store an optional `reviewQueue` array on that same object. Older blobs omit it and still load: streaks, answers, and sessions are left as they were. A miss enqueues the question at `1d` (due in 24 hours). A correct answer on a queued question advances `1d` → `3d` → `7d`, then removes it. A later miss resets that item to `1d`. A correct answer on a question that is not queued does not enqueue it. When a session is built, due queue items that match the filters come first, then questions whose language × category cell is under 55% over the last 30 days, then the rest at random. `GET /api/stats` from the mock may include optional `mastery`: 24 cells, category-major then canonical language order, `accuracy: null` when unanswered. That field is not required of an HTTP service.

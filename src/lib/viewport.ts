@@ -24,3 +24,7 @@ export function useCodeWrap(): readonly [boolean, (next: boolean) => void] {
   }, [])
   return [wrap, setWrap] as const
 }
+
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
