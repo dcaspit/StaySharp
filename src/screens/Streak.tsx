@@ -12,19 +12,39 @@ export function StreakScreen({
   busy,
   onStart,
   onPractice,
+  onRetry,
 }: {
   stats: StatsResponse | null
   statsError: string | null
   busy: boolean
   onStart: () => void
   onPractice: (language: Language, category: Category) => void
+  onRetry: () => Promise<void>
 }) {
+  const [retrying, setRetrying] = useState(false)
+
+  async function retry() {
+    setRetrying(true)
+    try {
+      await onRetry()
+    } finally {
+      setRetrying(false)
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-5 py-10 sm:px-8 sm:py-14">
-      {statsError ? <Banner message={statsError} /> : null}
+      {statsError ? (
+        <div className="flex flex-col items-start gap-3">
+          <Banner message={`Your record could not be loaded. ${statsError}`} />
+          <button type="button" className="btn btn-secondary" disabled={retrying} onClick={() => void retry()}>
+            {retrying ? 'Trying again…' : 'Try again'}
+          </button>
+        </div>
+      ) : null}
       {stats ? (
         <Record stats={stats} busy={busy} onStart={onStart} onPractice={onPractice} />
-      ) : (
+      ) : statsError ? null : (
         <p className="text-sm text-muted">Loading your record…</p>
       )}
     </div>

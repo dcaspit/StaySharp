@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { Language } from '../api/types.ts'
 import { LANGUAGE_LABEL } from '../lib/labels.ts'
 import { useLinePaints } from '../lib/linePaints.ts'
-import { PaintedText } from './PaintedText.tsx'
+import { CodeText } from './PaintedText.tsx'
 import { WrapToggle } from './WrapToggle.tsx'
 
 export function TapLines({
@@ -88,9 +88,7 @@ export function TapLines({
               }}
             >
               <span className="code-gutter">{lineNo}</span>
-              <span className="code-text">
-                <PaintedText tokens={paints?.[index]} text={row} />
-              </span>
+              <CodeText tokens={paints?.[index]} text={row} />
             </button>
           )
         })}

@@ -4,7 +4,7 @@ export function RichText({ text }: { text: string }) {
   return parts.map((part, index) => {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
-        <code key={index} className="rounded bg-fill px-1 py-px font-mono text-[0.92em]">
+        <code key={index} className="inline-code">
           {part.slice(1, -1)}
         </code>
       )
@@ -12,3 +12,4 @@ export function RichText({ text }: { text: string }) {
     return <span key={index}>{part}</span>
   })
 }
+

@@ -3,6 +3,7 @@ import type { Language, QuestionFix } from '../api/types.ts'
 import { getHighlighter, SHIKI_THEME } from '../lib/highlighter.ts'
 import { LANGUAGE_LABEL } from '../lib/labels.ts'
 import { useCodeWrap } from '../lib/viewport.ts'
+import { CodeText } from './PaintedText.tsx'
 import { RichText } from './RichText.tsx'
 import { WrapToggle } from './WrapToggle.tsx'
 
@@ -153,19 +154,7 @@ function CodeRow({
     <div className={`code-row ${toneClass}`} data-signed={signed ? 'true' : 'false'}>
       <span className="code-gutter">{lineNo ?? ''}</span>
       {signed ? <span className="code-sign">{sign ?? ''}</span> : null}
-      <span className="code-text">
-        {tokens && tokens.length > 0 ? (
-          tokens.map((token, index) => (
-            <span key={index} style={token.color ? { color: token.color } : undefined}>
-              {token.content}
-            </span>
-          ))
-        ) : text.length > 0 ? (
-          text
-        ) : (
-          ' '
-        )}
-      </span>
+      <CodeText tokens={tokens} text={text} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import type { DiffLine, Language } from '../api/types.ts'
-import { PaintedText } from './PaintedText.tsx'
+import { CodeText } from './PaintedText.tsx'
 import { useLinePaints } from '../lib/linePaints.ts'
 import { WrapToggle } from './WrapToggle.tsx'
 
@@ -38,13 +38,13 @@ export function DiffCard({
       <div className="code-rows">
         {lines.map((line, index) => {
           const lineNo = index + 1
-          const tone = line.op === 'add' ? 'is-add' : line.op === 'del' ? 'is-del' : hot.has(lineNo) ? 'is-hot' : ''
+          // The highlight is the point of the reveal, so it wins over add/remove colouring.
+          // The +/− mark keeps its colour, so the change is still readable.
+          const tone = hot.has(lineNo) ? 'is-hot' : line.op === 'add' ? 'is-add' : line.op === 'del' ? 'is-del' : ''
           return (
             <div key={lineNo} className={`code-row diff-row ${tone}`}>
               <span className={`code-sign diff-mark is-${line.op}`}>{MARK[line.op]}</span>
-              <span className="code-text">
-                <PaintedText tokens={paints?.[index]} text={line.text} />
-              </span>
+              <CodeText tokens={paints?.[index]} text={line.text} />
             </div>
           )
         })}

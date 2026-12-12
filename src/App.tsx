@@ -180,6 +180,7 @@ export default function App() {
           busy={busy}
           onStart={startToday}
           onPractice={(language, category) => openPractice({ languages: [language], categories: [category] })}
+          onRetry={refreshStats}
         />
       ) : null}
 

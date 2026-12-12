@@ -146,6 +146,7 @@ export function Landing({
                 <PriceRow label="Daily session" value="One 5-question session a day" />
                 <PriceRow label="Account" value="None needed" />
                 <PriceRow label="Stats" value="Streak and accuracy, stored in your browser" />
+                <PriceRow label="Streak" value="One missed day a week is forgiven" />
               </dl>
               <button type="button" className="btn btn-primary mt-6 w-full" disabled={busy} onClick={onStart}>
                 {busy ? 'Preparing your session…' : 'Start free'}
@@ -168,7 +169,6 @@ export function Landing({
                 <PriceRow label="Stats" value="Synced across devices" />
                 <PriceRow label="Archive" value="Full multi-language archive" />
                 <PriceRow label="PR practice" value="PR-diff packs" />
-                <PriceRow label="Streak" value="Forgiving streak freeze" />
               </dl>
               <button type="button" className="btn btn-secondary mt-6 w-full" disabled>
                 Coming soon
@@ -197,7 +197,7 @@ export function Landing({
             />
             <Faq
               q="What if I miss a day?"
-              a="Come back and read. Your accuracy and history stay, and nothing scolds you. A forgiving streak freeze is planned for Pro."
+              a="One missed day in a week is forgiven, so your streak carries on. Miss a second day that week and the streak starts again. Your accuracy and history stay either way."
             />
             <Faq
               q="Which languages are included?"
@@ -233,14 +233,17 @@ export function Landing({
 function KeyStep() {
   return (
     <span className="text-muted">
-      Answer with keys{' '}
-      <span className="inline-flex items-center gap-1 align-middle">
-        <span className="kbd">1</span>
-        <span className="kbd">2</span>
-        <span className="kbd">3</span>
-        <span className="kbd">4</span>
-      </span>{' '}
-      or a tap. No editor to set up, no boilerplate to type.
+      <span className="key-copy">
+        Answer with keys{' '}
+        <span className="inline-flex items-center gap-1 align-middle">
+          <span className="kbd">1</span>
+          <span className="kbd">2</span>
+          <span className="kbd">3</span>
+          <span className="kbd">4</span>
+        </span>{' '}
+        or a click.
+      </span>
+      <span className="touch-copy">Answer with a tap.</span> No editor to set up, no boilerplate to type.
     </span>
   )
 }
