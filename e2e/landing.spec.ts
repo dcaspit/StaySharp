@@ -101,8 +101,9 @@ test('hero diorama stays still on hover and loops live interpreter motion', asyn
     .poll(() => hero.getAttribute('data-position'), { timeout: 4000 })
     .not.toBe(startPos)
 
-  // Track progression animation advances through rooms and equips gear
+  // Track progression animation waits until scrolled into view, then advances through rooms
   const trackHero = page.getByTestId('track-hero')
+  await page.locator('#dungeon').scrollIntoViewIfNeeded()
   const startStage = await trackHero.getAttribute('data-stage')
   await expect
     .poll(() => trackHero.getAttribute('data-stage'), { timeout: 4000 })

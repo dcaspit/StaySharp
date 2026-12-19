@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, KeyRound, Pause, Play, RotateCcw, Swords, Terminal } from 'lucide-react'
 import { Dungeon, spawn, type Direction, type Frame } from '../engine/dungeon'
 import { useGame } from '../game'
@@ -247,10 +247,14 @@ function frameDelay(frame: ShowcaseFrame | undefined) {
 export function HeroDiorama() {
   const { save, progress } = useGame()
   const frames = useMemo(() => buildShowcaseFrames(), [])
+  const containerRef = useRef<HTMLDivElement>(null)
+  const hasStarted = useRef(false)
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
-  const [playing, setPlaying] = useState(() => !reducedMotion)
+  const [playing, setPlaying] = useState(
+    () => !reducedMotion && typeof IntersectionObserver === 'undefined',
+  )
   // -1 represents the initial spawn frame before step 0 begins
   const [index, setIndex] = useState(() => (reducedMotion ? frames.length - 1 : -1))
   const finished = index >= frames.length - 1
@@ -264,6 +268,23 @@ export function HeroDiorama() {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || reducedMotion || hasStarted.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          hasStarted.current = true
+          setPlaying(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.25 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [reducedMotion])
 
   useEffect(() => {
     if (!playing || finished) return
@@ -293,7 +314,7 @@ export function HeroDiorama() {
   const actionKind = frame?.action ?? 'ready'
 
   return (
-    <div className="diorama" data-testid="hero-diorama">
+    <div className="diorama" ref={containerRef} data-testid="hero-diorama">
       <div className="diorama-shadow" aria-hidden="true" />
       <div className="diorama-frame">
         <div className="diorama-top">
