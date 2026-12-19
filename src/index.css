@@ -15,7 +15,7 @@
   --code: 'JetBrains Mono', monospace;
   --gap: clamp(16px, 2vw, 28px);
   --radius: 18px;
-  --nav: 218px;
+  --nav: 232px;
   background: var(--canvas);
   color: var(--text);
   font:
@@ -330,20 +330,23 @@ dialog::backdrop {
 }
 .brand {
   height: 80px;
-  font-size: 26px;
-  padding-left: 9px;
-  margin-bottom: 22px;
-  gap: 9px;
+  font-size: 24px;
+  padding-left: 10px;
+  margin-bottom: 18px;
+  gap: 10px;
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.brand img {
+  flex: none;
+}
+.brand > span {
+  white-space: nowrap;
   flex: none;
 }
 .brand span span {
   color: var(--gold);
-}
-.shell nav a.brand {
-  color: inherit;
-  font-weight: inherit;
-  min-height: 80px;
-  padding-left: 9px;
 }
 .shell nav a,
 .collapse {
@@ -353,6 +356,17 @@ dialog::backdrop {
   padding: 0 14px;
   gap: 13px;
   min-height: 48px;
+  white-space: nowrap;
+}
+.shell nav a.brand {
+  color: var(--text);
+  font-weight: 600;
+  min-height: 76px;
+  height: 76px;
+  padding: 0 10px;
+  gap: 10px;
+  margin-top: 4px;
+  margin-bottom: 14px;
 }
 .shell nav a[aria-current] {
   color: #f3efff;
@@ -1335,17 +1349,23 @@ dialog::backdrop {
 }
 /* Responsive shell and map */
 @media (min-width: 801px) {
-  .mini .shell nav :is(span, b) {
+  .shell.mini nav {
+    padding-inline: 12px;
+  }
+  .shell.mini nav :is(span, b) {
     display: none;
   }
-  .mini .brand {
+  .shell.mini nav a,
+  .shell.mini nav .collapse,
+  .shell.mini nav a.brand {
     padding: 0;
+    gap: 0;
     justify-content: center;
   }
 }
 @media (max-width: 1180px) {
   :root {
-    --nav: 190px;
+    --nav: 212px;
   }
   .quick-grid {
     gap: 10px;
@@ -1392,12 +1412,17 @@ dialog::backdrop {
   :root {
     --nav: 84px;
   }
+  .shell nav {
+    padding-inline: 12px;
+  }
   .shell nav :is(span, b),
   .shell nav .collapse {
     display: none;
   }
-  .brand {
+  .shell nav a,
+  .shell nav a.brand {
     padding: 0;
+    gap: 0;
     justify-content: center;
   }
 }

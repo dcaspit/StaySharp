@@ -6,45 +6,18 @@ import { useGame } from '../game'
 import { reducedMotion } from '../landing/motion'
 import { DungeonBoard } from './DungeonBoard'
 
-const rooms = {
-  gate: DEFAULT_TRACK.nodes[0],
-  stairs: DEFAULT_TRACK.nodes[3],
-}
+const DEMO_ROOM = DEFAULT_TRACK.nodes[0]
+const INITIAL_CODE = 'move("right", 4);\nopenDoor();'
 
-const presets = [
-  {
-    id: 'unlock',
-    label: 'Unlock gate',
-    room: rooms.gate,
-    code: 'move("right", 4);\nopenDoor();',
-  },
-  {
-    id: 'walk',
-    label: 'Walk to key',
-    room: rooms.gate,
-    code: '// Try adding openDoor(); below!\nmove("right", 4);',
-  },
-  {
-    id: 'loop',
-    label: 'Loop stairs',
-    room: rooms.stairs,
-    code: 'for (let i = 0; i < 3; i++) {\n  move("right", 2);\n  move("up", 1);\n}\nopenDoor();',
-  },
-] as const
-
-type PresetId = (typeof presets)[number]['id']
 type Mode = 'ready' | 'loading' | 'playing' | 'paused'
 
 export default function LandingDemo() {
   const { go, play } = useGame()
-  const [preset, setPreset] = useState<PresetId>('unlock')
-  const current = presets.find((item) => item.id === preset)!
-  const [code, setCode] = useState<string>(current.code)
+  const [code, setCode] = useState<string>(INITIAL_CODE)
   const [frames, setFrames] = useState<Frame[]>([])
   const [index, setIndex] = useState(-1)
   const [mode, setMode] = useState<Mode>('ready')
   const [fast, setFast] = useState(false)
-  const [swap, setSwap] = useState(false)
   const [scrollTop, setScrollTop] = useState(0)
   const worker = useRef<Worker | null>(null)
   const timeout = useRef(0)
@@ -70,15 +43,6 @@ export default function LandingDemo() {
 
   useEffect(() => stopWorker, [])
 
-  function choose(id: PresetId) {
-    const next = presets.find((item) => item.id === id)!
-    rewind()
-    setPreset(id)
-    setCode(next.code)
-    setSwap(true)
-    window.setTimeout(() => setSwap(false), 260)
-  }
-
   function run(step = false) {
     if (worker.current || mode === 'loading') return
     if (mode === 'paused') {
@@ -94,7 +58,7 @@ export default function LandingDemo() {
       stopWorker()
       setFrames([
         {
-          ...spawn(current.room),
+          ...spawn(DEMO_ROOM),
           action: 'error',
           message: 'The interpreter did not respond. Shorten the program and retry.',
           line: 1,
@@ -121,7 +85,7 @@ export default function LandingDemo() {
         setMode(step ? 'paused' : 'playing')
       }
       timeout.current = window.setTimeout(failure, 5000)
-      next.postMessage({ id: current.room.id, code })
+      next.postMessage({ id: DEMO_ROOM.id, code })
     } catch {
       failure()
     }
@@ -153,10 +117,10 @@ export default function LandingDemo() {
   }, [mode, index, frames, fast, frame])
 
   return (
-    <div className={'demo-shell' + (swap ? ' is-swap' : '')}>
+    <div className="demo-shell">
       <div className="demo-board">
         <DungeonBoard
-          room={current.room}
+          room={DEMO_ROOM}
           frames={frames}
           index={index}
           reset={rewind}
@@ -165,10 +129,10 @@ export default function LandingDemo() {
         />
         <p className="demo-steps" data-testid="demo-step-counter">
           {frames.length
-            ? `Step ${Math.max(index + 1, 0)} of ${frames.length}`
+            ? `Step ${Math.max(index + 1, 0)} / ${frames.length}`
             : mode === 'loading'
-              ? 'Compiling TypeScript…'
-              : 'Tip: Press Ctrl/⌘ + Enter to run'}
+              ? 'Running…'
+              : 'Ctrl/⌘ + Enter'}
         </p>
       </div>
       <div className="demo-code panel">
@@ -176,21 +140,7 @@ export default function LandingDemo() {
           <span>
             <b className="ts">TS</b> escape.ts
           </span>
-          <small>{current.room.title}</small>
-        </div>
-        <div className="preset-row" role="group" aria-label="Demo presets">
-          {presets.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="preset"
-              data-testid={'demo-preset-' + item.id}
-              aria-pressed={preset === item.id}
-              onClick={() => choose(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          <small>Unlock gate</small>
         </div>
         <div className="demo-editor">
           <div
@@ -249,7 +199,6 @@ export default function LandingDemo() {
           </div>
         </div>
         <div className="demo-controls row">
-          <small>Sandboxed Web Worker interpreter</small>
           <button
             className="icon"
             type="button"
@@ -281,19 +230,13 @@ export default function LandingDemo() {
         {won && (
           <div className="success demo-victory" data-testid="demo-victory" role="status">
             <div className="between wrap">
-              <div>
-                <h2>Gate opened</h2>
-                <p>
-                  {current.room.title} is clear in this demo. Enter the dungeon to keep XP, gear, and
-                  your streak.
-                </p>
-              </div>
+              <h2>Gate opened</h2>
               <button
                 type="button"
                 className="primary"
-                onClick={() => go(`room/${current.room.id}`)}
+                onClick={() => go(`room/${DEMO_ROOM.id}`)}
               >
-                Play for real <ArrowRight />
+                Play now <ArrowRight />
               </button>
             </div>
           </div>

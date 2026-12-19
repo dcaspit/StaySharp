@@ -9,12 +9,11 @@ async function openSection(page: Page, name: string) {
 test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Write the route')
-  await expect(page.getByTestId('landing-enter')).toHaveText('Enter the dungeon')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn to code')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
 
   await openSection(page, 'Demo')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
-  await page.getByTestId('demo-preset-unlock').click()
   await page.getByTestId('demo-run-btn').click()
   await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '6,4', { timeout: 8000 })
   await expect(page.getByTestId('demo-victory')).toContainText('Gate opened', { timeout: 8000 })
@@ -48,11 +47,22 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
 })
 
-test('landing layout integrity: no demo control overlap and auth section reveals cleanly', async ({
+test('landing layout integrity: full-height sections, no demo control overlap, and auth reveal', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
+
+  // Desktop sections fill viewport height cleanly
+  if (!isMobile) {
+    const vh = page.viewportSize()!.height
+    for (const selector of ['.landing-hero', '#demo', '#dungeon', '#pricing', '#auth']) {
+      const box = await page.locator(selector).boundingBox()
+      expect(box, `${selector} boundingBox`).not.toBeNull()
+      expect(box!.height, `${selector} height`).toBeGreaterThanOrEqual(vh - 160)
+    }
+  }
 
   // Demo controls must sit cleanly below the editor (never overlapping toolbar/presets on mobile)
   const editorBox = await page.locator('.demo-editor').boundingBox()
@@ -65,4 +75,45 @@ test('landing layout integrity: no demo control overlap and auth section reveals
   await page.locator('#auth').scrollIntoViewIfNeeded()
   await expect(page.getByTestId('auth-submit')).toBeVisible()
   await expect(page.locator('#auth')).toHaveCSS('opacity', '1')
+})
+
+test('hero diorama stays still on hover and loops live interpreter motion', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/')
+  const frame = page.locator('.diorama-frame')
+  await expect(frame).toBeVisible()
+
+  // Hovering the showcase must not tilt or move the frame
+  const before = await frame.boundingBox()
+  if (!isMobile) {
+    await frame.hover({ position: { x: 40, y: 40 } })
+    await page.waitForTimeout(150)
+  }
+  const after = await frame.boundingBox()
+  expect(after).toEqual(before)
+
+  // Live interpreter loop advances the hero across the gauntlet
+  const hero = page.getByTestId('diorama-hero')
+  const startPos = await hero.getAttribute('data-position')
+  await expect
+    .poll(() => hero.getAttribute('data-position'), { timeout: 4000 })
+    .not.toBe(startPos)
+
+  // Track progression animation advances through rooms and equips gear
+  const trackHero = page.getByTestId('track-hero')
+  const startStage = await trackHero.getAttribute('data-stage')
+  await expect
+    .poll(() => trackHero.getAttribute('data-stage'), { timeout: 4000 })
+    .not.toBe(startStage)
+
+  // On mobile, the top-bar menu button is aligned flush to the right
+  if (isMobile) {
+    const menuBtn = page.getByRole('button', { name: 'Open menu' })
+    const box = await menuBtn.boundingBox()
+    const vw = page.viewportSize()!.width
+    expect(box).not.toBeNull()
+    expect(vw - (box!.x + box!.width)).toBeLessThanOrEqual(24)
+  }
 })

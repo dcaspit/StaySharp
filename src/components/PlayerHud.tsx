@@ -52,6 +52,8 @@ export function PlayerHud() {
           <a
             className="brand"
             href="/"
+            title="DevRealm · Home"
+            aria-label="DevRealm · Home"
             onClick={(e) => {
               if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
                 e.preventDefault()
