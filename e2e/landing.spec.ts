@@ -47,3 +47,22 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page).toHaveURL(/room\/first-gate$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
 })
+
+test('landing layout integrity: no demo control overlap and auth section reveals cleanly', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByTestId('demo-run-btn')).toBeVisible()
+
+  // Demo controls must sit cleanly below the editor (never overlapping toolbar/presets on mobile)
+  const editorBox = await page.locator('.demo-editor').boundingBox()
+  const controlsBox = await page.locator('.demo-controls').boundingBox()
+  expect(editorBox).not.toBeNull()
+  expect(controlsBox).not.toBeNull()
+  expect(controlsBox!.y).toBeGreaterThanOrEqual(editorBox!.y + editorBox!.height - 2)
+
+  // Scrolling to #auth must reveal the Account card at full opacity on desktop and phone
+  await page.locator('#auth').scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('auth-submit')).toBeVisible()
+  await expect(page.locator('#auth')).toHaveCSS('opacity', '1')
+})
