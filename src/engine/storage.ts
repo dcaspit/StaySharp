@@ -1,7 +1,7 @@
 import { STARTER_EQUIPPED_GEAR } from '../data/equipment.ts'
 import type { EquippedGearMap, PendingChest, PlayerSaveState } from '../types/rpg.ts'
 
-export const SAVE_STORAGE_KEY = 'devrealm.save.v1'
+export const SAVE_STORAGE_KEY = 'devrealm.dungeon.ts.v1'
 
 export function createInitialSaveState(heroName = 'Nova'): PlayerSaveState {
   return {
@@ -37,12 +37,8 @@ function isValidChest(value: unknown): value is PendingChest {
 }
 
 function readAttempt(value: PlayerSaveState['bossAttempt']) {
-  if (
-    !value ||
-    ![value.phase, value.mistakes, value.hintsUsed].every((n) => Number.isSafeInteger(n) && n >= 0)
-  )
-    return
-  return { ...value, revealed: value.revealed === true, cleared: value.cleared === true }
+  if (!value || ![value.mistakes, value.hintsUsed].every((n) => Number.isSafeInteger(n) && n >= 0)) return
+  return { ...value, revealed: value.revealed === true }
 }
 
 export function loadSaveState(): PlayerSaveState {

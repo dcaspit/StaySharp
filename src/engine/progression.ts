@@ -12,10 +12,10 @@ import type {
 } from '../types/rpg.ts'
 import { autoEquipNewLoot, computeCharacterStats } from './characterStats.ts'
 
-export const MOBILE_RANKS: RankDefinition[] = [
+export const RANKS: RankDefinition[] = [
   {
     level: 1,
-    title: 'Apprentice Mobile Dev',
+    title: 'Dungeon Apprentice',
     shortTitle: 'Apprentice',
     minXp: 0,
     gearLabel: 'Wooden Stylus',
@@ -23,18 +23,18 @@ export const MOBILE_RANKS: RankDefinition[] = [
   },
   {
     level: 2,
-    title: 'Expo Squire',
-    shortTitle: 'Expo Squire',
+    title: 'Gatekeeper',
+    shortTitle: 'Gatekeeper',
     minXp: 100,
     gearLabel: 'Metro Buckler',
     badgeColor: '#38bdf8',
   },
   {
     level: 3,
-    title: 'Layout Ranger',
-    shortTitle: 'Layout Ranger',
+    title: 'Rune Ranger',
+    shortTitle: 'Rune Ranger',
     minXp: 240,
-    gearLabel: 'Flexbox Longbow',
+    gearLabel: 'Runic Longbow',
     badgeColor: '#22c55e',
   },
   {
@@ -55,7 +55,7 @@ export const MOBILE_RANKS: RankDefinition[] = [
   },
   {
     level: 6,
-    title: 'Native Champion',
+    title: 'Vault Champion',
     shortTitle: 'Champion',
     minXp: 840,
     gearLabel: 'Hermes Aegis',
@@ -63,8 +63,8 @@ export const MOBILE_RANKS: RankDefinition[] = [
   },
   {
     level: 7,
-    title: 'Master of Mobile Development',
-    shortTitle: 'Mobile Master',
+    title: 'TypeScript Dungeon Master',
+    shortTitle: 'Dungeon Master',
     minXp: 1200,
     gearLabel: 'Crown of 60 FPS',
     badgeColor: '#f5b700',
@@ -75,14 +75,14 @@ export function getRankForXp(xp: number): {
   rank: RankDefinition
   nextRank: RankDefinition | null
 } {
-  let current = MOBILE_RANKS[0]
-  let next: RankDefinition | null = MOBILE_RANKS[1] ?? null
+  let current = RANKS[0]
+  let next: RankDefinition | null = RANKS[1] ?? null
 
-  for (let i = 0; i < MOBILE_RANKS.length; i++) {
-    const candidate = MOBILE_RANKS[i]
+  for (let i = 0; i < RANKS.length; i++) {
+    const candidate = RANKS[i]
     if (xp >= candidate.minXp) {
       current = candidate
-      next = MOBILE_RANKS[i + 1] ?? null
+      next = RANKS[i + 1] ?? null
     } else {
       break
     }

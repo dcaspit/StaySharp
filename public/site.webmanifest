@@ -1,7 +1,7 @@
 {
   "name": "DevRealm",
   "short_name": "DevRealm",
-  "description": "Learn React Native and Expo through coding quests.",
+  "description": "Write TypeScript to escape the dungeon.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d101d",

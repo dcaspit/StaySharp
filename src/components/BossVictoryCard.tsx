@@ -9,7 +9,7 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
   const { save, progress, go } = useGame()
   const victory = save.bossVictories[DEFAULT_TRACK.id]
   const [message, setMessage] = useState('')
-  const text = `${save.heroName} defeated Lord Jank · Grade ${victory?.grade} · ${save.xp} XP · DevRealm ${location.origin}`
+  const text = `${save.heroName} escaped the TypeScript dungeon · Grade ${victory?.grade} · ${save.xp} XP · DevRealm ${location.origin}`
   async function share() {
     try {
       if (navigator.share) await navigator.share({ text })
@@ -25,7 +25,7 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
     <Dialog title="Victory card" close={close} testId="boss-victory-card">
       <div className="victory">
         <Trophy className="gold" />
-        <h2>Lord Jank defeated</h2>
+        <h2>Dungeon escaped!</h2>
         <HeroSprite level={progress.level} equippedGear={save.equippedGear} size={120} />
         <h3>
           {save.heroName} · {progress.rank.title}

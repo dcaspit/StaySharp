@@ -3,7 +3,7 @@ import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-r
 import { DEFAULT_TRACK as track, getAllBadges } from '../data/tracks'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
 import { computeCharacterStats, equipItemInSlot } from '../engine/characterStats'
-import { activateXpPotion, MOBILE_RANKS, openNextChest, questGems } from '../engine/progression'
+import { activateXpPotion, RANKS, openNextChest, questGems } from '../engine/progression'
 import { createInitialSaveState } from '../engine/storage'
 import type { CharacterSheetStats, EquipmentItem, EquipmentSlot, PlayerSaveState } from '../types/rpg'
 import { useGame } from '../game'
@@ -17,16 +17,16 @@ const RIGHT_SLOTS: EquipmentSlot[] = ['weapon', 'accessory', 'artifact']
 const STAT_LABELS: Record<string, string> = {
   hp: 'Health',
   mp: 'Mana',
-  str: 'STR · Layout',
-  int: 'INT · State',
-  dex: 'DEX · 60 FPS',
+  str: 'STR · Strength',
+  int: 'INT · Spellcraft',
+  dex: 'DEX · Agility',
   luk: 'LUK · Sense',
 }
 
 const ATTRIBUTES = [
-  { key: 'str', short: 'STR', label: 'Layout' },
-  { key: 'int', short: 'INT', label: 'State craft' },
-  { key: 'dex', short: 'DEX', label: '60 FPS' },
+  { key: 'str', short: 'STR', label: 'Strength' },
+  { key: 'int', short: 'INT', label: 'Spellcraft' },
+  { key: 'dex', short: 'DEX', label: 'Agility' },
   { key: 'luk', short: 'LUK', label: 'Bug sense' },
 ] as const
 
@@ -414,7 +414,7 @@ export default function CharacterPage() {
             Each attribute adds 5 power. Each health and mana point adds 1. Your streak adds 2 luck per
             day. Every 400 power adds a gem to your first-clear rewards.
           </p>
-          <p className="cyan">Current reward: {questGems(save)} gems per new quest</p>
+          <p className="cyan">Current reward: {questGems(save)} gems per new room</p>
         </div>
       )}
 
@@ -434,7 +434,7 @@ export default function CharacterPage() {
 
       {tab === 'Ranks' && (
         <div className="panel pad stack">
-          {MOBILE_RANKS.map((r) => (
+          {RANKS.map((r) => (
             <div className={'between ' + (p.level === r.level ? 'gold' : '')} key={r.level}>
               <span>
                 {r.level}. {r.title}
@@ -617,7 +617,7 @@ function Inventory() {
             </button>
           </>
         ) : (
-          <p>Clear a new quest to earn a chest.</p>
+          <p>Clear a new room to earn a chest.</p>
         )}
         <p role="status" className="good" data-testid="chest-reward-toast">
           {notice}
@@ -642,15 +642,13 @@ function Inventory() {
       <div className="panel pad stack">
         <h2>Hint scrolls · {save.inventory.hintScrolls}</h2>
         <p>
-          Opening a boss hint automatically spends one scroll to protect your grade. Regular hints are
-          free.
+          Opening a Warden hint automatically spends one scroll to protect your grade. Regular hints are free.
         </p>
       </div>
       <div className="panel pad stack">
         <h2>Frost shields · {save.streakShields}</h2>
         <p>
-          Finish a quest or replay daily. A shield automatically protects a single missed day when you
-          return.
+          Finish a room or replay daily. A shield automatically protects a single missed day when you return.
         </p>
         <button
           className="secondary"
@@ -711,8 +709,7 @@ function Settings() {
       {confirm && (
         <Dialog title="Reset all progress?" close={() => setConfirm(false)}>
           <p>
-            This permanently deletes your hero, completed quests, code drafts and rewards from this
-            browser.
+            This permanently deletes your hero, completed rooms, code drafts and rewards from this browser.
           </p>
           <button className="secondary" onClick={() => setConfirm(false)}>
             Keep playing

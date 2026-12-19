@@ -8,6 +8,7 @@ import '@fontsource/jetbrains-mono/600.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './dungeon.css'
 import { App } from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

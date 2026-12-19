@@ -1,4 +1,4 @@
-import type { BadgeDefinition, DomainId, EquippedGearMap, MonsterSpriteId } from '../types/rpg.ts'
+import type { BadgeDefinition, EquippedGearMap, MonsterSpriteId } from '../types/rpg.ts'
 
 export function HeroSprite({
   level,
@@ -11,32 +11,18 @@ export function HeroSprite({
   size?: number
   className?: string
 }) {
-  const hasCrown = equippedGear
-    ? equippedGear.head === 'eq-head-crown'
-    : level >= 7
+  const hasCrown = equippedGear ? equippedGear.head === 'eq-head-crown' : level >= 7
   const hasHood = equippedGear ? equippedGear.head === 'eq-head-hood' : false
   const hasHeadband = equippedGear ? equippedGear.head === 'eq-head-band' : !hasCrown
   const hasCape = equippedGear ? Boolean(equippedGear.cape) : level >= 3
-  const hasSpellblade = equippedGear
-    ? equippedGear.weapon === 'eq-weapon-hermes'
-    : level >= 5
+  const hasSpellblade = equippedGear ? equippedGear.weapon === 'eq-weapon-hermes' : level >= 5
   const hasWeapon = equippedGear ? Boolean(equippedGear.weapon) : true
   const hasBrigandine = equippedGear ? equippedGear.armor === 'eq-armor-brigandine' : level >= 3
   const charm = equippedGear?.accessory
   const hasArtifactGlow = equippedGear ? Boolean(equippedGear.artifact) : level >= 6
 
-  const tunicColor = hasCrown
-    ? '#f59e0b'
-    : hasBrigandine
-      ? '#0ea5e9'
-      : level >= 5
-        ? '#7c3aed'
-        : '#22c55e'
-  const bladeColor = hasCrown
-    ? '#fde047'
-    : hasSpellblade
-      ? '#c084fc'
-      : '#d97706'
+  const tunicColor = hasCrown ? '#f59e0b' : hasBrigandine ? '#0ea5e9' : level >= 5 ? '#7c3aed' : '#22c55e'
+  const bladeColor = hasCrown ? '#fde047' : hasSpellblade ? '#c084fc' : '#d97706'
 
   return (
     <svg
@@ -48,25 +34,14 @@ export function HeroSprite({
     >
       {/* Master or Grimoire Aura */}
       {(hasCrown || hasArtifactGlow) && (
-        <circle
-          cx="16"
-          cy="16"
-          r="14"
-          fill={hasCrown ? '#fde047' : '#38bdf8'}
-          opacity="0.22"
-        />
+        <circle cx="16" cy="16" r="14" fill={hasCrown ? '#fde047' : '#38bdf8'} opacity="0.22" />
       )}
 
       {/* Ground shadow */}
       <ellipse cx="15" cy="29" rx="8" ry="2" fill="#0f172a" opacity="0.3" />
 
       {/* Cape */}
-      {hasCape && (
-        <path
-          d="M7 16 H11 V26 H6 Z"
-          fill={hasCrown ? '#dc2626' : '#7c3aed'}
-        />
-      )}
+      {hasCape && <path d="M7 16 H11 V26 H6 Z" fill={hasCrown ? '#dc2626' : '#7c3aed'} />}
 
       {/* Headgear: Crown / Wayfinder Hood / Crimson Headband */}
       {hasCrown ? (
@@ -109,7 +84,13 @@ export function HeroSprite({
         <g>
           <path d="M12 16h2v1h3v-1h2v1h-1v1h-5v-1h-1z" fill="#ffe495" />
           <rect x="14" y="17" width="3" height="3" fill="#503349" />
-          <rect x="15" y="17" width="1" height="2" fill={charm === 'eq-acc-compass' ? '#ffda54' : '#d4b4ff'} />
+          <rect
+            x="15"
+            y="17"
+            width="1"
+            height="2"
+            fill={charm === 'eq-acc-compass' ? '#ffda54' : '#d4b4ff'}
+          />
         </g>
       )}
 
@@ -148,7 +129,13 @@ export function MonsterSprite({
   switch (sprite) {
     case 'flex-slime':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="28" rx="10" ry="2.2" fill="#0f172a" opacity="0.3" />
           <rect x="8" y="12" width="16" height="14" rx="4" fill="#22c55e" />
           <rect x="6" y="16" width="20" height="10" rx="3" fill="#16a34a" />
@@ -169,7 +156,13 @@ export function MonsterSprite({
 
     case 'padding-shroom':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="28" rx="9" ry="2.2" fill="#0f172a" opacity="0.3" />
           {/* Orange mushroom cap (classic MapleStory Orange Mushroom homage!) */}
           <rect x="6" y="8" width="20" height="10" rx="3" fill="#f97316" />
@@ -188,7 +181,13 @@ export function MonsterSprite({
 
     case 'effect-wraith':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="29" rx="7" ry="2" fill="#0f172a" opacity="0.25" />
           {/* Floating violet ghost */}
           <rect x="9" y="6" width="14" height="16" fill="#7c3aed" />
@@ -206,7 +205,13 @@ export function MonsterSprite({
 
     case 'keyless-stump':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="28" rx="10" ry="2.2" fill="#0f172a" opacity="0.3" />
           {/* Classic grumpy RPG tree stump */}
           <rect x="9" y="10" width="14" height="16" fill="#92400e" />
@@ -228,7 +233,13 @@ export function MonsterSprite({
 
     case 'route-drake':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="29" rx="9" ry="2" fill="#0f172a" opacity="0.3" />
           {/* Wings */}
           <rect x="3" y="10" width="6" height="8" fill="#0284c7" />
@@ -250,7 +261,13 @@ export function MonsterSprite({
 
     case 'async-imp':
       return (
-        <svg width={size} height={size} viewBox="0 0 32 32" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 32 32"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           <ellipse cx="16" cy="29" rx="8" ry="2" fill="#0f172a" opacity="0.3" />
           {/* Mischievous electric crimson imp */}
           <rect x="9" y="8" width="14" height="14" fill="#e11d48" />
@@ -271,7 +288,13 @@ export function MonsterSprite({
 
     case 'lord-jank':
       return (
-        <svg width={size} height={size} viewBox="0 0 36 36" className={`pixel-crisp ${className}`} aria-hidden="true">
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 36 36"
+          className={`pixel-crisp ${className}`}
+          aria-hidden="true"
+        >
           {enraged && <circle cx="18" cy="18" r="16" fill="#ef4444" opacity="0.24" />}
           <ellipse cx="18" cy="33" rx="13" ry="2.5" fill="#0f172a" opacity="0.4" />
           {/* Massive stone shoulders */}
@@ -312,14 +335,28 @@ export function BadgeIcon({
   switch (icon) {
     case 'compass':
       return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          className={className}
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="9" />
           <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" fill="currentColor" />
         </svg>
       )
     case 'layers':
       return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          className={className}
+          aria-hidden="true"
+        >
           <polygon points="12 3 21 8 12 13 3 8 12 3" />
           <polyline points="3 13 12 18 21 13" />
           <polyline points="3 17 12 22 21 17" />
@@ -333,7 +370,14 @@ export function BadgeIcon({
       )
     case 'list':
       return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          className={className}
+          aria-hidden="true"
+        >
           <line x1="8" y1="6" x2="21" y2="6" />
           <line x1="8" y1="12" x2="21" y2="12" />
           <line x1="8" y1="18" x2="21" y2="18" />
@@ -344,7 +388,14 @@ export function BadgeIcon({
       )
     case 'map':
       return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          className={className}
+          aria-hidden="true"
+        >
           <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6" />
           <line x1="9" y1="3" x2="9" y2="18" />
           <line x1="15" y1="6" x2="15" y2="21" />
@@ -360,54 +411,6 @@ export function BadgeIcon({
       return (
         <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
           <path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18zm0 2h18v2H3v-2z" />
-        </svg>
-      )
-  }
-}
-
-export function DomainIcon({
-  domain,
-  className = 'w-4 h-4',
-}: {
-  domain: DomainId
-  className?: string
-}) {
-  switch (domain) {
-    case 'mobile':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
-          <rect x="6" y="2" width="12" height="20" rx="2.5" />
-          <line x1="10" y1="18" x2="14" y2="18" />
-        </svg>
-      )
-    case 'backend':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
-          <rect x="3" y="4" width="18" height="6" rx="1.5" />
-          <rect x="3" y="14" width="18" height="6" rx="1.5" />
-          <circle cx="7" cy="7" r="1" fill="currentColor" />
-          <circle cx="7" cy="17" r="1" fill="currentColor" />
-        </svg>
-      )
-    case 'frontend':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2" />
-          <polyline points="8 11 6 13 8 15" />
-          <polyline points="16 11 18 13 16 15" />
-          <line x1="13" y1="10" x2="11" y2="16" />
-        </svg>
-      )
-    case 'devops':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
-          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-        </svg>
-      )
-    case 'security':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className} aria-hidden="true">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
         </svg>
       )
   }

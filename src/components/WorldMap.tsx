@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
-  CircleCheck,
   Flag,
   Flame,
   FlaskConical,
@@ -13,17 +12,15 @@ import {
   PackageOpen,
   Skull,
   Swords,
-  Trophy,
 } from 'lucide-react'
-import { DEFAULT_TRACK as track, TRACKS } from '../data/tracks'
+import { DEFAULT_TRACK as track } from '../data/tracks'
 import { getEquipmentUnlockedByNode } from '../data/equipment'
 import { getLocalDateKey, questGems } from '../engine/progression'
 import { preference, remember, useGame } from '../game'
-import type { QuestNode, Track } from '../types/rpg'
+import type { QuestNode } from '../types/rpg'
 import { Dialog } from './UI'
-import { DomainIcon, HeroSprite, MonsterSprite } from './Sprites'
+import { HeroSprite, MonsterSprite } from './Sprites'
 
-const labels = { trivia: 'Code reading', coding: 'Code lab', boss: 'Boss battle' }
 const compact = [
   [12, 78],
   [37, 66],
@@ -85,7 +82,7 @@ export function WorldMap() {
     return save.completedNodeIds.includes(node.id) ? 'Completed' : node === current ? 'Current' : 'Locked'
   }
   function start(node: QuestNode) {
-    go(`quest/${node.id}`)
+    go(`room/${node.id}`)
   }
   const resume = current.kind === 'boss' ? save.bossAttempt : save.codeDrafts[current.id]
   return (
@@ -93,13 +90,11 @@ export function WorldMap() {
       <div className="between path-head">
         <div>
           <p className="eyebrow">
-            Mobile development <span>/</span> Zone 01
+            TypeScript <span>/</span> Dungeon
           </p>
-          <h1>
-            React Native &amp; Expo <span>Foundations</span>
-          </h1>
+          <h1>Escape route</h1>
         </div>
-        <div className="toggle" role="group" aria-label="Quest view">
+        <div className="toggle" role="group" aria-label="Room view">
           {(
             [
               ['Map', Map],
@@ -121,10 +116,10 @@ export function WorldMap() {
           ))}
         </div>
       </div>
-      <section className={'panel world' + (list ? ' list' : '')} aria-label="Quest path">
+      <section className={'panel world' + (list ? ' list' : '')} aria-label="Dungeon rooms">
         <div className="journey">
           <div className="counter" data-testid="hud-quests">
-            <Flag /> QUESTS {p.completedCount}/{p.totalNodes}
+            <Flag /> ROOMS {p.completedCount}/{p.totalNodes}
           </div>
           {!list && (
             <svg className="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -156,7 +151,7 @@ export function WorldMap() {
                 style={
                   { '--x': x + '%', '--y': y + '%', '--cx': cx + '%', '--cy': cy + '%' } as CSSProperties
                 }
-                aria-label={list ? undefined : `Quest ${i + 1}: ${node.title}, ${status}`}
+                aria-label={list ? undefined : `Room ${i + 1}: ${node.title}, ${status}`}
               >
                 <span className="pin">
                   <Icon />
@@ -170,10 +165,10 @@ export function WorldMap() {
                   <>
                     <span>
                       <strong>
-                        Quest {node.order}: {node.title}
+                        Room {node.order}: {node.title}
                       </strong>
                       <small>
-                        {labels[node.kind]} · {status}
+                        {node.concept} · {status}
                       </small>
                     </span>
                     <ChevronRight />
@@ -186,16 +181,16 @@ export function WorldMap() {
         </div>
         <div className="next-quest">
           <div className="enemy-tile">
-            <MonsterSprite sprite={current.enemy.sprite} size={68} />
+            <MonsterSprite sprite={current.kind === 'boss' ? 'lord-jank' : 'flex-slime'} size={68} />
           </div>
           <div>
             <p className="eyebrow gold">
-              {p.bossDefeated ? 'Zone complete' : `Quest 0${current.order} · ${labels[current.kind]}`}
+              {p.bossDefeated ? 'Dungeon complete' : `Room 0${current.order} · ${current.concept}`}
               {!p.bossDefeated && <span className="xp-tag">+{xp(current)} XP</span>}
             </p>
-            <h2>{p.bossDefeated ? 'Lord Jank defeated' : current.title}</h2>
+            <h2>{p.bossDefeated ? 'The last gate is open' : current.title}</h2>
             <p className="muted">
-              {p.bossDefeated ? 'Replay any quest or challenge your best grade.' : current.subtitle}
+              {p.bossDefeated ? 'Replay any room or challenge your best grade.' : current.subtitle}
             </p>
           </div>
           <button
@@ -206,10 +201,10 @@ export function WorldMap() {
             {p.bossDefeated
               ? 'Victory card'
               : resume
-                ? 'Resume quest'
+                ? 'Resume room'
                 : !p.completedCount
-                  ? 'Start quest'
-                  : 'Continue quest'}{' '}
+                  ? 'Start room'
+                  : 'Continue room'}{' '}
             <ArrowRight />
           </button>
         </div>
@@ -219,7 +214,7 @@ export function WorldMap() {
           <Flame className="fire" />
           <span>
             <strong>{save.streakDays ? `${save.streakDays}-day streak` : 'Daily streak'}</strong>
-            <small>{today ? 'Quest complete today' : 'Complete a quest today'}</small>
+            <small>{today ? 'Room cleared today' : 'Clear a room today'}</small>
           </span>
           <ChevronRight />
         </button>
@@ -230,7 +225,7 @@ export function WorldMap() {
             <small>
               {save.pendingChests.length
                 ? `${save.pendingChests.length} ready to open`
-                : 'Earn one per new quest'}
+                : 'Earn one per new room'}
             </small>
           </span>
           <ChevronRight />
@@ -249,11 +244,11 @@ export function WorldMap() {
       {preview && (
         <Dialog title={preview.title} close={() => setPreview(undefined)}>
           <div className="row">
-            <MonsterSprite sprite={preview.enemy.sprite} />
+            <MonsterSprite sprite={preview.kind === 'boss' ? 'lord-jank' : 'flex-slime'} />
             <div>
-              {preview.zoneLabel}
+              {preview.concept}
               <p className="muted">
-                {labels[preview.kind]} ·{' '}
+                {preview.kind === 'boss' ? 'Final battle' : 'TypeScript'} ·{' '}
                 {preview.order < 3 ? 'Beginner' : preview.kind === 'boss' ? 'Advanced' : 'Intermediate'}
               </p>
             </div>
@@ -274,60 +269,9 @@ export function WorldMap() {
             <p className="muted">Finish {track.nodes[preview.order - 2].title} to unlock.</p>
           ) : (
             <button className="primary" onClick={() => start(preview)}>
-              {state(preview) === 'Completed' ? 'Replay' : 'Enter quest'} <ArrowRight />
+              {state(preview) === 'Completed' ? 'Replay' : 'Enter room'} <ArrowRight />
             </button>
           )}
-        </Dialog>
-      )}
-    </div>
-  )
-}
-
-export function Realms() {
-  const { go } = useGame()
-  const [preview, setPreview] = useState<Track>()
-  return (
-    <div className="stack">
-      <div>
-        <p className="eyebrow">World atlas</p>
-        <h1>Realms</h1>
-      </div>
-      <div className="realms">
-        {TRACKS.map((t) => (
-          <button
-            className="panel stack"
-            key={t.id}
-            onClick={() => (t === track ? go('path') : setPreview(t))}
-          >
-            <div className="between" style={{ color: t.accentHex }}>
-              <DomainIcon domain={t.domain} className="realm-icon" />
-              {t === track ? <CircleCheck /> : <LockKeyhole />}
-            </div>
-            <strong>{t.domain === 'mobile' ? 'Mobile development' : t.name}</strong>
-            <span className="muted">
-              {t.realmName} · {t === track ? 'Playable' : 'Coming soon'}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="panel pad stack">
-        <h2>
-          <Trophy /> Mobile roadmap
-        </h2>
-        <p>React Native &amp; Expo Foundations → Expo Router → Offline Sync → Native Modules</p>
-        <p className="muted">
-          Planned after Foundations: guided boss projects with a downloadable Expo starter repo and graded
-          code review.
-        </p>
-      </div>
-      {preview && (
-        <Dialog title={preview.realmName} close={() => setPreview(undefined)}>
-          <p className="eyebrow">Locked realm · Coming soon</p>
-          <p>{preview.tagline}</p>
-          <p className="muted">{preview.previewTopics.join(' · ')}</p>
-          <button className="primary" onClick={() => go('path')}>
-            Return to Mobile Realm
-          </button>
         </Dialog>
       )}
     </div>

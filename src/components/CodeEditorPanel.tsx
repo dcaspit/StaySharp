@@ -1,12 +1,16 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useState, useLayoutEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
-import type { EditorView } from '@codemirror/view'
-import { Expand, Lightbulb, Minimize, Play, RotateCcw, WrapText } from 'lucide-react'
-import type { CodingPayload } from '../types/rpg'
-import type { CodeRunSummary } from '../engine/codeRunner'
+import { EditorView, Decoration, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
+import { EditorState, Compartment } from '@codemirror/state'
+import { bracketMatching } from '@codemirror/language'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { javascript } from '@codemirror/lang-javascript'
+import { oneDark } from '@codemirror/theme-one-dark'
+import { Expand, Minimize, Pause, Play, RotateCcw, StepForward, WrapText } from 'lucide-react'
 import { useGame } from '../game'
-import { Source } from './CodeSnippet'
-import { Dialog, Text } from './UI'
+import type { QuestNode } from '../types/rpg'
+import { Dialog } from './UI'
+import type { Frame } from '../engine/dungeon'
 
 function useDraft(key: string, starter: string) {
   const { save, update } = useGame()
@@ -44,304 +48,224 @@ function useDraft(key: string, starter: string) {
   return { initial, dirty, edit, flush }
 }
 
+const access = new Compartment(),
+  marker = new Compartment(),
+  wrapping = new Compartment()
 export default function CodeEditorPanel({
-  coding,
-  draftKey,
-  solved,
-  answered,
-  boss,
-  hintOpened,
-  onHint,
+  room,
+  frame,
+  mode,
+  onRun,
+  onPause,
+  onEdit,
 }: {
-  coding: CodingPayload
-  draftKey: string
-  solved: boolean
-  answered: (ok: boolean, fraction: number) => void
-  boss: boolean
-  hintOpened: boolean
-  onHint: () => void
+  room: QuestNode
+  frame?: Frame
+  mode: 'ready' | 'loading' | 'playing' | 'paused'
+  onRun: (code: string, step: boolean) => void
+  onPause: () => void
+  onEdit: () => void
 }) {
-  const { save, saved } = useGame()
-  const draft = useDraft(draftKey, coding.starterCode)
-  const editor = useRef<EditorView | null>(null)
-  const worker = useRef<Worker | null>(null)
-  const timeout = useRef<number>(0)
-  const [tab, setTab] = useState('Code')
-  const [wrap, setWrap] = useState(true)
+  const draft = useDraft(room.id, room.starter)
+  const { saved } = useGame()
+  const mount = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
   const [full, setFull] = useState(false)
-  const [split, setSplit] = useState(56)
-  const [running, setRunning] = useState(false)
-  const [summary, setSummary] = useState<CodeRunSummary>()
-  const [error, setError] = useState('')
-  const [failed, setFailed] = useState(false)
-  const [hint, setHint] = useState(hintOpened)
-  const [confirm, setConfirm] = useState<'Reset' | 'Load solution'>()
-  const workspace = useRef<HTMLDivElement>(null)
-  const tests = useRef<HTMLDivElement>(null)
-  const hintBox = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (hint) hintBox.current?.scrollIntoView({ block: 'nearest' })
-  }, [hint])
-  const resultHandler = useRef(answered)
-  useLayoutEffect(() => {
-    resultHandler.current = answered
-  })
-  function stop() {
-    clearTimeout(timeout.current)
-    worker.current?.terminate()
-    worker.current = null
-  }
-  useLayoutEffect(() => stop, [])
-  function run() {
-    if (worker.current || solved || !editor.current) return
+  const [wrap, setWrap] = useState(true)
+  const [reset, setReset] = useState(false)
+  const busy = mode === 'playing' || mode === 'loading'
+  function run(step = false) {
+    if (mode === 'playing') {
+      onPause()
+      return
+    }
+    if (mode === 'loading' || !view.current) return
+    setFull(false)
     draft.flush()
-    setError('')
-    setSummary(undefined)
-    setRunning(true)
-    function finish(result?: CodeRunSummary, message = '') {
-      stop()
-      setRunning(false)
-      setFull(false)
-      setTab('Tests')
-      setError(message)
-      setSummary(result)
-      if (result) {
-        setFailed(!result.passedAll)
-        resultHandler.current(result.passedAll, result.passedCount / result.totalCount)
-      }
-      if (!result?.passedAll) requestAnimationFrame(() => tests.current?.focus())
-    }
-    try {
-      const w = new Worker(new URL('../engine/runner.worker.ts', import.meta.url), { type: 'module' })
-      worker.current = w
-      w.onmessage = (e: MessageEvent<CodeRunSummary>) => {
-        if (worker.current === w) finish(e.data)
-      }
-      w.onerror = () => finish(undefined, 'Could not run the tests. Try again.')
-      timeout.current = window.setTimeout(
-        () => finish(undefined, 'Timed out after 3 seconds. Check your loops and try again.'),
-        3000,
-      )
-      w.postMessage({ key: draftKey, code: editor.current.state.doc.toString() })
-    } catch {
-      finish(undefined, 'Worker unavailable. Try a supported browser.')
-    }
+    onRun(view.current.state.doc.toString(), step)
   }
-  function changeTab(name: string) {
-    setTab(name)
-    if (name === 'Code') requestAnimationFrame(() => editor.current?.requestMeasure())
-  }
-  function replaceCode(value: string) {
-    const view = editor.current!
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: value },
-      selection: { anchor: 0 },
+  const callbacks = useRef({ run, edit: draft.edit, onEdit })
+  useLayoutEffect(() => {
+    callbacks.current = { run, edit: draft.edit, onEdit }
+  })
+  useLayoutEffect(() => {
+    const instance = new EditorView({
+      parent: mount.current!,
+      doc: draft.initial,
+      extensions: [
+        lineNumbers(),
+        oneDark,
+        javascript({ typescript: true }),
+        highlightActiveLine(),
+        bracketMatching(),
+        history(),
+        wrapping.of([]),
+        marker.of([]),
+        access.of([]),
+        EditorView.contentAttributes.of({
+          'aria-label': 'TypeScript editor',
+          'data-testid': 'code-editor',
+          tabindex: '0',
+          autocapitalize: 'off',
+          autocorrect: 'off',
+          spellcheck: 'false',
+        }),
+        keymap.of([
+          {
+            key: 'Mod-Enter',
+            run: () => {
+              callbacks.current.run()
+              return true
+            },
+          },
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
+        EditorView.updateListener.of((u) => {
+          if (u.docChanged) {
+            callbacks.current.edit(u.state.doc.toString())
+            callbacks.current.onEdit()
+          }
+        }),
+      ],
     })
-    setConfirm(undefined)
-    view.focus()
-  }
-  const objective = (
-    <div className="objective stack">
-      <p className="prompt">
-        <Text>{coding.prompt}</Text>
-      </p>
-      <p className="muted">
-        <Text>{coding.storyContext}</Text>
-      </p>
-    </div>
-  )
+    view.current = instance
+    return () => {
+      instance.destroy()
+      view.current = null
+    }
+  }, [draft.initial])
+  useLayoutEffect(() => {
+    const v = view.current!
+    const line = frame?.line && frame.line <= v.state.doc.lines ? v.state.doc.line(frame.line) : null
+    const mark = line
+      ? EditorView.decorations.of(
+          Decoration.set([
+            Decoration.line({ class: frame?.action === 'error' ? 'fault-line' : 'important-line' }).range(
+              line.from,
+            ),
+          ]),
+        )
+      : []
+    v.dispatch({
+      effects: [
+        marker.reconfigure(mark),
+        wrapping.reconfigure(wrap ? EditorView.lineWrapping : []),
+        access.reconfigure([EditorState.readOnly.of(busy), EditorView.editable.of(!busy)]),
+      ],
+    })
+    // Scroll the editor, never the entire board, when tracing long programs.
+    if (line) {
+      const block = v.lineBlockAt(line.from),
+        box = v.scrollDOM
+      if (block.top < box.scrollTop || block.bottom + 24 > box.scrollTop + box.clientHeight)
+        box.scrollTop = Math.max(0, block.top - box.clientHeight / 3)
+    }
+  }, [busy, wrap, frame])
   return (
     <div
-      className={`lab ${full ? 'fullscreen' : ''}`}
-      data-tab={tab}
+      className={'console panel' + (full ? ' fullscreen' : '')}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !confirm) setFull(false)
+        if (e.key === 'Escape' && !reset) setFull(false)
       }}
     >
-      <div className="toggle lab-tabs" role="group" aria-label="Workspace">
-        {['Objective', 'Code', 'Tests'].map((name) => (
-          <button key={name} aria-pressed={name === tab} onClick={() => changeTab(name)}>
-            {name}
-            {name === 'Tests' && summary ? ` ${summary.passedCount}/${summary.totalCount}` : ''}
+      <div className="toolbar">
+        <span>
+          <b className="ts">TS</b> escape.ts
+        </span>
+        <div className="row">
+          <button
+            className="icon"
+            aria-label="Wrap lines"
+            title="Wrap lines"
+            aria-pressed={wrap}
+            onClick={() => setWrap(!wrap)}
+          >
+            <WrapText />
+          </button>
+          <button
+            className="icon"
+            disabled={busy}
+            title="Reset code"
+            aria-label="Reset code"
+            onClick={() => setReset(true)}
+          >
+            <RotateCcw />
+          </button>
+          <button
+            className="icon"
+            disabled={busy}
+            title="Fullscreen"
+            aria-label={full ? 'Exit fullscreen' : 'Fullscreen editor'}
+            onClick={() => {
+              setFull(!full)
+              view.current?.focus()
+            }}
+          >
+            {full ? <Minimize /> : <Expand />}
+          </button>
+        </div>
+      </div>
+      <div className="source" ref={mount} />
+      <div className="shortcuts">
+        {['(', ')', '"', ',', ';', '{', '}', ':', '='].map((key) => (
+          <button
+            disabled={busy}
+            key={key}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const v = view.current!
+              v.dispatch(v.state.replaceSelection(key))
+              v.focus()
+            }}
+          >
+            {key}
           </button>
         ))}
       </div>
-      {objective}
-      <div
-        ref={workspace}
-        className="workspace"
-        style={{ gridTemplateColumns: `minmax(0,${split}fr) 18px minmax(0,${100 - split}fr)` }}
-      >
-        <div className="panel editor">
-          <div className="toolbar">
-            <span>{coding.filename}</span>
-            <div className="row">
-              <button
-                className="icon"
-                aria-label="Wrap lines"
-                title="Wrap lines"
-                aria-pressed={wrap}
-                onClick={() => setWrap(!wrap)}
-              >
-                <WrapText />
-              </button>
-              <button
-                className="icon"
-                aria-label="Reset code"
-                title="Reset code"
-                disabled={running || solved}
-                onClick={() => setConfirm('Reset')}
-              >
-                <RotateCcw />
-              </button>
-              <button
-                className="icon"
-                aria-label={full ? 'Exit fullscreen' : 'Fullscreen editor'}
-                title="Fullscreen"
-                onClick={() => {
-                  setFull(!full)
-                  requestAnimationFrame(() => editor.current?.focus())
-                }}
-              >
-                {full ? <Minimize /> : <Expand />}
-              </button>
-            </div>
-          </div>
-          <Source
-            editorRef={editor}
-            code={draft.initial}
-            filename={coding.filename}
-            wrap={wrap}
-            run={run}
-            locked={running || solved}
-            changed={(value) => {
-              draft.edit(value)
-              setSummary(undefined)
-              setError('')
-            }}
-          />
-          <div className="shortcuts">
-            {['{', '}', '(', ')', '[', ']', '=>', ';', ':'].map((s) => (
-              <button
-                key={s}
-                disabled={running || solved}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  const v = editor.current!
-                  v.dispatch(v.state.replaceSelection(s))
-                  v.focus()
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <div className="toolbar actions">
-            <button
-              className="flat"
-              aria-expanded={hint}
-              disabled={running || solved}
-              onClick={() => {
-                if (!hint) onHint()
-                setHint(!hint)
-              }}
-            >
-              <Lightbulb />
-              {hint ? 'Hide hint' : 'Hint'}
-            </button>
-            <small>{draft.dirty ? 'Saving…' : saved ? 'Saved locally' : 'Not saved'} · Ctrl/⌘ Enter</small>
-            <button className="primary" data-testid="run-code-btn" disabled={running || solved} onClick={run}>
-              <Play />
-              {running ? 'Running…' : solved ? 'Passed' : 'Run & attack'}
-            </button>
-          </div>
-          {boss && !hintOpened && !solved && (
-            <small className="hint">
-              {save.inventory.hintScrolls
-                ? 'Hint uses 1 scroll to protect your grade.'
-                : 'No scrolls left. Revealing a hint counts toward your grade.'}
-            </small>
-          )}
-          {hint && (
-            <div className="hint" ref={hintBox} role="status">
-              <Text>{coding.hint}</Text>{' '}
-              {failed && !solved && (
-                <button className="secondary" disabled={running} onClick={() => setConfirm('Load solution')}>
-                  Load solution
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div
-          role="separator"
-          className="divider"
-          aria-orientation="vertical"
-          tabIndex={0}
-          aria-valuemin={35}
-          aria-valuemax={72}
-          aria-valuenow={split}
-          aria-label="Editor width"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-            const bounds = workspace.current!.getBoundingClientRect()
-            setSplit(Math.max(35, Math.min(72, Math.round((100 * (e.clientX - bounds.left)) / bounds.width))))
-          }}
-          onKeyDown={(e) => {
-            if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
-            e.preventDefault()
-            setSplit(Math.max(35, Math.min(72, split + (e.key === 'ArrowLeft' ? -2 : 2))))
-          }}
-        />
-        <div className="panel tests pad stack" ref={tests} tabIndex={-1}>
-          <h2 aria-live="polite">
-            Tests{' '}
-            {running ? 'running…' : summary ? `· ${summary.passedCount}/${summary.totalCount} passed` : ''}
-          </h2>
-          {(error || summary?.compileError) && (
-            <p className="bad" role="alert">
-              {error || summary?.compileError}
-            </p>
-          )}
-          {coding.testCases.map((tc, i) => {
-            const res = summary?.results[i]
-            return (
-              <details key={tc.name} open={res ? !res.passed : i === 0}>
-                <summary>
-                  <span className={res ? (res.passed ? 'good' : 'bad') : ''}>
-                    {res ? (res.passed ? 'Pass' : 'Fail') : i + 1} ·{' '}
-                  </span>
-                  <Text>{tc.name}</Text>
-                </summary>
-                <p>Input</p>
-                <code>{tc.inputDisplay}</code>
-                <p>Expected</p>
-                <code>{tc.expectedDisplay}</code>
-                {res && !res.passed && (
-                  <>
-                    <p className="bad">Received</p>
-                    <code>{res.error ?? res.actualDisplay ?? 'No output'}</code>
-                  </>
-                )}
-              </details>
-            )
-          })}
-          <button className="secondary back-code" onClick={() => changeTab('Code')}>
-            Back to code
-          </button>
-        </div>
+      <div className="control-bar row">
+        <small>{draft.dirty ? 'Saving…' : saved ? 'Saved locally' : 'Not saved'}</small>
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() => run(true)}
+          title="Run one tile or action"
+        >
+          <StepForward /> Step
+        </button>
+        <button
+          className="primary"
+          data-testid="run-code-btn"
+          disabled={mode === 'loading'}
+          onClick={() => run()}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+        >
+          {mode === 'playing' ? <Pause /> : <Play />}
+          {mode === 'playing'
+            ? 'Pause'
+            : mode === 'paused'
+              ? 'Resume'
+              : mode === 'loading'
+                ? 'Checking…'
+                : 'Run code'}{' '}
+          <kbd>Ctrl ↵</kbd>
+        </button>
       </div>
-      {confirm && (
-        <Dialog title={confirm + '?'} close={() => setConfirm(undefined)}>
-          <p>This replaces your current draft.</p>
+      {reset && (
+        <Dialog title="Reset code?" close={() => setReset(false)}>
+          <p>Replace this draft with the starter code. Your room progress stays saved.</p>
           <button
             className="primary"
-            onClick={() => replaceCode(confirm === 'Reset' ? coding.starterCode : coding.solutionCode)}
+            onClick={() => {
+              const v = view.current!
+              v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: room.starter } })
+              setReset(false)
+              onEdit()
+            }}
           >
-            {confirm}
+            Restore starter
           </button>
-          <button className="secondary" onClick={() => setConfirm(undefined)}>
+          <button className="secondary" onClick={() => setReset(false)}>
             Cancel
           </button>
         </Dialog>

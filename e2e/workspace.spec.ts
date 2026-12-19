@@ -1,53 +1,47 @@
 import { expect, test } from '@playwright/test'
+import { solutions } from './solutions'
 
-test('quest map, accessible list, locked quests and browser history', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByTestId('continue-quest-btn')).toBeInViewport({ ratio: 1 })
+test('room map, locked exits, accessible list and history', async ({ page }) => {
+  await page.goto('/room/warden')
+  await expect(page).toHaveURL(/\/rooms$/)
   await page.getByRole('button', { name: 'List', exact: true }).click()
-  await page.getByRole('button', { name: /Quest 2:/ }).click()
+  await page.getByRole('button', { name: /Room 2:/ }).click()
   await expect(page.getByRole('dialog')).toContainText('to unlock')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('button', { name: /Quest 1:/ }).click()
-  await page.getByRole('button', { name: 'Enter quest' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Vertical Axis Trap')
+  await page.getByTestId('continue-quest-btn').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
   await page.goBack()
   await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
-  await page.goto('/quest/rn-7-boss-lord-jank')
-  await expect(page).toHaveURL(/\/$/)
 })
 
-test('draft survives immediate reload; timeout leaves the editor usable', async ({ page, isMobile }) => {
+test('step, resume, debug, save a draft and rerun with the keyboard', async ({ page }) => {
   await page.goto('/')
-  await page.getByTestId('continue-quest-btn').click()
-  await page.getByTestId('trivia-choice-a').click()
-  await expect(page.getByTestId('trivia-choice-a')).toContainText('Try again')
-  await page.getByTestId('trivia-choice-b').click()
-  await page.getByTestId('claim-xp-btn').click()
-  const code = page.getByTestId('code-editor')
-  const loop = 'function buildCardStyle(){ while(true){} }'
-  await code.fill(loop)
+  await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '3,4')
+  await page.getByRole('button', { name: /Resume/ }).click()
+  await expect(page.getByTestId('feedback')).toContainText('out of reach')
+  await expect(page.locator('.fault-line')).toHaveText('openDoor();')
+  const editor = page.getByTestId('code-editor')
+  await editor.fill(solutions[0])
   await page.reload()
-  await expect(code).toHaveText(loop)
-  await page.getByTestId('run-code-btn').click()
-  await expect(page.getByRole('alert')).toContainText('Timed out', { timeout: 7000 })
-  if (isMobile) await page.getByRole('button', { name: 'Back to code' }).click()
+  await expect(editor).toContainText('right')
   await page.getByRole('button', { name: 'Reset code' }).click()
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(code).toHaveText(loop)
   await page.getByRole('button', { name: 'Fullscreen editor' }).click()
-  await code.fill('function buildCardStyle(){return {}}')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Fullscreen editor' })).toBeVisible()
-  await code.press('Control+Enter')
-  await expect(page.getByText('Tests · 0/3 passed')).toBeVisible()
+  await editor.press('Control+Enter')
+  await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
+  await page.goto('/')
+  await expect(page).toHaveURL(/room\/embers$/)
 })
 
-test('preview equipment, spend a potion and persist rewards before leaving the quest', async ({ page }) => {
+test('equipment, potion and old campaign isolation', async ({ page }) => {
   await page.goto('/character')
+  await page.evaluate(() => localStorage.setItem('devrealm.save.v1', 'old campaign'))
   await page.getByTestId('equip-slot-weapon').click()
   await page.getByRole('button', { name: 'Unequip' }).click()
   await expect(page.getByTestId('char-mp')).toHaveText('60 / 60')
@@ -56,14 +50,11 @@ test('preview equipment, spend a potion and persist rewards before leaving the q
   await expect(page.getByTestId('char-mp')).toHaveText('65 / 65')
   await page.getByTestId('nav-inventory-btn').click()
   await page.getByRole('button', { name: 'Activate potion' }).click()
-  await page.getByTestId('nav-track-btn').click()
-  await page.getByTestId('continue-quest-btn').click()
-  await page.getByTestId('trivia-choice-b').click()
+  await page.goto('/')
+  await page.getByTestId('code-editor').fill(solutions[0])
+  await page.getByTestId('run-code-btn').click()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+200 XP')
-  await page.reload()
-  await page.getByTestId('trivia-choice-b').click()
-  await expect(page.getByTestId('quest-victory-banner')).toContainText('already collected')
-  await expect(page.getByTestId('hud-xp')).toHaveText('XP 200')
+  expect(await page.evaluate(() => localStorage.getItem('devrealm.save.v1'))).toBe('old campaign')
 })
 
 test('character page shows visual item tiles with hover stat tooltips and live preview', async ({
@@ -87,13 +78,13 @@ test('character page shows visual item tiles with hover stat tooltips and live p
     await page.getByTestId('bag-item-eq-head-crown').hover()
     const crownTip = page.getByTestId('item-tooltip-eq-head-crown')
     await expect(crownTip).toBeVisible()
-    await expect(crownTip).toContainText('Crown of 60 FPS')
+    await expect(crownTip).toContainText('Crown of Escape')
     await expect(crownTip).toContainText('+80')
-    await expect(crownTip).toContainText('Unlock: Boss: Lord Jank')
+    await expect(crownTip).toContainText('Unlock: The Last Warden')
   } else {
     // On mobile, tapping a tile reveals the selected item inspector bar with stats
     await page.getByTestId('bag-item-eq-head-crown').click()
-    await expect(page.getByTestId('selected-item-bar')).toContainText('Crown of 60 FPS')
+    await expect(page.getByTestId('selected-item-bar')).toContainText('Crown of Escape')
     await expect(page.getByTestId('selected-item-bar')).toContainText('+80 HP')
   }
 })

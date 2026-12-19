@@ -107,8 +107,7 @@ h2,
 h3,
 .brand,
 .quick-grid strong,
-.slots strong,
-.realms strong {
+.slots strong {
   font-family: var(--display);
   font-weight: 600;
   line-height: 1.15;
@@ -661,8 +660,7 @@ nav a:last-of-type {
   margin-left: 12px;
 }
 .quick-grid,
-.slots,
-.realms {
+.slots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -676,8 +674,7 @@ nav a:last-of-type {
   text-align: left;
 }
 .quick-grid button:hover,
-.slots button:hover,
-.realms button:hover {
+.slots button:hover {
   border-color: #68668a;
   background: var(--raised);
 }
@@ -696,8 +693,7 @@ nav a:last-of-type {
   width: 16px;
 }
 .quick-grid strong,
-.slots strong,
-.realms strong {
+.slots strong {
   font-size: 18px;
   display: block;
 }
@@ -734,10 +730,6 @@ nav a:last-of-type {
 }
 .list .node > svg {
   margin-left: auto;
-}
-.realm-icon {
-  width: 32px;
-  height: 32px;
 }
 /* Character and inventory */
 .sr-only {
@@ -1248,174 +1240,7 @@ nav a:last-of-type {
   width: 36px;
   height: 36px;
 }
-/* Reading and battles */
-.arena {
-  --gap: 20px;
-}
-.battle {
-  padding: 12px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  background:
-    linear-gradient(90deg, #152749e0, #292351d9, #411938d9),
-    url(/islands.png) center 38% / cover;
-  image-rendering: pixelated;
-}
-.battle .row {
-  flex: 1;
-}
-.enemy {
-  justify-content: end;
-  text-align: right;
-}
-.enemy > div {
-  min-width: 120px;
-}
-.enemy small,
-.dialogue small {
-  color: #eeeaff;
-}
-.dialogue {
-  max-width: 36%;
-  text-align: center;
-  font-size: 15px;
-  text-wrap: balance;
-}
-.impact {
-  animation: hit 0.35s;
-}
-.boss-rules {
-  font-size: 14px;
-  color: var(--muted);
-  margin-top: 8px;
-}
-.boss-rules summary {
-  padding-block: 6px;
-  color: var(--violet);
-}
-.arena h1 {
-  font-size: clamp(23px, 2.2vw, 32px);
-}
-code,
-.toolbar > span {
-  font: 500 0.88em/1.5 var(--code);
-  color: #cfc1ff;
-  overflow-wrap: anywhere;
-}
-.prompt {
-  font-size: 18px;
-  line-height: 1.6;
-}
-.reading {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
-}
-.reading .prompt {
-  grid-column: 2;
-}
-.snippet {
-  grid-area: 1/1/3/2;
-  position: sticky;
-  top: 18px;
-  overflow: hidden;
-}
-.choices {
-  gap: 12px;
-}
-.choice {
-  display: flex;
-  gap: 14px;
-  padding: 16px;
-  align-items: baseline;
-  border-radius: 14px;
-}
-.choice b {
-  display: grid;
-  place-items: center;
-  background: #343a55;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 8px;
-}
-.choice:hover:not(:disabled) {
-  border-color: #9d82fb;
-  background: #292947;
-}
-.choice small {
-  margin-top: 6px;
-  color: #ffcad1;
-}
-.choice.wrong {
-  background: #382639;
-  border-color: #bd697f;
-}
-.choice.right,
-.success {
-  background: #123237;
-  border-color: #399b81;
-}
-.success {
-  scroll-margin: 18px;
-  animation: enter 0.24s;
-}
-.success h2 {
-  color: var(--green);
-}
-.success code {
-  color: #dbd2ff;
-}
-.rewards {
-  padding-block: 10px;
-  border-block: 1px solid #2d5252;
-}
-.rewards h3 {
-  margin-bottom: 6px;
-}
-.rewards svg.pixel-crisp {
-  animation: level 0.62s;
-}
-/* Code lab */
-.lab {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.objective {
-  gap: 5px;
-}
-.workspace {
-  display: grid;
-  align-items: stretch;
-  position: relative;
-}
-.divider {
-  width: 18px;
-  cursor: col-resize;
-  appearance: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: linear-gradient(#6c7599, #6c7599) center / 4px 42px no-repeat;
-  align-self: stretch;
-}
-.divider {
-  touch-action: none;
-  user-select: none;
-}
-.divider:hover,
-.divider:focus-visible {
-  background-color: #36365c;
-}
-.editor {
-  display: flex;
-  flex-direction: column;
-  overflow: clip;
-}
+/* Shared code view */
 .toolbar {
   display: flex;
   align-items: center;
@@ -1469,88 +1294,6 @@ code,
 .source .important-line {
   box-shadow: inset 3px 0 var(--gold);
   background: #ffbc3819;
-}
-.editor .source .cm-scroller {
-  height: clamp(300px, 43vh, 600px);
-}
-.toolbar.actions {
-  padding: 10px;
-  position: sticky;
-  bottom: 0;
-  border-top: 1px solid var(--edge);
-  border-bottom: 0;
-  z-index: 1;
-}
-.actions small {
-  font-size: 12px;
-}
-.actions .primary {
-  font-size: 15px;
-  min-height: 44px;
-  padding: 8px 15px;
-}
-.tests {
-  gap: 14px;
-  max-height: calc(clamp(300px, 43vh, 600px) + 130px);
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.tests details {
-  border-top: 1px solid var(--edge);
-  padding-top: 12px;
-}
-.tests details p {
-  font-size: 13px;
-  margin-top: 8px;
-  color: var(--muted);
-}
-.tests details p.bad {
-  color: var(--red);
-}
-summary {
-  cursor: pointer;
-  font-weight: 650;
-}
-.hint {
-  padding: 12px;
-  background: #362f2c;
-  color: #ffdf96;
-}
-.lab-tabs,
-.shortcuts,
-.back-code {
-  display: none;
-}
-.fullscreen {
-  position: fixed;
-  inset: 0;
-  z-index: 15;
-  overflow: auto;
-  background: var(--canvas);
-}
-.fullscreen .workspace {
-  display: block !important;
-}
-.fullscreen .editor {
-  border-radius: 0;
-  min-height: 100dvh;
-}
-body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
-  visibility: hidden;
-}
-@media (min-width: 901px) and (max-height: 850px) {
-  .editor .source .cm-scroller {
-    height: clamp(205px, calc(100dvh - 540px), 420px);
-  }
-  .tests {
-    max-height: clamp(335px, calc(100dvh - 410px), 550px);
-  }
-}
-.fullscreen .editor .source .cm-scroller {
-  height: calc(100dvh - 136px);
-}
-.fullscreen :is(.objective, .lab-tabs, .tests, .divider) {
-  display: none;
 }
 @keyframes float {
   50% {
@@ -1622,14 +1365,7 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
   .path-head h1 span {
     display: block;
   }
-  .battle .row > strong {
-    display: none;
-  }
-  .battle .row:first-child {
-    flex: 0;
-  }
-  .slots,
-  .realms {
+  .slots {
     grid-template-columns: 1fr 1fr;
   }
   .path-head h1 {
@@ -1771,21 +1507,6 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
   .hero .vitals-large {
     gap: 10px;
   }
-  .dialogue {
-    max-width: 50%;
-    font-size: 14px;
-  }
-  .battle {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-  .battle svg {
-    width: 48px;
-    height: 48px;
-  }
-  .battle .enemy {
-    gap: 4px;
-  }
 }
 @media (max-width: 630px) {
   .page,
@@ -1883,8 +1604,7 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
   .quick-grid strong {
     font-size: 17px;
   }
-  .slots,
-  .realms {
+  .slots {
     grid-template-columns: 1fr;
     gap: 10px;
   }
@@ -1900,22 +1620,6 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
     font-size: 13px;
     padding-inline: 6px;
   }
-  .dialogue {
-    display: none;
-  }
-  .battle .enemy {
-    flex: 1;
-  }
-  .enemy small {
-    font-size: 12px;
-  }
-  .battle .dialogue:has(strong) {
-    display: block;
-    font-size: 12px;
-  }
-  .dialogue small {
-    font-size: 11px;
-  }
   dialog {
     margin: auto auto 0;
     max-width: none;
@@ -1924,9 +1628,6 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
   }
   .dialog-body {
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
-  }
-  .prompt {
-    font-size: 16px;
   }
 }
 @media (max-width: 374px) {
@@ -1947,107 +1648,6 @@ body:has(.fullscreen) :is(.shell, .skip, .battle, .battle + div, .success) {
   }
   .path-head .toggle button {
     padding: 7px;
-  }
-  .battle .row:first-child {
-    display: none;
-  }
-}
-@media (max-width: 900px) {
-  .reading {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .snippet {
-    position: static;
-  }
-  .lab-tabs,
-  .shortcuts,
-  .back-code {
-    display: flex;
-  }
-  .lab-tabs {
-    align-self: stretch;
-  }
-  .lab-tabs button {
-    flex: 1;
-  }
-  .lab {
-    gap: 12px;
-  }
-  .lab .objective {
-    order: 1;
-  }
-  .lab .workspace {
-    display: block;
-    order: 2;
-  }
-  .lab:not([data-tab='Objective']) .objective,
-  .lab[data-tab='Objective'] .workspace,
-  .lab:not([data-tab='Tests']) .tests,
-  .lab[data-tab='Tests'] .editor,
-  .divider,
-  .actions small {
-    display: none;
-  }
-  .lab-tabs {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
-  .lab .tests,
-  .hint {
-    scroll-margin-top: 60px;
-  }
-  .lab .tests {
-    scroll-margin-bottom: 10px;
-  }
-  .fullscreen .toolbar.actions {
-    position: static;
-  }
-  .editor .source .cm-scroller {
-    height: clamp(180px, 39dvh, 520px);
-  }
-  .editor .source .cm-editor {
-    font-size: 16px;
-  }
-  .source .cm-lineNumbers .cm-gutterElement {
-    padding-inline: 6px;
-  }
-  .shortcuts {
-    align-items: center;
-    justify-content: space-between;
-    border-block: 1px solid var(--edge);
-  }
-  .shortcuts button {
-    min-height: 44px;
-    flex: 1;
-    font: 500 15px var(--code);
-    text-align: center;
-  }
-  .fullscreen .editor .source .cm-scroller {
-    height: calc(100dvh - 188px - env(safe-area-inset-bottom));
-  }
-  .fullscreen .actions {
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-  .tests {
-    max-height: none;
-  }
-  .toolbar {
-    padding-left: 9px;
-  }
-  .toolbar > span {
-    font-size: 12px;
-  }
-  .toolbar .row {
-    flex-shrink: 0;
-  }
-  .toolbar .icon {
-    min-width: 42px;
-  }
-  .actions .primary {
-    padding-inline: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
