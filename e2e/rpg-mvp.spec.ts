@@ -5,7 +5,7 @@ test('escape all seven TypeScript rooms, keep rewards, visit character and repla
   test.setTimeout(60000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/')
+  await page.goto('/room/first-gate')
   await expect(page).toHaveURL(/room\/first-gate$/)
   await expect(page.getByTestId('run-code-btn')).toBeInViewport()
   for (const [index, code] of solutions.entries()) {

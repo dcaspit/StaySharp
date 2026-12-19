@@ -1,6 +1,6 @@
 # DevRealm · TypeScript Dungeon
 
-Program your way out of seven rooms. The game starts in the first uncleared room. Change the code in `escape.ts`, run it, and watch your hero follow the instructions. Open **Rooms** for a map, a list of lessons and replays. No account or server required.
+Program your way out of seven rooms. `/` is the landing page: a live demo, the room list, pricing, and an optional local account. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch your hero follow the instructions. Open **Rooms** for a map, a list of lessons and replays. The HUD logo returns to the landing page. No server is required.
 
 ## How to play
 
@@ -40,4 +40,4 @@ Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite bro
 - `src/data/tracks/index.ts` defines the rooms, objectives, layouts and starter programs. The reference routes in `e2e/solutions.ts` are test fixtures, not the grading strategy.
 - `src/engine/codeRunner.ts` parses TypeScript with Babel and interprets a bounded subset in a disposable Web Worker. This is not a full compiler or static type checker. Only the implemented expressions, statements, annotations and game commands are supported. No arbitrary JavaScript is executed. Runs are limited to 10,000 source characters, 2,000 interpreter steps, eight nested calls, 100 board actions and a five-second worker timeout.
 - `src/engine/dungeon.ts` simulates movement, collisions and interactions. The UI plays back immutable board snapshots independent of simulation speed. A program must open the door and meet the room’s learning objective, not match a hard-coded answer.
-- Saves and draft code stay on this device under `devrealm.dungeon.ts.v1`. The previous campaign’s `devrealm.save.v1` data is left untouched. Settings lets you rename your hero, toggle audio or reset the dungeon.
+- Saves and draft code stay on this device under `devrealm.dungeon.ts.v1`. The previous campaign’s `devrealm.save.v1` data is left untouched. Optional landing-page accounts live under `devrealm.account.v1` and do not replace the dungeon save. Settings lets you rename your hero, toggle audio or reset the dungeon.
