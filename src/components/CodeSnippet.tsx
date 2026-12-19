@@ -1,107 +1,143 @@
-import { useEffect, useState } from 'react'
-import { getHighlighter, RPG_CODE_THEME } from '../engine/highlighter.ts'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { Decoration, EditorView, keymap, lineNumbers, highlightActiveLine } from '@codemirror/view'
+import { Compartment, EditorState } from '@codemirror/state'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { bracketMatching } from '@codemirror/language'
+import { javascript } from '@codemirror/lang-javascript'
+import { oneDark } from '@codemirror/theme-one-dark'
+import { WrapText } from 'lucide-react'
+
+const wrapping = new Compartment()
+const access = new Compartment()
+const empty: number[] = []
+
+export function Source({
+  code,
+  filename,
+  highlighted = empty,
+  editorRef,
+  changed,
+  run,
+  locked = false,
+  wrap,
+}: {
+  code: string
+  filename: string
+  highlighted?: number[]
+  editorRef?: RefObject<EditorView | null>
+  changed?: (value: string) => void
+  run?: () => void
+  locked?: boolean
+  wrap: boolean
+}) {
+  const mount = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const callbacks = useRef({ changed, run })
+  useLayoutEffect(() => {
+    callbacks.current = { changed, run }
+  })
+  useLayoutEffect(() => {
+    const instance = new EditorView({
+      parent: mount.current!,
+      doc: code,
+      extensions: [
+        lineNumbers(),
+        oneDark,
+        javascript({ typescript: true, jsx: filename.endsWith('tsx') }),
+        wrapping.of([]),
+        access.of([]),
+        EditorView.contentAttributes.of({
+          'aria-label': (editorRef ? 'Code editor for ' : 'Source code: ') + filename,
+          ...(editorRef
+            ? {
+                'data-testid': 'code-editor',
+                tabindex: '0',
+                autocapitalize: 'off',
+                autocorrect: 'off',
+                spellcheck: 'false',
+              }
+            : { tabindex: '0' }),
+        }),
+        editorRef
+          ? [
+              history(),
+              bracketMatching(),
+              highlightActiveLine(),
+              keymap.of([
+                {
+                  key: 'Mod-Enter',
+                  run: () => {
+                    callbacks.current.run?.()
+                    return true
+                  },
+                },
+                ...defaultKeymap,
+                ...historyKeymap,
+              ]),
+              EditorView.updateListener.of((update) => {
+                if (update.docChanged) callbacks.current.changed?.(update.state.doc.toString())
+              }),
+            ]
+          : EditorView.decorations.of((v) =>
+              Decoration.set(
+                highlighted
+                  .filter((n) => n > 0 && n <= v.state.doc.lines)
+                  .map((n) => Decoration.line({ class: 'important-line' }).range(v.state.doc.line(n).from)),
+                true,
+              ),
+            ),
+      ],
+    })
+    view.current = instance
+    if (editorRef) {
+      editorRef.current = instance
+      // On phones the introductory comment can fill the entire editor.
+      const todo = code.indexOf('// TODO:')
+      if (todo >= 0) instance.dispatch({ effects: EditorView.scrollIntoView(todo, { y: 'center' }) })
+    }
+    return () => {
+      instance.destroy()
+      view.current = null
+      if (editorRef) editorRef.current = null
+    }
+  }, [code, filename, highlighted, editorRef])
+  useLayoutEffect(() => {
+    const readOnly = !editorRef || locked
+    view.current?.dispatch({
+      effects: [
+        wrapping.reconfigure(wrap ? EditorView.lineWrapping : []),
+        access.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
+      ],
+    })
+  }, [wrap, locked, code, filename, highlighted, editorRef])
+  return <div ref={mount} className="source" />
+}
 
 export function CodeSnippet({
   code,
   filename,
-  highlightLines = [],
+  highlightLines,
 }: {
   code: string
   filename: string
   highlightLines?: number[]
 }) {
-  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(null)
-  const highlightKey = highlightLines.join(',')
-
-  useEffect(() => {
-    let cancelled = false
-    const lineSet = new Set(
-      highlightKey
-        ? highlightKey
-            .split(',')
-            .map(Number)
-            .filter((n) => !Number.isNaN(n))
-        : [],
-    )
-
-    getHighlighter()
-      .then((highlighter) => {
-        if (cancelled) return
-        const html = highlighter.codeToHtml(code, {
-          lang: filename.endsWith('.tsx') ? 'tsx' : 'typescript',
-          theme: RPG_CODE_THEME,
-          transformers: [
-            {
-              line(node, line) {
-                if (lineSet.has(line)) {
-                  this.addClassToHast(node, 'highlighted-line')
-                }
-              },
-            },
-          ],
-        })
-        setHighlightedHtml(html)
-      })
-      .catch(() => {
-        // Fallback plain rendering handles highlighter failures gracefully
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [code, filename, highlightKey])
-
-  const lines = code.split('\n')
-
+  const [wrap, setWrap] = useState(true)
   return (
-    <div className="rounded-xl overflow-hidden border-[2.5px] border-[#0e1625] bg-[#161926] shadow-lg">
-      {/* File Tab Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 bg-[#0f1320] border-b border-slate-700/70">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-300" />
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-          <span className="font-code text-xs text-sky-200 ml-1.5">{filename}</span>
-        </div>
-        <span className="font-pixel text-[9px] text-amber-300/90 uppercase">
-          React Native · TSX
-        </span>
+    <div className="panel snippet">
+      <div className="toolbar">
+        <span>{filename}</span>
+        <button
+          className="icon"
+          aria-label="Wrap lines"
+          aria-pressed={wrap}
+          title="Wrap lines"
+          onClick={() => setWrap(!wrap)}
+        >
+          <WrapText />
+        </button>
       </div>
-
-      {/* Code Area */}
-      <div className="overflow-x-auto py-3">
-        <div className="flex min-w-full">
-          {/* Line Numbers */}
-          <div
-            aria-hidden="true"
-            className="select-none text-right pr-3 pl-3 font-code text-[0.8rem] leading-[1.65] text-slate-500 border-r border-slate-700/50 shrink-0"
-          >
-            {lines.map((_, idx) => {
-              const lineNum = idx + 1
-              const isHighlighted = highlightLines.includes(lineNum)
-              return (
-                <div
-                  key={lineNum}
-                  className={isHighlighted ? 'text-amber-300 font-bold' : undefined}
-                >
-                  {lineNum}
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Code Body */}
-          <div className="rpg-code flex-1 min-w-0">
-            {highlightedHtml ? (
-              <div dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
-            ) : (
-              <pre className="m-0 py-0 px-3 font-code text-[0.84rem] leading-[1.65] text-slate-100">
-                <code>{code}</code>
-              </pre>
-            )}
-          </div>
-        </div>
-      </div>
+      <Source code={code} filename={filename} highlighted={highlightLines} wrap={wrap} />
     </div>
   )
 }
