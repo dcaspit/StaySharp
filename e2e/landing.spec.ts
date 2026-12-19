@@ -77,3 +77,28 @@ test('landing layout integrity: full-height sections, no demo control overlap, a
   await expect(page.getByTestId('auth-submit')).toBeVisible()
   await expect(page.locator('#auth')).toHaveCSS('opacity', '1')
 })
+
+test('hero diorama stays still on hover and loops live interpreter motion', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/')
+  const frame = page.locator('.diorama-frame')
+  await expect(frame).toBeVisible()
+
+  // Hovering the showcase must not tilt or move the frame
+  const before = await frame.boundingBox()
+  if (!isMobile) {
+    await frame.hover({ position: { x: 40, y: 40 } })
+    await page.waitForTimeout(150)
+  }
+  const after = await frame.boundingBox()
+  expect(after).toEqual(before)
+
+  // Live interpreter loop advances the hero across the gauntlet
+  const hero = page.getByTestId('diorama-hero')
+  const startPos = await hero.getAttribute('data-position')
+  await expect
+    .poll(() => hero.getAttribute('data-position'), { timeout: 4000 })
+    .not.toBe(startPos)
+})

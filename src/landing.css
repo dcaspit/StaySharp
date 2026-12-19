@@ -127,11 +127,11 @@ html {
 }
 .landing-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
-  gap: clamp(28px, 4.5vw, 64px);
+  grid-template-columns: minmax(0, 0.94fr) minmax(320px, 1.06fr);
+  gap: clamp(24px, 4vw, 54px);
   align-items: center;
   min-height: calc(100dvh - var(--bar-h));
-  padding-block: clamp(32px, 5vh, 64px);
+  padding-block: clamp(24px, 4vh, 52px);
   background:
     radial-gradient(ellipse 68% 60% at 76% 24%, #2c255a80, transparent 66%),
     radial-gradient(ellipse 46% 52% at 14% 72%, #17274466, transparent 62%);
@@ -203,31 +203,93 @@ html {
   padding-left: 12px;
   border-left: 1px solid var(--edge);
 }
+/* Live Looping Interpreter Showcase (zero hover tilt/movement) */
 .diorama {
-  --px: 0;
-  --py: 0;
   position: relative;
   justify-self: end;
-  width: min(100%, 540px);
+  width: min(100%, 600px);
 }
 .diorama-shadow {
   position: absolute;
-  inset: 18px 10px -10px;
-  background: #070814;
-  border-radius: 22px;
-  transform: translate3d(calc(var(--px) * -6px), calc(var(--py) * -4px), 0);
+  inset: 16px 10px -10px;
+  background: radial-gradient(ellipse at 50% 60%, #050614, #070814c0 72%, transparent);
+  border-radius: 24px;
+  pointer-events: none;
 }
 .diorama-frame {
   position: relative;
-  padding: 12px 12px 10px;
-  border: 1px solid #494d70;
+  padding: 10px 12px 10px;
+  border: 1px solid #484d74;
   border-radius: 18px;
-  background: linear-gradient(180deg, #1b2038, #14182a);
+  background: linear-gradient(180deg, #1b213a 0%, #131729 100%);
   box-shadow:
-    inset 0 1px #ffffff16,
-    0 20px 46px #050714a0;
-  transform: translate3d(calc(var(--px) * 7px), calc(var(--py) * 5px), 0);
-  transition: transform 0.18s ease-out;
+    inset 0 1px #ffffff1c,
+    0 22px 52px #050714b8;
+}
+.diorama-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.diorama-counters {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.diorama-counters span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.diorama-counters svg {
+  width: 15px;
+  height: 15px;
+}
+.diorama-foe-count {
+  color: #ffb0ba;
+}
+.diorama-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.diorama-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6f7a9e;
+}
+.diorama-dot.is-live {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: live-pulse 1.5s ease-in-out infinite;
+}
+.diorama-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #202642;
+  border: 1px solid #394066;
+  color: #dbe2fb;
+}
+.diorama-toggle svg {
+  width: 13px;
+  height: 13px;
+}
+.diorama-toggle:hover {
+  background: #2e3559;
+  color: #fff;
 }
 .diorama-board {
   position: relative;
@@ -238,46 +300,286 @@ html {
   overflow: hidden;
   border-radius: 10px;
   background: #121124;
-  transform: translate3d(calc(var(--px) * -3px), calc(var(--py) * -2px), 0);
+  border: 1px solid #2b3152;
+  isolation: isolate;
 }
-.diorama-hero {
+.diorama-board:after {
+  content: '';
   position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(100% / 11);
-  height: calc(100% / 8);
-  display: grid;
-  place-items: center;
-  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 24px 8px #09092290;
+  background: radial-gradient(ellipse at 50% 50%, transparent 56%, #06041c65);
 }
-.diorama-hero-bob {
-  display: grid;
-  place-items: center;
-  animation: bob 2.6s ease-in-out infinite;
+.diorama-explorer {
+  transition:
+    left 0.28s linear,
+    top 0.28s linear;
 }
-.diorama-hero svg {
-  width: 138%;
-  height: 138%;
-  filter: drop-shadow(0 3px 0 #1a0d23b0);
+.diorama-explorer.is-reset {
+  transition: none;
 }
-.diorama-code-pill {
+.diorama-explorer.is-jump {
+  transition-duration: 0.34s;
+  background: #65dffa33;
+  box-shadow: inset 0 0 0 2px #65dffa;
+}
+.diorama-explorer.is-attack {
+  background: #ff6e7f38;
+  box-shadow: inset 0 0 0 2px #ff9da8;
+}
+.diorama-explorer.is-openDoor {
+  background: #71e7bc38;
+  box-shadow: inset 0 0 0 2px #71e7bc;
+}
+.diorama-slash {
   position: absolute;
-  left: 12px;
-  bottom: 10px;
-  z-index: 4;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: #0d101de8;
-  border: 1px solid #ffcb604d;
-  box-shadow: 0 6px 18px #00000080;
+  width: 115%;
+  height: 115%;
+  top: -8%;
+  left: -8%;
+  border-radius: 50%;
+  border-top: 4px solid #ffcb60;
+  border-right: 4px solid #ff6b81;
+  filter: drop-shadow(0 0 8px #ffcb60);
+  pointer-events: none;
+  animation: slash-arc 0.36s ease-out both;
+}
+.diorama-slash.dir-right {
+  translate: 80% 0;
+  rotate: 22deg;
+}
+.diorama-slash.dir-left {
+  translate: -80% 0;
+  rotate: -158deg;
+}
+.diorama-slash.dir-down {
+  translate: 0 80%;
+  rotate: 112deg;
+}
+.diorama-slash.dir-up {
+  translate: 0 -80%;
+  rotate: -68deg;
+}
+.diorama-callout {
+  position: absolute;
+  left: 50%;
+  top: -82%;
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: 700 10px/1.2 Silkscreen, monospace;
+  letter-spacing: 0.04em;
+  background: #101428f0;
+  border: 1px solid #ffcb60aa;
+  color: var(--gold);
+  box-shadow: 0 4px 12px #00000080;
+  pointer-events: none;
+  z-index: 6;
+  animation: callout-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.diorama-callout.is-jump {
+  color: #7ee8ff;
+  border-color: #65dffaaa;
+}
+.diorama-callout.is-attack {
+  color: #ffb2bc;
+  border-color: #ff7c8f;
+}
+.diorama-callout.is-openDoor {
+  color: var(--green);
+  border-color: #71e7bc;
+}
+/* Integrated live interpreter code panel */
+.diorama-runner {
+  margin-top: 10px;
+  border-radius: 11px;
+  border: 1px solid #2b3252;
+  background: #0d1120;
+  overflow: hidden;
+}
+.diorama-runner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #171d33;
+  border-bottom: 1px solid #262d49;
+  font: 600 12px var(--code);
+}
+.diorama-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #cdd6f4;
+}
+.diorama-file svg {
+  width: 14px;
+  height: 14px;
+  color: var(--violet);
+}
+.diorama-cmd {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--gold);
+  background: #ffcb6016;
+  border: 1px solid #ffcb603b;
+  white-space: nowrap;
+}
+.diorama-cmd.is-jump {
+  color: #7ee8ff;
+  background: #65dffa16;
+  border-color: #65dffa45;
+}
+.diorama-cmd.is-attack {
+  color: #ffb0ba;
+  background: #ff6e7f1c;
+  border-color: #ff7c8f50;
+}
+.diorama-cmd.is-check {
+  color: #d0c2ff;
+  background: #b9a6ff1a;
+  border-color: #b9a6ff45;
+}
+.diorama-cmd.is-openDoor {
+  color: var(--green);
+  background: #71e7bc1a;
+  border-color: #71e7bc4d;
+}
+.diorama-code {
+  padding: 6px 0;
+  font: 500 11.8px/1.52 var(--code);
+  overflow-x: auto;
+}
+.diorama-code-line {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  padding: 1px 10px 1px 0;
+  border-left: 2.5px solid transparent;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+  white-space: pre;
+}
+.diorama-code-line.is-active {
+  background: #ffcb601a;
+  border-left-color: var(--gold);
+}
+.diorama-code-line.is-active.is-jump {
+  background: #65dffa1a;
+  border-left-color: #65dffa;
+}
+.diorama-code-line.is-active.is-attack {
+  background: #ff6e7f20;
+  border-left-color: var(--red);
+}
+.diorama-code-line.is-active.is-check {
+  background: #b9a6ff1e;
+  border-left-color: var(--violet);
+}
+.diorama-code-line.is-active.is-openDoor {
+  background: #71e7bc20;
+  border-left-color: var(--green);
+}
+.diorama-ln {
+  text-align: right;
+  padding-right: 8px;
+  color: #5f6a8c;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.diorama-code-line.is-active .diorama-ln {
+  color: var(--gold);
+  font-weight: 700;
+}
+.diorama-code code {
+  color: #dbe2fb;
+  font: inherit;
+}
+.tok-kw {
+  color: #c79bff;
+}
+.tok-ty {
+  color: #65dffa;
+}
+.tok-fn {
+  color: #ffcb60;
+}
+.tok-str {
+  color: #71e7bc;
+}
+.tok-num {
+  color: #ffa66b;
+}
+.tok-id {
+  color: #edf2ff;
+}
+.tok-op {
+  color: #93a0c6;
+}
+.tok-cm {
+  color: #6c779b;
+}
+.diorama-watch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid #242b47;
+  background: #12172a;
   font-size: 12px;
+  flex-wrap: wrap;
+}
+.diorama-line-tag {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: 700 11px var(--code);
+  background: #272d4c;
+  color: var(--violet);
+}
+.diorama-line-tag.is-attack {
+  background: #3d1d2b;
+  color: var(--red);
+}
+.diorama-line-tag.is-jump {
+  background: #163242;
+  color: #7ee8ff;
+}
+.diorama-line-tag.is-openDoor {
+  background: #14362e;
+  color: var(--green);
+}
+.diorama-msg {
+  color: #dce3fc;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.diorama-vars {
+  margin-left: auto;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.diorama-vars code {
+  font: 600 11px var(--code);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #1b223b;
+  border: 1px solid #2d3659;
+  color: #b7c4ec;
 }
 .diorama-caption {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 8px;
+  padding-inline: 2px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
@@ -297,6 +599,39 @@ html {
 .diorama-try:hover {
   color: #fff;
   background: #2b274b;
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes slash-arc {
+  0% {
+    opacity: 0;
+    scale: 0.55;
+  }
+  40% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+@keyframes callout-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translateY(-6px) scale(1);
+  }
 }
 .landing-section {
   min-height: calc(100dvh - var(--bar-h));
@@ -1308,6 +1643,15 @@ html {
   }
   .hero-copy h1 {
     font-size: 38px;
+  }
+  .diorama-code {
+    font-size: 10.5px;
+  }
+  .diorama-vars {
+    margin-left: 0;
+  }
+  .diorama-caption b {
+    display: inline;
   }
   .landing-play {
     padding-inline: 12px;
