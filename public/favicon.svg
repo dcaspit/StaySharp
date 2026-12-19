@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FFFFFF"/><path d="M20 28 A12 12 0 0 1 44 28 Z" fill="#D9922E"/><rect x="12" y="28" width="40" height="4" rx="1" fill="#1C1917"/><rect x="12" y="38.5" width="6" height="2" fill="#1F7A4D"/><rect x="14" y="36.5" width="2" height="6" fill="#1F7A4D"/><rect x="21" y="37" width="31" height="5" rx="2.5" fill="#1F7A4D"/><rect x="12" y="47.5" width="6" height="2" fill="#C2414A"/><rect x="21" y="46" width="20" height="5" rx="2.5" fill="#C2414A"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect width="32" height="32" rx="6" fill="#1d2d44" />
+  <rect x="2" y="2" width="28" height="28" rx="4" fill="#2b4570" stroke="#ffd166" stroke-width="2" />
+  <!-- Pixel sword + emerald gem -->
+  <rect x="20" y="6" width="4" height="4" fill="#e2e8f0" />
+  <rect x="17" y="9" width="4" height="4" fill="#cbd5e1" />
+  <rect x="14" y="12" width="4" height="4" fill="#e2e8f0" />
+  <rect x="11" y="15" width="4" height="4" fill="#94a3b8" />
+  <rect x="7" y="16" width="8" height="3" fill="#ffd166" />
+  <rect x="8" y="19" width="3" height="6" fill="#92400e" />
+  <rect x="7" y="24" width="5" height="3" fill="#ffd166" />
+  <rect x="10" y="17" width="2" height="2" fill="#34d399" />
+</svg>

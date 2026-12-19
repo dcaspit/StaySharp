@@ -1,5 +1,5 @@
 {
-  "name": "morningdiff",
+  "name": "devrealm-mobile-rpg",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,7 +8,6 @@
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "check": "node --experimental-strip-types scripts/check-bank.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test"
