@@ -488,6 +488,14 @@ dialog::backdrop {
 .path-head h1 span {
   color: var(--text);
 }
+.demo-steam-badge {
+  margin-top: 8px;
+  max-width: 36rem;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 .world {
   overflow: hidden;
   border-color: #414260;
@@ -1259,6 +1267,12 @@ dialog::backdrop {
 .victory > svg:first-child {
   width: 36px;
   height: 36px;
+}
+.victory-demo-cue {
+  max-width: 28rem;
+  color: #d5dbee;
+  font-size: 14px;
+  line-height: 1.45;
 }
 /* Shared code view */
 .toolbar {

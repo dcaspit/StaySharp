@@ -19,11 +19,9 @@ import {
   currentAccount,
   signIn,
   signOut,
-  updatePlan,
   validateConfirm,
   validateHandle,
   validatePassword,
-  type PlanId,
 } from '../engine/account'
 import { useGame } from '../game'
 import {
@@ -38,54 +36,45 @@ import { HeroDiorama } from './HeroDiorama'
 import { HeroSprite } from './Sprites'
 
 const LandingDemo = lazy(() => import('./LandingDemo'))
-const sections = ['demo', 'dungeon', 'pricing', 'auth']
+const sections = ['demo', 'dungeon', 'editions', 'auth']
 const rooms = DEFAULT_TRACK.nodes
 
-const plans: {
-  id: PlanId
-  name: string
-  monthly: string
-  yearly: string
-  tag?: string
-  cta: string
-  features: string[]
-}[] = [
+const editions = [
   {
-    id: 'adventurer',
-    name: 'Adventurer',
-    monthly: 'Free',
-    yearly: 'Free',
-    cta: 'Play now',
-    features: ['All 7 rooms', 'Gear & paperdoll', 'Local saves'],
+    id: 'demo',
+    name: 'Free Browser Demo',
+    price: 'Free',
+    tag: 'Playable now',
+    featured: true,
+    features: [
+      'All 7 TypeScript Dungeon rooms',
+      'Local save in this browser',
+      'Full Web Worker interpreter',
+      'Gear and character sheet',
+    ],
   },
   {
-    id: 'guild',
-    name: 'Guild Pro',
-    monthly: '$9',
-    yearly: '$7',
+    id: 'steam',
+    name: 'Full Game on Steam',
+    price: '$19.99',
+    priceNote: 'one-time',
     tag: 'Planned',
-    cta: 'Save tier locally',
-    features: ['More tracks', 'Cloud sync', 'Boss run feedback'],
+    featured: false,
+    features: [
+      'Desktop Windows, macOS, and Linux',
+      'Seeded roguelite dungeon runs',
+      'Relics, consumables, and floor bosses',
+      'Steam Cloud saves',
+      'Optional $14.99 expansion DLCs, including a future free-roam overworld',
+    ],
   },
-  {
-    id: 'team',
-    name: 'Team',
-    monthly: 'Custom',
-    yearly: 'Custom',
-    tag: 'Planned',
-    cta: 'Save tier locally',
-    features: ['Shared rooms', 'Class view', 'Group setup'],
-  },
-]
+] as const
 
-const guildPlan = plans.find((item) => item.id === 'guild')
-const annualSavingsPct = guildPlan
-  ? Math.round(
-      ((Number(guildPlan.monthly.replace(/\D/g, '')) - Number(guildPlan.yearly.replace(/\D/g, ''))) /
-        Number(guildPlan.monthly.replace(/\D/g, ''))) *
-        100,
-    )
-  : 0
+function sectionLabel(id: string) {
+  if (id === 'auth') return 'Sign in'
+  if (id === 'editions') return 'Editions'
+  return id[0].toUpperCase() + id.slice(1)
+}
 
 function Brand({ onClick }: { onClick: () => void }) {
   return (
@@ -112,8 +101,6 @@ export default function LandingPage() {
   const scroll = useScrollProgress()
   const active = useActiveSection(sections)
   const [menu, setMenu] = useState(false)
-  const [yearly, setYearly] = useState(false)
-  const [plan, setPlan] = useState<PlanId>('adventurer')
   const [tab, setTab] = useState<'in' | 'up'>('up')
   const [account, setAccount] = useState(() => currentAccount())
   const started =
@@ -139,17 +126,6 @@ export default function LandingPage() {
 
   function play() {
     go(started ? (`room/${currentRoom.id}` as const) : 'room/first-gate')
-  }
-
-  function pickPlan(next: PlanId) {
-    if (next === 'adventurer') {
-      play()
-      return
-    }
-    setPlan(next)
-    if (account) updatePlan(next)
-    setTab(account ? 'in' : 'up')
-    scrollToId('auth')
   }
 
   const activeIndex = sections.indexOf(active)
@@ -180,7 +156,7 @@ export default function LandingPage() {
                 scrollToId(id)
               }}
             >
-              {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
+              {sectionLabel(id)}
             </a>
           ))}
           <i
@@ -236,7 +212,7 @@ export default function LandingPage() {
                 requestAnimationFrame(() => scrollToId(id))
               }}
             >
-              {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
+              {sectionLabel(id)}
             </a>
           ))}
         </div>
@@ -245,14 +221,15 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1}>
         <section className="landing-hero" data-testid="landing-hero">
           <div className="hero-copy">
-            <p className="landing-kicker">TypeScript Dungeon</p>
+            <p className="landing-kicker">Free Playable Browser Demo</p>
             <h1>
-              <span className="hero-line">Learn to code</span>
-              <span className="hero-line">Escape the Dungeon</span>
+              <span className="hero-line">Escape the dungeon</span>
+              <span className="hero-line">with TypeScript</span>
             </h1>
             <p className="hero-lead">
-              Write TypeScript to move, jump, fight guards, and escape seven dungeon rooms in your
-              browser. Free to play, with no account needed.
+              DevRealm is an old-school RPG coding roguelite coming to Steam. Clear dungeons, level
+              up, collect gear, and defeat bosses. This live web build is the free playable browser
+              demo: seven TypeScript Dungeon rooms, zero signup required.
             </p>
             <div className="hero-actions">
               <a
@@ -283,83 +260,69 @@ export default function LandingPage() {
 
         <section id="dungeon" className="landing-section" data-reveal>
           <div className="section-head dungeon-head">
-            <p className="landing-kicker">7 rooms to escape</p>
+            <p className="landing-kicker">7 rooms in the browser demo</p>
             <h2>Seven rooms, six gear slots</h2>
           </div>
           <DungeonTrackPreview onPlay={play} onCharacter={() => go('character')} />
         </section>
 
-        <section id="pricing" className="landing-section" data-reveal>
-          <div className="section-head pricing-head">
-            <h2>Play all seven rooms free</h2>
+        <section id="editions" className="landing-section" data-reveal>
+          <div className="section-head editions-head">
+            <h2>Play the demo now. Steam comes later.</h2>
+            <p>
+              The browser demo is free and complete for all seven rooms. The full desktop roguelite
+              is planned as a one-time Steam purchase. No checkout or waitlist is open yet.
+            </p>
           </div>
-          <div className="billing" role="group" aria-label="Billing period">
-            <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
-              Monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={yearly}
-              data-testid="pricing-annual"
-              onClick={() => setYearly(true)}
-            >
-              Annual {annualSavingsPct > 0 && <b className="save-tag">-{annualSavingsPct}%</b>}
-            </button>
-            <i
-              className="billing-thumb"
-              aria-hidden="true"
-              style={{ transform: `translate3d(${yearly ? 100 : 0}%, 0, 0)` }}
-            />
-          </div>
-          <div className="price-grid">
-            {plans.map((item, i) => {
-              const price = yearly ? item.yearly : item.monthly
-              const paid = item.id === 'guild'
-              return (
-                <article
-                  key={item.id}
-                  className={'price-card panel' + (item.id === 'adventurer' ? ' is-featured' : '')}
-                  style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
-                >
-                  <div className="price-card-top">
-                    <h3 className="price-name">{item.name}</h3>
-                    {item.tag && <span className="price-tag">{item.tag}</span>}
-                  </div>
-                  <p className="price" data-testid={'price-' + item.id}>
-                    <span key={price + String(yearly)} className="price-value">
-                      {price}
-                    </span>
-                    {paid && <small>{yearly ? '/mo yearly' : '/mo'}</small>}
-                  </p>
-                  <ul>
-                    {item.features.map((feature, fi) => (
-                      <li key={feature} style={{ transitionDelay: `${80 + fi * 50}ms` }}>
-                        <Check /> {feature}
-                      </li>
-                    ))}
-                  </ul>
+          <div className="edition-grid">
+            {editions.map((item, i) => (
+              <article
+                key={item.id}
+                className={'edition-card panel' + (item.featured ? ' is-featured' : '')}
+                data-testid={'edition-' + item.id}
+                style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
+              >
+                <div className="edition-card-top">
+                  <h3 className="edition-name">{item.name}</h3>
+                  <span className="edition-tag">{item.tag}</span>
+                </div>
+                <p className="edition-price" data-testid={'price-' + item.id}>
+                  <span className="edition-price-value">{item.price}</span>
+                  {'priceNote' in item && item.priceNote ? <small>{item.priceNote}</small> : null}
+                </p>
+                <ul>
+                  {item.features.map((feature) => (
+                    <li key={feature}>
+                      <Check /> {feature}
+                    </li>
+                  ))}
+                </ul>
+                {item.id === 'demo' ? (
                   <button
-                    className={item.id === 'adventurer' ? 'primary' : 'secondary'}
+                    className="primary"
                     type="button"
-                    onClick={() => pickPlan(item.id)}
+                    data-testid="edition-play-now"
+                    onClick={play}
                   >
-                    {item.cta}
+                    Play now
                   </button>
-                </article>
-              )
-            })}
+                ) : (
+                  <p className="edition-status" data-testid="edition-steam-status">
+                    Planned · Steam page coming soon
+                  </p>
+                )}
+              </article>
+            ))}
           </div>
-          <p className="pricing-note">
-            All seven rooms are free now. Guild Pro and Team are planned; choosing either tier saves
-            your preference in this browser only, with no billing or server waitlist active yet.
+          <p className="editions-note">
+            The Full Game on Steam is planned at $19.99 one-time, with optional $14.99 expansion
+            DLCs. There is no Steam store page, checkout, or email waitlist yet.
           </p>
         </section>
 
         <AuthSection
           tab={tab}
           setTab={setTab}
-          plan={plan}
-          setPlan={setPlan}
           account={account}
           level={progress.level}
           xp={save.xp}
@@ -371,7 +334,7 @@ export default function LandingPage() {
         />
       </main>
       <footer className="landing-foot">
-        <p>DevRealm: TypeScript Dungeon. Progress stays in this browser.</p>
+        <p>DevRealm: Free Browser Demo of the Steam coding roguelite. Progress stays in this browser.</p>
         <a
           href="/rooms"
           onClick={(event) => {
@@ -400,8 +363,6 @@ function passwordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string 
 function AuthSection({
   tab,
   setTab,
-  plan,
-  setPlan,
   account,
   level,
   xp,
@@ -413,8 +374,6 @@ function AuthSection({
 }: {
   tab: 'in' | 'up'
   setTab: (tab: 'in' | 'up') => void
-  plan: PlanId
-  setPlan: (plan: PlanId) => void
   account: ReturnType<typeof currentAccount>
   level: number
   xp: number
@@ -465,8 +424,7 @@ function AuthSection({
     }
     setBusy(true)
     setFormError('')
-    const result =
-      tab === 'up' ? await createAccount(handle, password, plan) : await signIn(handle, password)
+    const result = tab === 'up' ? await createAccount(handle, password) : await signIn(handle, password)
     setBusy(false)
     if (!result.ok) {
       setFormError(result.error)
@@ -482,10 +440,10 @@ function AuthSection({
       <div className="auth-layout">
         <div className="auth-pitch">
           <div className="section-head">
-            <h2>{account ? `Signed in as ${account.handle}` : 'Save a local handle'}</h2>
+            <h2>{account ? `Signed in as ${account.handle}` : 'Name your hero locally'}</h2>
             <p>
-              Optional browser profile that labels your HUD and remembers your tier interest on this
-              device. Nothing is sent to a server.
+              Optional local handle stored in this browser. It labels your HUD. Nothing is sent to a
+              server, and you can play all seven rooms without it.
             </p>
           </div>
           <ul className="auth-perks">
@@ -521,12 +479,7 @@ function AuthSection({
                 <div>
                   <span className="auth-status-pill">Saved locally</span>
                   <h3>{account.handle}</h3>
-                  <p className="muted">
-                    <strong className="gold">
-                      {plans.find((item) => item.id === account.plan)?.name ?? 'Adventurer'}
-                    </strong>
-                    {account.plan === 'adventurer' ? ' (Free)' : ' (Planned, saved locally)'}
-                  </p>
+                  <p className="muted">Local hero handle for this browser demo</p>
                 </div>
               </div>
               <div className="auth-stat-row">
@@ -599,25 +552,6 @@ function AuthSection({
               </div>
 
               <form id="auth-panel" className="auth-form" onSubmit={submit} noValidate>
-                {tab === 'up' && (
-                  <div className="auth-plan-group">
-                    <span className="auth-plan-label">Saved tier preference</span>
-                    <div className="auth-plan-pills" role="group" aria-label="Account plan">
-                      {plans.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={'auth-plan-pill' + (plan === item.id ? ' is-selected' : '')}
-                          aria-pressed={plan === item.id}
-                          onClick={() => setPlan(item.id)}
-                        >
-                          {item.id === 'team' ? 'Team' : item.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className="auth-field">
                   <div className="auth-label-row">
                     <label htmlFor="auth-handle">Adventurer handle</label>

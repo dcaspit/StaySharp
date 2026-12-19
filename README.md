@@ -10,7 +10,7 @@ This repository currently ships that web demo. Steam packaging is the product ta
 
 ## Current playable slice: TypeScript Dungeon
 
-`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the map, lesson list, and replays. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
+`/` is the landing page: a live demo of the first room, the seven-room list, Free Browser Demo and planned Steam editions, and an optional local browser handle. **Play now** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the map, lesson list, and replays. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
 
 Rooms, in order:
 

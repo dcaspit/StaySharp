@@ -50,7 +50,7 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/engine/progression.ts` | Ranks, unlocks, streaks, chests, potions, boss grades S/A/B/C |
 | `src/engine/characterStats.ts` | Combat stats from level, streak, and equipped gear |
 | `src/engine/storage.ts` | Dungeon save load / persist / clear |
-| `src/engine/account.ts` | Optional local landing handle and plan preference |
+| `src/engine/account.ts` | Optional local landing handle (`devrealm.account.v1`) |
 | `src/types/rpg.ts` | Shared save, room, gear, and rank types |
 | `src/components/LandingPage.tsx` | `/` landing, section nav, local handle |
 | `src/components/LandingDemo.tsx` | Live first-room demo (lazy from landing) |
@@ -110,13 +110,13 @@ Also used: `devrealm.sound` and `devrealm.mini` via `preference` / `remember` in
 
 Preserve attributes relied on by [`e2e/landing.spec.ts`](e2e/landing.spec.ts), [`e2e/workspace.spec.ts`](e2e/workspace.spec.ts), and [`e2e/rpg-mvp.spec.ts`](e2e/rpg-mvp.spec.ts). Key ids:
 
-**Landing** (`e2e/landing.spec.ts`): `landing-hero`, `landing-enter`, `demo-run-btn`, `hero`, `demo-victory`, `demo-step-counter`, `price-guild`, `pricing-annual`, `auth-tab-signin`, `auth-tab-signup`, `auth-handle`, `auth-password`, `auth-confirm`, `auth-submit`, `auth-signed-in`, `landing-handle`, `auth-sign-out`, `diorama-hero`, `track-hero`.
+**Landing** (`e2e/landing.spec.ts`): `landing-hero`, `landing-enter`, `demo-run-btn`, `hero`, `demo-victory`, `demo-step-counter`, `edition-demo`, `edition-steam`, `price-demo`, `price-steam`, `edition-play-now`, `edition-steam-status`, `auth-tab-signin`, `auth-tab-signup`, `auth-handle`, `auth-password`, `auth-confirm`, `auth-submit`, `auth-signed-in`, `landing-handle`, `auth-sign-out`, `diorama-hero`, `track-hero`.
 
 **Workspace / character** (`e2e/workspace.spec.ts`): `continue-quest-btn`, `hero`, `feedback`, `code-editor`, `quest-victory-banner`, `equip-slot-weapon`, `char-mp`, `nav-inventory-btn`, `run-code-btn`, `gear-bag-grid`, `bag-item-eq-head-crown`, `slot-tooltip-weapon`, `item-tooltip-eq-head-crown`, `selected-item-bar`.
 
 **Full clear** (`e2e/rpg-mvp.spec.ts`): `run-code-btn`, `code-editor`, `quest-victory-banner`, `boss-grade`, `hud-level`, `hud-xp`, `equip-slot-head`, `nav-inventory-btn`, `open-chest-btn`, `chest-reward-toast`, `nav-track-btn`, `hud-quests`.
 
-If you change a testid, update the spec in the same PR. Landing e2e currently expects the hero heading to contain `Learn to code`, **Play now** on `landing-enter`, and Guild price text `$9` / `$7`. Those are live contracts until a dedicated UI PR changes both copy and tests.
+If you change a testid, update the spec in the same PR. Landing e2e expects the hero heading to contain `Escape the dungeon`, **Play now** on `landing-enter`, Free Browser Demo / Steam edition copy, and `$19.99` on the planned Steam card.
 
 ### Accessibility and polish bar
 

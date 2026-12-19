@@ -84,7 +84,7 @@ export function App() {
     const moveFocus = mounted.current
     mounted.current = true
     if (home) {
-      document.title = 'DevRealm: TypeScript Dungeon'
+      document.title = 'DevRealm: Free Browser Demo'
       window.scrollTo(0, 0)
       if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
       return

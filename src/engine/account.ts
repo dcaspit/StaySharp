@@ -103,7 +103,7 @@ export async function hashPassword(password: string, salt: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function createAccount(handleInput: string, password: string, plan: PlanId) {
+export async function createAccount(handleInput: string, password: string, plan: PlanId = 'adventurer') {
   const handleError = validateHandle(handleInput)
   const passwordError = validatePassword(password)
   if (handleError || passwordError) return { ok: false as const, error: handleError || passwordError }
