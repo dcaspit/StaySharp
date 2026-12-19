@@ -1,0 +1,313 @@
+import { getEquipmentUnlockedByNode } from '../data/equipment.ts'
+import type {
+  BossGrade,
+  ChestRarity,
+  ChestReward,
+  EquipmentItem,
+  PendingChest,
+  PlayerProgressSummary,
+  PlayerSaveState,
+  RankDefinition,
+  Track,
+} from '../types/rpg.ts'
+import { autoEquipNewLoot } from './characterStats.ts'
+
+export const MOBILE_RANKS: RankDefinition[] = [
+  {
+    level: 1,
+    title: 'Apprentice Mobile Dev',
+    shortTitle: 'Apprentice',
+    minXp: 0,
+    gearLabel: 'Wooden Stylus',
+    badgeColor: '#94a3b8',
+  },
+  {
+    level: 2,
+    title: 'Expo Squire',
+    shortTitle: 'Expo Squire',
+    minXp: 100,
+    gearLabel: 'Metro Buckler',
+    badgeColor: '#38bdf8',
+  },
+  {
+    level: 3,
+    title: 'Layout Ranger',
+    shortTitle: 'Layout Ranger',
+    minXp: 240,
+    gearLabel: 'Flexbox Longbow',
+    badgeColor: '#22c55e',
+  },
+  {
+    level: 4,
+    title: 'State Knight',
+    shortTitle: 'State Knight',
+    minXp: 500,
+    gearLabel: 'Memoized Blade',
+    badgeColor: '#a855f7',
+  },
+  {
+    level: 5,
+    title: 'Navigation Mage',
+    shortTitle: 'Nav Mage',
+    minXp: 660,
+    gearLabel: 'Deep-Link Staff',
+    badgeColor: '#f97316',
+  },
+  {
+    level: 6,
+    title: 'Native Champion',
+    shortTitle: 'Champion',
+    minXp: 840,
+    gearLabel: 'Hermes Aegis',
+    badgeColor: '#ec4899',
+  },
+  {
+    level: 7,
+    title: 'Master of Mobile Development',
+    shortTitle: 'Mobile Master',
+    minXp: 1200,
+    gearLabel: 'Crown of 60 FPS',
+    badgeColor: '#f5b700',
+  },
+]
+
+export function getRankForXp(xp: number): {
+  rank: RankDefinition
+  nextRank: RankDefinition | null
+} {
+  let current = MOBILE_RANKS[0]
+  let next: RankDefinition | null = MOBILE_RANKS[1] ?? null
+
+  for (let i = 0; i < MOBILE_RANKS.length; i++) {
+    const candidate = MOBILE_RANKS[i]
+    if (xp >= candidate.minXp) {
+      current = candidate
+      next = MOBILE_RANKS[i + 1] ?? null
+    } else {
+      break
+    }
+  }
+
+  return { rank: current, nextRank: next }
+}
+
+export function getUnlockedNodeIds(track: Track, completedNodeIds: string[]): Set<string> {
+  const completed = new Set(completedNodeIds)
+  const unlocked = new Set<string>()
+  const sorted = [...track.nodes].sort((a, b) => a.order - b.order)
+
+  for (let i = 0; i < sorted.length; i++) {
+    const node = sorted[i]
+    if (i === 0) {
+      unlocked.add(node.id)
+    } else {
+      const prev = sorted[i - 1]
+      if (completed.has(prev.id)) {
+        unlocked.add(node.id)
+      }
+    }
+  }
+
+  return unlocked
+}
+
+export function getPlayerProgress(save: PlayerSaveState, track: Track): PlayerProgressSummary {
+  const { rank, nextRank } = getRankForXp(save.xp)
+  const xpIntoLevel = nextRank ? Math.max(0, save.xp - rank.minXp) : rank.minXp
+  const xpRequiredForLevel = nextRank ? Math.max(1, nextRank.minXp - rank.minXp) : rank.minXp
+  const levelProgressPct = nextRank
+    ? Math.min(100, Math.round((xpIntoLevel / xpRequiredForLevel) * 100))
+    : 100
+
+  const unlockedNodeIds = getUnlockedNodeIds(track, save.completedNodeIds)
+  const completedSet = new Set(save.completedNodeIds)
+  const sortedNodes = [...track.nodes].sort((a, b) => a.order - b.order)
+
+  const trackCompletedCount = sortedNodes.filter((n) => completedSet.has(n.id)).length
+  const nextUnfinished = sortedNodes.find((n) => unlockedNodeIds.has(n.id) && !completedSet.has(n.id))
+  const currentNodeId = nextUnfinished?.id ?? sortedNodes[sortedNodes.length - 1]?.id ?? null
+
+  const bossNode = sortedNodes.find((n) => n.kind === 'boss')
+  const bossDefeated = Boolean(bossNode && completedSet.has(bossNode.id))
+
+  return {
+    level: rank.level,
+    rank,
+    nextRank,
+    xp: save.xp,
+    xpIntoLevel,
+    xpRequiredForLevel,
+    levelProgressPct,
+    completedCount: trackCompletedCount,
+    totalNodes: sortedNodes.length,
+    unlockedNodeIds,
+    currentNodeId,
+    bossDefeated,
+  }
+}
+
+export function calculateBossGrade(mistakes: number, hintsUsed: number): BossGrade {
+  const penalty = mistakes + hintsUsed
+  if (penalty === 0) return 'S'
+  if (penalty <= 2) return 'A'
+  if (penalty <= 4) return 'B'
+  return 'C'
+}
+
+export function getLocalDateKey(now: Date = new Date()): string {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function computeUpdatedStreak(
+  currentStreak: number,
+  lastActiveDate: string | null,
+  todayKey: string,
+): { streakDays: number; lastActiveDate: string } {
+  if (lastActiveDate === todayKey) {
+    return { streakDays: Math.max(1, currentStreak), lastActiveDate: todayKey }
+  }
+  if (lastActiveDate) {
+    const prev = new Date(`${lastActiveDate}T00:00:00`)
+    const today = new Date(`${todayKey}T00:00:00`)
+    const diffDays = Math.round((today.getTime() - prev.getTime()) / 86_400_000)
+    if (diffDays === 1) {
+      return { streakDays: currentStreak + 1, lastActiveDate: todayKey }
+    }
+  }
+  return { streakDays: 1, lastActiveDate: todayKey }
+}
+
+export function activateXpPotion(save: PlayerSaveState): PlayerSaveState {
+  if (save.activeXpBoost || save.inventory.xpPotions <= 0) return save
+  return {
+    ...save,
+    activeXpBoost: true,
+    inventory: {
+      ...save.inventory,
+      xpPotions: save.inventory.xpPotions - 1,
+    },
+  }
+}
+
+export function openNextChest(save: PlayerSaveState): {
+  nextSave: PlayerSaveState
+  reward: ChestReward | null
+} {
+  if (save.pendingChests.length === 0) {
+    return { nextSave: save, reward: null }
+  }
+  const [chest, ...rest] = save.pendingChests
+  const table: Record<ChestRarity, { gems: number; xpPotions: number; hintScrolls: number }> = {
+    common: { gems: 35, xpPotions: 1, hintScrolls: 1 },
+    epic: { gems: 75, xpPotions: 1, hintScrolls: 2 },
+    legendary: { gems: 200, xpPotions: 2, hintScrolls: 3 },
+  }
+  const drop = table[chest.rarity]
+  const reward: ChestReward = {
+    chest,
+    gems: drop.gems,
+    xpPotions: drop.xpPotions,
+    hintScrolls: drop.hintScrolls,
+  }
+
+  return {
+    nextSave: {
+      ...save,
+      gems: save.gems + drop.gems,
+      inventory: {
+        xpPotions: save.inventory.xpPotions + drop.xpPotions,
+        hintScrolls: save.inventory.hintScrolls + drop.hintScrolls,
+      },
+      pendingChests: rest,
+    },
+    reward,
+  }
+}
+
+export function applyNodeCompletion(
+  save: PlayerSaveState,
+  nodeId: string,
+  xpReward: number,
+  badgeId?: string,
+  options?: {
+    sourceTitle?: string
+    chestRarity?: ChestRarity
+    todayKey?: string
+  },
+): {
+  nextSave: PlayerSaveState
+  xpGained: number
+  boostUsed: boolean
+  leveledUp: boolean
+  previousRank: RankDefinition
+  newRank: RankDefinition
+  newlyEarnedBadgeId: string | null
+  spawnedChest: PendingChest | null
+  unlockedEquipment: EquipmentItem[]
+} {
+  const previousRank = getRankForXp(save.xp).rank
+  const alreadyCompleted = save.completedNodeIds.includes(nodeId)
+  const boostUsed = !alreadyCompleted && save.activeXpBoost
+  const xpGained = alreadyCompleted ? 0 : boostUsed ? xpReward * 2 : xpReward
+  const nextXp = save.xp + xpGained
+
+  const completedNodeIds = alreadyCompleted
+    ? save.completedNodeIds
+    : [...save.completedNodeIds, nodeId]
+
+  const hasBadge = badgeId ? save.earnedBadgeIds.includes(badgeId) : true
+  const newlyEarnedBadgeId = badgeId && !hasBadge ? badgeId : null
+  const earnedBadgeIds = newlyEarnedBadgeId
+    ? [...save.earnedBadgeIds, newlyEarnedBadgeId]
+    : save.earnedBadgeIds
+
+  const todayKey = options?.todayKey ?? getLocalDateKey()
+  const streak = computeUpdatedStreak(save.streakDays, save.lastActiveDate, todayKey)
+
+  const spawnedChest: PendingChest | null = !alreadyCompleted
+    ? {
+        id: `chest-${nodeId}-${completedNodeIds.length}`,
+        rarity: options?.chestRarity ?? 'common',
+        sourceTitle: options?.sourceTitle ?? nodeId,
+      }
+    : null
+
+  const pendingChests = spawnedChest
+    ? [...save.pendingChests, spawnedChest]
+    : save.pendingChests
+
+  const unlockedEquipment = alreadyCompleted ? [] : getEquipmentUnlockedByNode(nodeId)
+  const equippedGear =
+    unlockedEquipment.length > 0
+      ? autoEquipNewLoot(save.equippedGear, unlockedEquipment)
+      : save.equippedGear
+
+  const newRank = getRankForXp(nextXp).rank
+  const leveledUp = newRank.level > previousRank.level
+
+  return {
+    nextSave: {
+      ...save,
+      xp: nextXp,
+      gems: save.gems + (alreadyCompleted ? 0 : 15),
+      streakDays: streak.streakDays,
+      lastActiveDate: streak.lastActiveDate,
+      activeXpBoost: boostUsed ? false : save.activeXpBoost,
+      pendingChests,
+      equippedGear,
+      completedNodeIds,
+      earnedBadgeIds,
+    },
+    xpGained,
+    boostUsed,
+    leveledUp,
+    previousRank,
+    newRank,
+    newlyEarnedBadgeId,
+    spawnedChest,
+    unlockedEquipment,
+  }
+}
