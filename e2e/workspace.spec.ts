@@ -65,3 +65,35 @@ test('preview equipment, spend a potion and persist rewards before leaving the q
   await expect(page.getByTestId('quest-victory-banner')).toContainText('already collected')
   await expect(page.getByTestId('hud-xp')).toHaveText('XP 200')
 })
+
+test('character page shows visual item tiles with hover stat tooltips and live preview', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/character')
+  await expect(page.getByTestId('gear-bag-grid')).toBeVisible()
+  await expect(page.getByTestId('bag-item-eq-head-crown')).toBeVisible()
+
+  if (!isMobile) {
+    // Hovering equipped weapon slot reveals RPG tooltip with exact stats
+    await page.getByTestId('equip-slot-weapon').hover()
+    const weaponTip = page.getByTestId('slot-tooltip-weapon')
+    await expect(weaponTip).toBeVisible()
+    await expect(weaponTip).toContainText('Wooden Stylus')
+    await expect(weaponTip).toContainText('+2')
+    await expect(weaponTip).toContainText('+5')
+
+    // Hovering locked legendary Crown reveals its stats, unlock quest, and live power delta
+    await page.getByTestId('bag-item-eq-head-crown').hover()
+    const crownTip = page.getByTestId('item-tooltip-eq-head-crown')
+    await expect(crownTip).toBeVisible()
+    await expect(crownTip).toContainText('Crown of 60 FPS')
+    await expect(crownTip).toContainText('+80')
+    await expect(crownTip).toContainText('Unlock: Boss: Lord Jank')
+  } else {
+    // On mobile, tapping a tile reveals the selected item inspector bar with stats
+    await page.getByTestId('bag-item-eq-head-crown').click()
+    await expect(page.getByTestId('selected-item-bar')).toContainText('Crown of 60 FPS')
+    await expect(page.getByTestId('selected-item-bar')).toContainText('+80 HP')
+  }
+})
