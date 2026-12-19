@@ -1,0 +1,49 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function openSection(page: Page, name: string) {
+  const link = page.getByRole('link', { name, exact: true }).first()
+  if (!(await link.isVisible())) await page.getByRole('button', { name: 'Open menu' }).click()
+  await page.getByRole('link', { name, exact: true }).last().click()
+}
+
+test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('landing-hero')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Write the route')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Enter the dungeon')
+
+  await openSection(page, 'Demo')
+  await expect(page.getByTestId('demo-run-btn')).toBeVisible()
+  await page.getByTestId('demo-preset-unlock').click()
+  await page.getByTestId('demo-run-btn').click()
+  await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '6,4', { timeout: 8000 })
+  await expect(page.getByTestId('demo-victory')).toContainText('Gate opened', { timeout: 8000 })
+  await expect(page.getByTestId('demo-step-counter')).toContainText('Step')
+
+  await openSection(page, 'Pricing')
+  await expect(page.getByTestId('price-guild')).toContainText('$9')
+  await page.getByTestId('pricing-annual').click()
+  await expect(page.getByTestId('price-guild')).toContainText('$7')
+
+  await openSection(page, 'Sign in')
+  await page.getByTestId('auth-tab-signin').click()
+  await expect(page.getByTestId('auth-tab-signin')).toHaveAttribute('aria-selected', 'true')
+  await page.getByTestId('auth-tab-signup').click()
+  await page.getByTestId('auth-handle').fill('RuneWalker')
+  await page.getByTestId('auth-password').fill('dungeon-key')
+  await page.getByTestId('auth-confirm').fill('dungeon-key')
+  await page.getByTestId('auth-submit').click()
+  await expect(page.getByTestId('auth-signed-in')).toContainText('RuneWalker')
+  await expect(page.getByTestId('landing-handle')).toHaveText('RuneWalker')
+  await page.getByTestId('auth-sign-out').click()
+  await page.getByTestId('auth-tab-signin').click()
+  await page.getByTestId('auth-handle').fill('RuneWalker')
+  await page.getByTestId('auth-password').fill('dungeon-key')
+  await page.getByTestId('auth-submit').click()
+  await expect(page.getByTestId('auth-signed-in')).toContainText('RuneWalker')
+
+  expect(await page.evaluate(() => localStorage.getItem('devrealm.save.v1'))).toBeNull()
+  await page.getByTestId('landing-enter').click()
+  await expect(page).toHaveURL(/room\/first-gate$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
+})

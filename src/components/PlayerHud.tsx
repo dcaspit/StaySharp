@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Backpack, Flame, Gem, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Backpack, Flame, Gem, House, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
+import { ACCOUNT_EVENT, currentAccount } from '../engine/account'
 import { preference, remember, useGame, type Page } from '../game'
 import { HeroSprite } from './Sprites'
 import { Meter } from './UI'
@@ -14,7 +15,13 @@ const links = [
 export function PlayerHud() {
   const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
+  const [handle, setHandle] = useState(() => currentAccount()?.handle ?? '')
   const quest = route.startsWith('room/')
+  useEffect(() => {
+    const sync = () => setHandle(currentAccount()?.handle ?? '')
+    window.addEventListener(ACCOUNT_EVENT, sync)
+    return () => window.removeEventListener(ACCOUNT_EVENT, sync)
+  }, [])
   function link(page: Page) {
     const [, label, Icon] = links.find((l) => l[0] === page)!
     return (
@@ -42,12 +49,21 @@ export function PlayerHud() {
     <header className={'shell' + (mini ? ' mini' : '') + (quest ? ' playing' : '')}>
       {!quest && (
         <nav aria-label="Main">
-          <div className="brand">
+          <a
+            className="brand"
+            href="/"
+            onClick={(e) => {
+              if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                e.preventDefault()
+                go('home')
+              }
+            }}
+          >
             <img alt="" width="32" height="32" src="/favicon.svg" />
             <span>
               Dev<span>Realm</span>
             </span>
-          </div>
+          </a>
           {links.map(([page]) => link(page))}
           <button
             className="collapse"
@@ -66,12 +82,21 @@ export function PlayerHud() {
         <div className="hud-inner between">
           {quest ? (
             <div className="game-links row">
-              <div className="brand">
+              <a
+                className="brand"
+                href="/"
+                onClick={(e) => {
+                  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                    e.preventDefault()
+                    go('home')
+                  }
+                }}
+              >
                 <img width="30" height="30" src="/favicon.svg" alt="" />
                 <span>
                   Dev<span>Realm</span>
                 </span>
-              </div>
+              </a>
               <button className="flat" onClick={() => go('path')}>
                 <Map /> Rooms
               </button>
@@ -80,7 +105,7 @@ export function PlayerHud() {
             <button className="identity" onClick={() => go('character')} title="View character">
               <HeroSprite size={44} level={p.level} equippedGear={save.equippedGear} />
               <span>
-                <strong>{save.heroName}</strong>{' '}
+                <strong>{handle || save.heroName}</strong>{' '}
                 <small className="gold" data-testid="hud-level">
                   LV.{p.level}
                 </small>
@@ -111,6 +136,9 @@ export function PlayerHud() {
             </div>
           </div>
           <div className="hud-actions row">
+            <button className="icon" title="Landing page" aria-label="Back to landing page" onClick={() => go('home')}>
+              <House />
+            </button>
             {quest && (
               <button
                 className="icon"

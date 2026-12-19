@@ -18,7 +18,7 @@ test('room map, locked exits, accessible list and history', async ({ page }) => 
 })
 
 test('step, resume, debug, save a draft and rerun with the keyboard', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/room/first-gate')
   await page.getByRole('button', { name: 'Step', exact: true }).click()
   await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '3,4')
   await page.getByRole('button', { name: /Resume/ }).click()
@@ -36,7 +36,8 @@ test('step, resume, debug, save a draft and rerun with the keyboard', async ({ p
   await editor.press('Control+Enter')
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
   await page.goto('/')
-  await expect(page).toHaveURL(/room\/embers$/)
+  await expect(page.getByTestId('landing-hero')).toBeVisible()
+  await expect(page.getByTestId('landing-enter')).toHaveText('Continue Room 2')
 })
 
 test('equipment, potion and old campaign isolation', async ({ page }) => {
@@ -50,7 +51,7 @@ test('equipment, potion and old campaign isolation', async ({ page }) => {
   await expect(page.getByTestId('char-mp')).toHaveText('65 / 65')
   await page.getByTestId('nav-inventory-btn').click()
   await page.getByRole('button', { name: 'Activate potion' }).click()
-  await page.goto('/')
+  await page.goto('/room/first-gate')
   await page.getByTestId('code-editor').fill(solutions[0])
   await page.getByTestId('run-code-btn').click()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+200 XP')

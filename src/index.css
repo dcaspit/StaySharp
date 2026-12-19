@@ -187,7 +187,7 @@ small,
 .toggle,
 .toggle button,
 .hud-actions > *,
-nav a,
+.shell nav a,
 .collapse,
 .identity,
 .brand {
@@ -315,7 +315,7 @@ dialog::backdrop {
   top: 12px;
 }
 /* Shell */
-nav {
+.shell nav {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--nav);
@@ -339,7 +339,13 @@ nav {
 .brand span span {
   color: var(--gold);
 }
-nav a,
+.shell nav a.brand {
+  color: inherit;
+  font-weight: inherit;
+  min-height: 80px;
+  padding-left: 9px;
+}
+.shell nav a,
 .collapse {
   border-radius: 12px;
   color: var(--muted);
@@ -348,21 +354,21 @@ nav a,
   gap: 13px;
   min-height: 48px;
 }
-nav a[aria-current] {
+.shell nav a[aria-current] {
   color: #f3efff;
   background: linear-gradient(100deg, #483774, #302954);
   box-shadow: inset 0 0 0 1px #605199;
 }
-nav a[aria-current] svg {
+.shell nav a[aria-current] svg {
   color: #d3beff;
 }
-nav a:hover,
+.shell nav a:hover,
 .collapse:hover,
 .hud-actions button:hover {
   background-color: #282c43;
   color: white;
 }
-nav a b {
+.shell nav a b {
   margin-left: auto;
   font-size: 12px;
   background: var(--gold);
@@ -370,7 +376,7 @@ nav a b {
   padding: 0 6px;
   border-radius: 20px;
 }
-nav a:last-of-type {
+.shell nav a:last-of-type {
   margin-top: auto;
 }
 .collapse {
@@ -1329,7 +1335,7 @@ nav a:last-of-type {
 }
 /* Responsive shell and map */
 @media (min-width: 801px) {
-  .mini nav :is(span, b) {
+  .mini .shell nav :is(span, b) {
     display: none;
   }
   .mini .brand {
@@ -1386,8 +1392,8 @@ nav a:last-of-type {
   :root {
     --nav: 84px;
   }
-  nav :is(span, b),
-  nav .collapse {
+  .shell nav :is(span, b),
+  .shell nav .collapse {
     display: none;
   }
   .brand {
@@ -1400,7 +1406,7 @@ nav a:last-of-type {
   body:has(.mini) {
     --nav: 0px;
   }
-  nav {
+  .shell nav {
     inset: auto 0 0;
     width: auto;
     flex-direction: row;
@@ -1411,11 +1417,11 @@ nav a:last-of-type {
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: #111423fa;
   }
-  nav .brand,
-  nav .collapse {
+  .shell nav .brand,
+  .shell nav .collapse {
     display: none;
   }
-  nav a {
+  .shell nav a {
     position: relative;
     flex-direction: column;
     justify-content: center;
@@ -1427,12 +1433,12 @@ nav a:last-of-type {
     border-radius: 10px;
     line-height: 1.25;
   }
-  nav a[aria-current] {
+  .shell nav a[aria-current] {
     box-shadow: none;
     background: #262340;
     color: #dacbff;
   }
-  nav a b {
+  .shell nav a b {
     position: absolute;
     top: 1px;
     right: 6%;
@@ -1640,7 +1646,7 @@ nav a:last-of-type {
     grid-template-columns: 1fr;
   }
   .char-tabs button,
-  nav a {
+  .shell nav a {
     font-size: 11px;
   }
   .path-head h1 {
