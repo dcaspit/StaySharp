@@ -37,7 +37,7 @@ test('step, resume, debug, save a draft and rerun with the keyboard', async ({ p
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByTestId('landing-enter')).toHaveText('Continue Room 2')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
 })
 
 test('equipment, potion and old campaign isolation', async ({ page }) => {

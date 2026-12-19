@@ -9,12 +9,11 @@ async function openSection(page: Page, name: string) {
 test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Write the route')
-  await expect(page.getByTestId('landing-enter')).toHaveText('Enter the dungeon')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn to code')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
 
   await openSection(page, 'Demo')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
-  await page.getByTestId('demo-preset-unlock').click()
   await page.getByTestId('demo-run-btn').click()
   await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '6,4', { timeout: 8000 })
   await expect(page.getByTestId('demo-victory')).toContainText('Gate opened', { timeout: 8000 })
@@ -101,4 +100,20 @@ test('hero diorama stays still on hover and loops live interpreter motion', asyn
   await expect
     .poll(() => hero.getAttribute('data-position'), { timeout: 4000 })
     .not.toBe(startPos)
+
+  // Track progression animation advances through rooms and equips gear
+  const trackHero = page.getByTestId('track-hero')
+  const startStage = await trackHero.getAttribute('data-stage')
+  await expect
+    .poll(() => trackHero.getAttribute('data-stage'), { timeout: 4000 })
+    .not.toBe(startStage)
+
+  // On mobile, the top-bar menu button is aligned flush to the right
+  if (isMobile) {
+    const menuBtn = page.getByRole('button', { name: 'Open menu' })
+    const box = await menuBtn.boundingBox()
+    const vw = page.viewportSize()!.width
+    expect(box).not.toBeNull()
+    expect(vw - (box!.x + box!.width)).toBeLessThanOrEqual(24)
+  }
 })

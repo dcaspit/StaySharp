@@ -8,7 +8,6 @@ import {
   HardDrive,
   KeyRound,
   Lock,
-  LockKeyhole,
   Menu,
   Shield,
   ShieldCheck,
@@ -17,8 +16,6 @@ import {
   X,
 } from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
-import { EQUIPMENT_CATALOG } from '../data/equipment'
-import type { EquipmentStats } from '../types/rpg'
 import {
   ACCOUNT_EVENT,
   createAccount,
@@ -39,31 +36,20 @@ import {
   useReveal,
   useScrollProgress,
 } from '../landing/motion'
+import { DungeonTrackPreview } from './DungeonTrackPreview'
 import { HeroDiorama } from './HeroDiorama'
-import { ItemSprite } from './ItemSprites'
 import { HeroSprite } from './Sprites'
 
 const LandingDemo = lazy(() => import('./LandingDemo'))
 const sections = ['demo', 'dungeon', 'pricing', 'auth']
 const rooms = DEFAULT_TRACK.nodes
-const showcase = EQUIPMENT_CATALOG.filter((item) =>
-  [
-    'eq-weapon-stylus',
-    'eq-armor-brigandine',
-    'eq-acc-ward',
-    'eq-art-scroll',
-    'eq-head-hood',
-    'eq-weapon-hermes',
-    'eq-head-crown',
-  ].includes(item.id),
-)
 
 const plans: {
   id: PlanId
   name: string
   monthly: string
   yearly: string
-  note: string
+  tag?: string
   cta: string
   features: string[]
 }[] = [
@@ -72,48 +58,28 @@ const plans: {
     name: 'Adventurer',
     monthly: 'Free',
     yearly: 'Free',
-    note: 'Play the full TypeScript dungeon right in this browser.',
-    cta: 'Start free',
-    features: [
-      'All 7 TypeScript Dungeon rooms',
-      'Local progress, drafts, gear, and streaks',
-      'RPG Character paperdoll and inventory',
-    ],
+    cta: 'Play now',
+    features: ['All 7 rooms', 'Gear & paperdoll', 'Local saves'],
   },
   {
     id: 'guild',
     name: 'Guild Pro',
     monthly: '$9',
     yearly: '$7',
-    note: 'Early access waitlist. No payment is collected.',
+    tag: 'Waitlist',
     cta: 'Join waitlist',
-    features: [
-      'Upcoming language tracks (Mobile, Backend, Security)',
-      'Cloud sync across devices',
-      'Custom dungeon drafts & AI boss reviews',
-    ],
+    features: ['More tracks', 'Cloud sync', 'AI boss reviews'],
   },
   {
     id: 'team',
-    name: 'Team / Classroom',
+    name: 'Team',
     monthly: 'Custom',
     yearly: 'Custom',
-    note: 'For a class or studio. Waitlist only.',
-    cta: 'Ask about a class',
-    features: [
-      'Shared room lists for a group',
-      'Local preview of classroom flow',
-      'Direct notes on what a class would need',
-    ],
+    tag: 'Waitlist',
+    cta: 'Join waitlist',
+    features: ['Shared rooms', 'Class view', 'Group setup'],
   },
 ]
-
-function formatStatsLine(stats: EquipmentStats) {
-  return Object.entries(stats)
-    .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
-    .map(([k, v]) => `+${v} ${k.toUpperCase()}`)
-    .join(' · ')
-}
 
 function Brand({ onClick }: { onClick: () => void }) {
   return (
@@ -147,7 +113,7 @@ export default function LandingPage() {
   const started =
     save.completedNodeIds.length > 0 || save.xp > 0 || Object.keys(save.codeDrafts).length > 0
   const currentRoom = rooms.find((room) => room.id === progress.currentNodeId) ?? rooms[0]
-  const playLabel = started ? `Continue Room ${currentRoom.order}` : 'Enter the dungeon'
+  const playLabel = 'Play now'
   const playHref = started ? `/room/${currentRoom.id}` : '/room/first-gate'
 
   useEffect(() => {
@@ -284,14 +250,9 @@ export default function LandingPage() {
           <div className="hero-copy">
             <p className="eyebrow">TypeScript Dungeon</p>
             <h1>
-              <span className="hero-line">Write the route.</span>
-              <span className="hero-line">Watch the hero walk it.</span>
+              <span className="hero-line">Learn to code</span>
+              <span className="hero-line">Escape the Dungeon</span>
             </h1>
-            <p className="hero-lead">
-              Seven rooms, from The First Gate to The Last Warden. You edit <code>escape.ts</code>, a
-              Web Worker parses the TypeScript subset, and the board plays back every move, jump, and
-              strike until the gate opens.
-            </p>
             <div className="hero-actions">
               <a
                 className="primary"
@@ -305,137 +266,33 @@ export default function LandingPage() {
               >
                 {playLabel} <ArrowRight />
               </a>
-              <a
-                className="secondary"
-                href="/rooms"
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  go('path')
-                }}
-              >
-                View rooms
-              </a>
             </div>
-            <ul className="hero-facts">
-              <li>7 playable rooms</li>
-              <li>Sandboxed TypeScript interpreter</li>
-              <li>No account required</li>
-            </ul>
           </div>
           <HeroDiorama />
         </section>
 
         <section id="demo" className="landing-section" data-reveal>
-          <div className="section-head">
+          <div className="section-head demo-head">
             <p className="eyebrow">Live demo</p>
-            <h2>Run a room without leaving this page</h2>
-            <p>
-              This is the same board, sprites, and interpreter as the dungeon. Pick a preset, edit the
-              snippet, and hit Run. Demo clears stay on this page and do not change saved progress.
-            </p>
+            <h2>Try it live.</h2>
           </div>
-          <Suspense fallback={<p role="status">Loading the demo board…</p>}>
+          <Suspense fallback={<p role="status">Loading…</p>}>
             <LandingDemo />
           </Suspense>
         </section>
 
         <section id="dungeon" className="landing-section" data-reveal>
-          <div className="section-head">
-            <p className="eyebrow">Seven rooms</p>
-            <h2>Each gate asks for one TypeScript idea</h2>
-            <p>
-              Rooms unlock in order. A first clear awards XP, gems, a chest, and the gear tied to that
-              room. Replays keep a daily streak without duplicating loot.
-            </p>
+          <div className="section-head dungeon-head">
+            <p className="eyebrow">7 rooms · 1 escape</p>
+            <h2>Clear rooms. Gear up.</h2>
           </div>
-          <ol className="room-strip">
-            {rooms.map((room, i) => {
-              const cleared = save.completedNodeIds.includes(room.id)
-              const unlocked = progress.unlockedNodeIds.has(room.id)
-              return (
-                <li
-                  key={room.id}
-                  className={cleared ? 'is-cleared' : unlocked ? 'is-unlocked' : 'is-locked'}
-                  style={{ '--stagger': `${i * 45}ms` } as CSSProperties}
-                >
-                  <button
-                    type="button"
-                    className="room-card-btn"
-                    disabled={!unlocked}
-                    onClick={() => unlocked && go(`room/${room.id}`)}
-                  >
-                    <span className="room-card-top">
-                      <span className="room-index">0{room.order}</span>
-                      {cleared ? (
-                        <Check className="good" aria-label="Cleared" />
-                      ) : !unlocked ? (
-                        <LockKeyhole className="muted" aria-label="Locked" />
-                      ) : null}
-                    </span>
-                    <strong>{room.title}</strong>
-                    <small>{room.concept}</small>
-                    <em>+{room.xpReward} XP</em>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-
-          <div className="gear-showcase">
-            <div className="gear-copy">
-              <p className="eyebrow">Gear loop</p>
-              <h3>Clear a room, then wear what it drops</h3>
-              <p>
-                The character sheet is a visual paperdoll. Hover any item to inspect its HP, MP, and
-                attribute bonuses—every clear raises your rank from Dungeon Apprentice to TypeScript
-                Dungeon Master.
-              </p>
-              <button type="button" className="secondary gear-cta" onClick={() => go('character')}>
-                <Shield /> Inspect Character Sheet
-              </button>
-            </div>
-            <div className="gear-row">
-              <button
-                type="button"
-                className="gear-hero"
-                onClick={() => go('character')}
-                aria-label={`Inspect hero Lv.${progress.level}`}
-              >
-                <HeroSprite size={84} level={progress.level} equippedGear={save.equippedGear} />
-                <small>
-                  LV.{progress.level} · {save.xp} XP
-                </small>
-              </button>
-              {showcase.map((item) => (
-                <div className="landing-gear-wrap" key={item.id}>
-                  <button
-                    type="button"
-                    className={'gear-tile rarity-' + item.rarity}
-                    aria-label={`${item.name}: ${formatStatsLine(item.stats)}`}
-                    onClick={() => go('character')}
-                  >
-                    <ItemSprite itemId={item.id} size={42} />
-                  </button>
-                  <div className={'landing-gear-tip rarity-' + item.rarity} role="tooltip">
-                    <strong className={item.rarity}>{item.name}</strong>
-                    <small className="good">{formatStatsLine(item.stats)}</small>
-                    <span>{item.description}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <DungeonTrackPreview onPlay={play} onCharacter={() => go('character')} />
         </section>
 
         <section id="pricing" className="landing-section" data-reveal>
-          <div className="section-head">
+          <div className="section-head pricing-head">
             <p className="eyebrow">Pricing</p>
-            <h2>The dungeon is free. Paid tiers are a waitlist.</h2>
-            <p>
-              Adventurer covers the current game. Guild Pro and Team / Classroom are labeled as
-              upcoming. Choosing them stores the plan on a local account. Nothing is charged.
-            </p>
+            <h2>Free to play.</h2>
           </div>
           <div className="billing" role="group" aria-label="Billing period">
             <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
@@ -465,14 +322,16 @@ export default function LandingPage() {
                   className={'price-card panel' + (item.id === 'adventurer' ? ' is-featured' : '')}
                   style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
                 >
-                  <p className="eyebrow">{item.name}</p>
+                  <div className="price-card-top">
+                    <p className="eyebrow">{item.name}</p>
+                    {item.tag && <span className="price-tag">{item.tag}</span>}
+                  </div>
                   <p className="price" data-testid={'price-' + item.id}>
                     <span key={price + String(yearly)} className="price-value">
                       {price}
                     </span>
-                    {paid && <small>{yearly ? '/mo billed yearly' : '/mo'}</small>}
+                    {paid && <small>{yearly ? '/mo yearly' : '/mo'}</small>}
                   </p>
-                  <p className="muted">{item.note}</p>
                   <ul>
                     {item.features.map((feature, fi) => (
                       <li key={feature} style={{ transitionDelay: `${80 + fi * 50}ms` }}>
@@ -620,46 +479,33 @@ function AuthSection({
       <div className="auth-layout">
         <div className="auth-pitch">
           <div className="section-head">
-            <p className="eyebrow">Guild registry</p>
-            <h2>{account ? `Welcome back, ${account.handle}` : 'Claim your adventurer handle'}</h2>
-            <p>
-              No email or credit card required. Your handle stamps your dungeon HUD, labels your
-              character sheet, and saves your waitlist preference privately in this browser.
-            </p>
+            <p className="eyebrow">Account</p>
+            <h2>{account ? `Welcome back, ${account.handle}` : 'Save your handle.'}</h2>
           </div>
           <ul className="auth-perks">
             <li>
               <span className="auth-perk-icon">
                 <Sparkles />
               </span>
-              <div>
-                <strong>Shown across the dungeon</strong>
-                <span>Replaces the default hero name in rooms, top HUD, and character profile.</span>
-              </div>
+              <strong>Shown in your HUD</strong>
             </li>
             <li>
               <span className="auth-perk-icon">
                 <ShieldCheck />
               </span>
-              <div>
-                <strong>Private &amp; browser-local</strong>
-                <span>Salted SHA-256 credentials stored only on this device. Zero tracking.</span>
-              </div>
+              <strong>Private &amp; local</strong>
             </li>
             <li>
               <span className="auth-perk-icon">
                 <HardDrive />
               </span>
-              <div>
-                <strong>Progress saves automatically</strong>
-                <span>Your XP, unlocked gear, and room drafts are preserved whether signed in or not.</span>
-              </div>
+              <strong>Optional to play</strong>
             </li>
           </ul>
           {!account && (
             <div className="auth-side-cta">
               <button type="button" className="secondary" onClick={onPlay}>
-                Skip sign in · {playLabel} <ArrowRight />
+                Skip · {playLabel} <ArrowRight />
               </button>
             </div>
           )}
@@ -673,10 +519,9 @@ function AuthSection({
                   <HeroSprite size={62} level={level} equippedGear={equippedGear} />
                 </div>
                 <div>
-                  <span className="auth-status-pill">Active handle</span>
+                  <span className="auth-status-pill">Active</span>
                   <h3>{account.handle}</h3>
                   <p className="muted">
-                    Plan:{' '}
                     <strong className="gold">
                       {plans.find((item) => item.id === account.plan)?.name ?? 'Adventurer'}
                     </strong>
@@ -689,24 +534,21 @@ function AuthSection({
                   <strong>LV.{level}</strong>
                 </div>
                 <div>
-                  <small>Rooms cleared</small>
+                  <small>Rooms</small>
                   <strong>{clearedCount} / 7</strong>
                 </div>
                 <div>
-                  <small>Total XP</small>
-                  <strong>{xp} XP</strong>
+                  <small>XP</small>
+                  <strong>{xp}</strong>
                 </div>
               </div>
-              <p className="auth-local-note">
-                Saved privately in this browser under your local dungeon profile.
-              </p>
               <div className="auth-success-actions">
                 <button className="primary" type="button" onClick={onPlay}>
                   {playLabel} <ArrowRight />
                 </button>
                 <div className="auth-success-secondary">
                   <button className="secondary" type="button" onClick={onCharacter}>
-                    <Shield /> Character sheet
+                    <Shield /> Character
                   </button>
                   <button
                     className="secondary"
@@ -725,14 +567,7 @@ function AuthSection({
                 <span className="auth-crest" aria-hidden="true">
                   {tab === 'up' ? <Sparkles /> : <KeyRound />}
                 </span>
-                <div>
-                  <h3>{tab === 'up' ? 'Create your handle' : 'Sign in to DevRealm'}</h3>
-                  <p className="muted">
-                    {tab === 'up'
-                      ? 'Pick a handle and local passphrase to join the guild.'
-                      : 'Unlock a handle already saved in this browser.'}
-                  </p>
-                </div>
+                <h3>{tab === 'up' ? 'Create handle' : 'Sign in'}</h3>
               </div>
 
               <div className="auth-tabs" role="tablist" aria-label="Account">
@@ -934,7 +769,6 @@ function AuthSection({
               </form>
 
               <div className="auth-card-foot">
-                <span>Stored locally in this browser · Never sent to a server</span>
                 <button
                   type="button"
                   className="auth-switch-link"

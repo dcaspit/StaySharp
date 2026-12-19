@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, KeyRound, Pause, Play, Swords, Terminal } from 'lucide-react'
+import { ChevronDown, KeyRound, Pause, Play, RotateCcw, Swords, Terminal } from 'lucide-react'
 import { Dungeon, spawn, type Direction, type Frame } from '../engine/dungeon'
 import { useGame } from '../game'
-import { scrollToId } from '../landing/motion'
 import type { QuestNode } from '../types/rpg'
 import { HeroSprite, MonsterSprite } from './Sprites'
 
@@ -237,9 +236,8 @@ function terrain(x: number, y: number) {
 const TOTAL_KEYS = SHOWCASE_ROOM.tiles.join('').split('K').length - 1
 const TOTAL_GUARDS = SHOWCASE_ROOM.tiles.join('').split(/[MW]/).length - 1
 
-function frameDelay(frame: ShowcaseFrame | undefined, isLast: boolean) {
+function frameDelay(frame: ShowcaseFrame | undefined) {
   if (!frame) return 650
-  if (isLast) return 2100
   if (frame.action === 'attack') return 560
   if (frame.action === 'jump') return 520
   if (frame.action === 'check') return 360
@@ -254,7 +252,8 @@ export function HeroDiorama() {
   )
   const [playing, setPlaying] = useState(() => !reducedMotion)
   // -1 represents the initial spawn frame before step 0 begins
-  const [index, setIndex] = useState(() => (reducedMotion ? 8 : -1))
+  const [index, setIndex] = useState(() => (reducedMotion ? frames.length - 1 : -1))
+  const finished = index >= frames.length - 1
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -267,14 +266,22 @@ export function HeroDiorama() {
   }, [])
 
   useEffect(() => {
-    if (!playing) return
+    if (!playing || finished) return
     const current = index >= 0 ? frames[index] : undefined
-    const isLast = index === frames.length - 1
     const timer = window.setTimeout(() => {
-      setIndex((prev) => (prev >= frames.length - 1 ? -1 : prev + 1))
-    }, frameDelay(current, isLast))
+      setIndex((prev) => {
+        const next = Math.min(prev + 1, frames.length - 1)
+        if (next >= frames.length - 1) setPlaying(false)
+        return next
+      })
+    }, frameDelay(current))
     return () => window.clearTimeout(timer)
-  }, [playing, index, frames])
+  }, [playing, finished, index, frames])
+
+  function replay() {
+    setIndex(-1)
+    setPlaying(true)
+  }
 
   const frame = index >= 0 ? frames[index] : undefined
   const board = frame ?? spawn(SHOWCASE_ROOM)
@@ -299,17 +306,30 @@ export function HeroDiorama() {
             </span>
           </div>
           <div className="diorama-live">
-            <span className={'diorama-dot' + (playing ? ' is-live' : '')} aria-hidden="true" />
-            <span>{playing ? 'Interpreter · Live' : 'Paused'}</span>
-            <button
-              type="button"
-              className="diorama-toggle"
-              aria-label={playing ? 'Pause level simulation' : 'Play level simulation'}
-              title={playing ? 'Pause simulation' : 'Resume simulation'}
-              onClick={() => setPlaying((p) => !p)}
-            >
-              {playing ? <Pause /> : <Play />}
-            </button>
+            {finished ? (
+              <button
+                type="button"
+                className="diorama-replay"
+                aria-label="Replay level simulation"
+                onClick={replay}
+              >
+                <RotateCcw /> Replay
+              </button>
+            ) : (
+              <>
+                <span className={'diorama-dot' + (playing ? ' is-live' : '')} aria-hidden="true" />
+                <span>{playing ? 'Live' : 'Paused'}</span>
+                <button
+                  type="button"
+                  className="diorama-toggle"
+                  aria-label={playing ? 'Pause level simulation' : 'Play level simulation'}
+                  title={playing ? 'Pause simulation' : 'Resume simulation'}
+                  onClick={() => setPlaying((p) => !p)}
+                >
+                  {playing ? <Pause /> : <Play />}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -411,28 +431,12 @@ export function HeroDiorama() {
             <span className={'diorama-line-tag is-' + actionKind}>
               {frame ? `L${frame.line}` : 'INIT'}
             </span>
-            <span className="diorama-msg">
-              {frame ? frame.message : 'Booting Obsidian Gauntlet…'}
-            </span>
             <div className="diorama-vars">
               {(frame?.variables ?? ['pass=0/4', 'keys=0/3']).slice(0, 3).map((v) => (
                 <code key={v}>{v}</code>
               ))}
             </div>
           </div>
-        </div>
-
-        <div className="diorama-caption">
-          <span>
-            <b>GAUNTLET</b> · Loops, jumps &amp; boss AI
-          </span>
-          <button
-            type="button"
-            className="diorama-try"
-            onClick={() => scrollToId('demo')}
-          >
-            Try live demo ↓
-          </button>
         </div>
       </div>
     </div>
