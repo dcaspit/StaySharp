@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
-import { Check, Eye, EyeOff, Menu, X } from 'lucide-react'
+import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, Menu, Shield, X } from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
 import { EQUIPMENT_CATALOG } from '../data/equipment'
+import type { EquipmentStats } from '../types/rpg'
 import {
   ACCOUNT_EVENT,
   createAccount,
@@ -17,6 +18,7 @@ import {
 import { useGame } from '../game'
 import {
   scrollToId,
+  scrollToTop,
   useActiveSection,
   useReveal,
   useScrollProgress,
@@ -29,9 +31,15 @@ const LandingDemo = lazy(() => import('./LandingDemo'))
 const sections = ['demo', 'dungeon', 'pricing', 'auth']
 const rooms = DEFAULT_TRACK.nodes
 const showcase = EQUIPMENT_CATALOG.filter((item) =>
-  ['eq-weapon-stylus', 'eq-armor-brigandine', 'eq-acc-ward', 'eq-art-scroll', 'eq-head-hood', 'eq-weapon-hermes', 'eq-head-crown'].includes(
-    item.id,
-  ),
+  [
+    'eq-weapon-stylus',
+    'eq-armor-brigandine',
+    'eq-acc-ward',
+    'eq-art-scroll',
+    'eq-head-hood',
+    'eq-weapon-hermes',
+    'eq-head-crown',
+  ].includes(item.id),
 )
 
 const plans: {
@@ -48,12 +56,12 @@ const plans: {
     name: 'Adventurer',
     monthly: 'Free',
     yearly: 'Free',
-    note: 'Play the TypeScript dungeon in this browser.',
+    note: 'Play the full TypeScript dungeon right in this browser.',
     cta: 'Start free',
     features: [
       'All 7 TypeScript Dungeon rooms',
       'Local progress, drafts, gear, and streaks',
-      'Character sheet and inventory',
+      'RPG Character paperdoll and inventory',
     ],
   },
   {
@@ -64,9 +72,9 @@ const plans: {
     note: 'Early access waitlist. No payment is collected.',
     cta: 'Join waitlist',
     features: [
-      'Upcoming language tracks',
+      'Upcoming language tracks (Mobile, Backend, Security)',
       'Cloud sync across devices',
-      'Custom dungeon drafts',
+      'Custom dungeon drafts & AI boss reviews',
     ],
   },
   {
@@ -84,9 +92,24 @@ const plans: {
   },
 ]
 
-function Brand() {
+function formatStatsLine(stats: EquipmentStats) {
+  return Object.entries(stats)
+    .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
+    .map(([k, v]) => `+${v} ${k.toUpperCase()}`)
+    .join(' · ')
+}
+
+function Brand({ onClick }: { onClick: () => void }) {
   return (
-    <a className="landing-brand" href="/" onClick={(event) => event.preventDefault()}>
+    <a
+      className="landing-brand"
+      href="/"
+      aria-label="DevRealm · Back to top"
+      onClick={(event) => {
+        event.preventDefault()
+        onClick()
+      }}
+    >
       <img alt="" width="28" height="28" src="/favicon.svg" />
       <span>
         Dev<span>Realm</span>
@@ -102,10 +125,11 @@ export default function LandingPage() {
   const active = useActiveSection(sections)
   const [menu, setMenu] = useState(false)
   const [yearly, setYearly] = useState(false)
-  const [plan, setPlan] = useState<PlanId>('adventurer')
+  const [plan, setPlan] = useState<PlanId>('guild')
   const [tab, setTab] = useState<'in' | 'up'>('up')
   const [account, setAccount] = useState(() => currentAccount())
-  const started = save.completedNodeIds.length > 0 || save.xp > 0 || Object.keys(save.codeDrafts).length > 0
+  const started =
+    save.completedNodeIds.length > 0 || save.xp > 0 || Object.keys(save.codeDrafts).length > 0
   const currentRoom = rooms.find((room) => room.id === progress.currentNodeId) ?? rooms[0]
   const playLabel = started ? `Continue Room ${currentRoom.order}` : 'Enter the dungeon'
   const playHref = started ? `/room/${currentRoom.id}` : '/room/first-gate'
@@ -116,16 +140,31 @@ export default function LandingPage() {
     return () => window.removeEventListener(ACCOUNT_EVENT, sync)
   }, [])
 
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menu])
+
   function play() {
     go(started ? (`room/${currentRoom.id}` as const) : 'room/first-gate')
   }
 
   function pickPlan(next: PlanId) {
+    if (next === 'adventurer') {
+      play()
+      return
+    }
     setPlan(next)
     if (account) updatePlan(next)
     setTab(account ? 'in' : 'up')
     scrollToId('auth')
   }
+
+  const activeIndex = sections.indexOf(active)
 
   return (
     <div className="landing" ref={page}>
@@ -133,17 +172,23 @@ export default function LandingPage() {
         <span style={{ transform: `scaleX(${scroll})` }} />
       </div>
       <header className="landing-bar">
-        <Brand />
+        <Brand
+          onClick={() => {
+            setMenu(false)
+            scrollToTop()
+          }}
+        />
         <nav className="landing-links" aria-label="Landing">
           {sections.map((id) => (
             <a
               key={id}
               href={'#' + id}
               className={active === id ? 'is-active' : ''}
+              aria-current={active === id ? 'location' : undefined}
               onClick={(event) => {
                 event.preventDefault()
                 setMenu(false)
-                requestAnimationFrame(() => requestAnimationFrame(() => scrollToId(id)))
+                scrollToId(id)
               }}
             >
               {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
@@ -151,29 +196,48 @@ export default function LandingPage() {
           ))}
           <i
             className="landing-pill"
+            aria-hidden="true"
             style={{
-              transform: `translate3d(${Math.max(0, sections.indexOf(active)) * 100}%, 0, 0)`,
-              opacity: sections.includes(active) ? 1 : 0,
+              transform: `translate3d(${Math.max(0, activeIndex) * 100}%, 0, 0)`,
+              opacity: activeIndex >= 0 ? 1 : 0,
             }}
           />
         </nav>
         <div className="landing-bar-actions">
           {account ? (
-            <span className="landing-handle" data-testid="landing-handle">
+            <button
+              type="button"
+              className="landing-handle"
+              data-testid="landing-handle"
+              onClick={() => scrollToId('auth')}
+            >
               {account.handle}
-            </span>
+            </button>
           ) : (
-            <button className="flat landing-signin" type="button" onClick={() => scrollToId('auth')}>
+            <button
+              className="flat landing-signin"
+              type="button"
+              onClick={() => {
+                setTab('in')
+                scrollToId('auth')
+              }}
+            >
               Sign in
             </button>
           )}
-          <button className="primary landing-play" type="button" data-testid="landing-play-now" onClick={play}>
+          <button
+            className="primary landing-play"
+            type="button"
+            data-testid="landing-play-now"
+            onClick={play}
+          >
             Play now
           </button>
           <button
             className="icon landing-menu"
             type="button"
             aria-expanded={menu}
+            aria-controls="landing-drawer"
             aria-label={menu ? 'Close menu' : 'Open menu'}
             onClick={() => setMenu(!menu)}
           >
@@ -182,7 +246,7 @@ export default function LandingPage() {
         </div>
       </header>
       {menu && (
-        <div className="landing-drawer">
+        <div id="landing-drawer" className="landing-drawer">
           {sections.map((id) => (
             <a
               key={id}
@@ -190,7 +254,7 @@ export default function LandingPage() {
               onClick={(event) => {
                 event.preventDefault()
                 setMenu(false)
-                requestAnimationFrame(() => requestAnimationFrame(() => scrollToId(id)))
+                requestAnimationFrame(() => scrollToId(id))
               }}
             >
               {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
@@ -223,7 +287,7 @@ export default function LandingPage() {
                   play()
                 }}
               >
-                {playLabel}
+                {playLabel} <ArrowRight />
               </a>
               <a
                 className="secondary"
@@ -238,9 +302,9 @@ export default function LandingPage() {
               </a>
             </div>
             <ul className="hero-facts">
-              <li>7 rooms</li>
-              <li>Runs locally</li>
-              <li>No account required to play</li>
+              <li>7 playable rooms</li>
+              <li>Sandboxed TypeScript interpreter</li>
+              <li>No account required</li>
             </ul>
           </div>
           <HeroDiorama />
@@ -252,7 +316,7 @@ export default function LandingPage() {
             <h2>Run a room without leaving this page</h2>
             <p>
               This is the same board, sprites, and interpreter as the dungeon. Pick a preset, edit the
-              snippet, and run it. Demo clears stay on this page and do not change saved progress.
+              snippet, and hit Run. Demo clears stay on this page and do not change saved progress.
             </p>
           </div>
           <Suspense fallback={<p role="status">Loading the demo board…</p>}>
@@ -270,39 +334,79 @@ export default function LandingPage() {
             </p>
           </div>
           <ol className="room-strip">
-            {rooms.map((room, i) => (
-              <li key={room.id} style={{ '--stagger': `${i * 55}ms` } as CSSProperties}>
-                <span className="room-index">0{room.order}</span>
-                <strong>{room.title}</strong>
-                <small>{room.concept}</small>
-                <em>+{room.xpReward} XP</em>
-              </li>
-            ))}
+            {rooms.map((room, i) => {
+              const cleared = save.completedNodeIds.includes(room.id)
+              const unlocked = progress.unlockedNodeIds.has(room.id)
+              return (
+                <li
+                  key={room.id}
+                  className={cleared ? 'is-cleared' : unlocked ? 'is-unlocked' : 'is-locked'}
+                  style={{ '--stagger': `${i * 45}ms` } as CSSProperties}
+                >
+                  <button
+                    type="button"
+                    className="room-card-btn"
+                    disabled={!unlocked}
+                    onClick={() => unlocked && go(`room/${room.id}`)}
+                  >
+                    <span className="room-card-top">
+                      <span className="room-index">0{room.order}</span>
+                      {cleared ? (
+                        <Check className="good" aria-label="Cleared" />
+                      ) : !unlocked ? (
+                        <LockKeyhole className="muted" aria-label="Locked" />
+                      ) : null}
+                    </span>
+                    <strong>{room.title}</strong>
+                    <small>{room.concept}</small>
+                    <em>+{room.xpReward} XP</em>
+                  </button>
+                </li>
+              )
+            })}
           </ol>
+
           <div className="gear-showcase">
-            <div>
+            <div className="gear-copy">
               <p className="eyebrow">Gear loop</p>
               <h3>Clear a room, then wear what it drops</h3>
               <p>
-                The character sheet is a paperdoll. Each tile is gear unlocked by clearing a room. XP
-                raises the rank from Dungeon Apprentice to TypeScript Dungeon Master.
+                The character sheet is a visual paperdoll. Hover any item to inspect its HP, MP, and
+                attribute bonuses—every clear raises your rank from Dungeon Apprentice to TypeScript
+                Dungeon Master.
               </p>
+              <button type="button" className="secondary gear-cta" onClick={() => go('character')}>
+                <Shield /> Inspect Character Sheet
+              </button>
             </div>
             <div className="gear-row">
-              <div className="gear-hero">
-                <HeroSprite size={88} level={progress.level} equippedGear={save.equippedGear} />
+              <button
+                type="button"
+                className="gear-hero"
+                onClick={() => go('character')}
+                aria-label={`Inspect hero Lv.${progress.level}`}
+              >
+                <HeroSprite size={84} level={progress.level} equippedGear={save.equippedGear} />
                 <small>
                   LV.{progress.level} · {save.xp} XP
                 </small>
-              </div>
+              </button>
               {showcase.map((item) => (
-                <figure key={item.id} className={'gear-tile rarity-' + item.rarity} title={item.name}>
-                  <ItemSprite itemId={item.id} size={40} />
-                  <figcaption>
-                    <strong>{item.name}</strong>
+                <div className="landing-gear-wrap" key={item.id}>
+                  <button
+                    type="button"
+                    className={'gear-tile rarity-' + item.rarity}
+                    aria-label={`${item.name}: ${formatStatsLine(item.stats)}`}
+                    onClick={() => go('character')}
+                  >
+                    <ItemSprite itemId={item.id} size={42} />
+                  </button>
+                  <div className={'landing-gear-tip rarity-' + item.rarity} role="tooltip">
+                    <strong className={item.rarity}>{item.name}</strong>
+                    <small className="good">{formatStatsLine(item.stats)}</small>
                     <span>{item.description}</span>
-                  </figcaption>
-                </figure>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
@@ -321,10 +425,19 @@ export default function LandingPage() {
             <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
               Monthly
             </button>
-            <button type="button" aria-pressed={yearly} data-testid="pricing-annual" onClick={() => setYearly(true)}>
-              Annual
+            <button
+              type="button"
+              aria-pressed={yearly}
+              data-testid="pricing-annual"
+              onClick={() => setYearly(true)}
+            >
+              Annual <b className="save-tag">-22%</b>
             </button>
-            <i className="billing-thumb" style={{ transform: `translate3d(${yearly ? 100 : 0}%, 0, 0)` }} />
+            <i
+              className="billing-thumb"
+              aria-hidden="true"
+              style={{ transform: `translate3d(${yearly ? 100 : 0}%, 0, 0)` }}
+            />
           </div>
           <div className="price-grid">
             {plans.map((item, i) => {
@@ -351,7 +464,11 @@ export default function LandingPage() {
                       </li>
                     ))}
                   </ul>
-                  <button className={item.id === 'adventurer' ? 'primary' : 'secondary'} type="button" onClick={() => pickPlan(item.id)}>
+                  <button
+                    className={item.id === 'adventurer' ? 'primary' : 'secondary'}
+                    type="button"
+                    onClick={() => pickPlan(item.id)}
+                  >
                     {item.cta}
                   </button>
                 </article>
@@ -371,7 +488,16 @@ export default function LandingPage() {
       </main>
       <footer className="landing-foot">
         <p>DevRealm · TypeScript Dungeon. Progress stays in this browser.</p>
-        <a href="/rooms">Open the room map</a>
+        <a
+          href="/rooms"
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            go('path')
+          }}
+        >
+          Open the room map →
+        </a>
       </footer>
     </div>
   )
@@ -402,8 +528,20 @@ function AuthSection({
   const planName = useMemo(() => plans.find((item) => item.id === plan)?.name ?? 'Adventurer', [plan])
 
   const handleError = touched.handle ? validateHandle(handle) : ''
-  const passwordError = touched.password ? validatePassword(password) : ''
+  const passwordError = touched.password
+    ? tab === 'up'
+      ? validatePassword(password)
+      : password
+        ? ''
+        : 'Enter a password.'
+    : ''
   const confirmError = tab === 'up' && touched.confirm ? validateConfirm(password, confirm) : ''
+
+  function switchTab(next: 'in' | 'up') {
+    setTab(next)
+    setFormError('')
+    setTouched({ handle: false, password: false, confirm: false })
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -417,7 +555,8 @@ function AuthSection({
     }
     setBusy(true)
     setFormError('')
-    const result = tab === 'up' ? await createAccount(handle, password, plan) : await signIn(handle, password)
+    const result =
+      tab === 'up' ? await createAccount(handle, password, plan) : await signIn(handle, password)
     setBusy(false)
     if (!result.ok) {
       setFormError(result.error)
@@ -425,143 +564,174 @@ function AuthSection({
     }
     setPassword('')
     setConfirm('')
+    setTouched({ handle: false, password: false, confirm: false })
   }
 
   return (
     <section id="auth" className="landing-section auth-section" data-reveal>
-      <div className="section-head">
-        <p className="eyebrow">Account</p>
-        <h2>{account ? `Welcome back, ${account.handle}` : 'Keep a local adventurer handle'}</h2>
-        <p>
-          Sign in is optional. The dungeon already saves progress in this browser. An account stores a
-          handle and chosen plan under <code>devrealm.account.v1</code>. There is no server yet.
-        </p>
-      </div>
-      <div className="auth-card panel">
-        {account ? (
-          <div className="auth-success" data-testid="auth-signed-in">
-            <p className="eyebrow">Signed in</p>
-            <h3>{account.handle}</h3>
-            <p>
-              Plan: {plans.find((item) => item.id === account.plan)?.name}. Dungeon saves stay under{' '}
-              <code>devrealm.dungeon.ts.v1</code>.
-            </p>
-            <div className="hero-actions">
-              <button className="primary" type="button" onClick={onPlay}>
-                {playLabel}
-              </button>
-              <button className="secondary" type="button" data-testid="auth-sign-out" onClick={() => signOut()}>
-                Sign out
+      <div className="auth-layout">
+        <div className="section-head">
+          <p className="eyebrow">Account</p>
+          <h2>{account ? `Welcome back, ${account.handle}` : 'Keep a local adventurer handle'}</h2>
+          <p>
+            Sign in is completely optional—the dungeon already saves your XP, drafts, and gear in
+            this browser. Creating a local handle stores your name and waitlist plan under{' '}
+            <code>devrealm.account.v1</code> with SHA-256 salted hashing.
+          </p>
+          {!account && (
+            <div className="auth-side-cta">
+              <button type="button" className="secondary" onClick={onPlay}>
+                Skip sign in · {playLabel} <ArrowRight />
               </button>
             </div>
-          </div>
-        ) : (
-          <>
-            <div className="auth-tabs" role="tablist" aria-label="Account">
-              <button
-                type="button"
-                role="tab"
-                id="tab-in"
-                data-testid="auth-tab-signin"
-                aria-selected={tab === 'in'}
-                aria-controls="auth-panel"
-                onClick={() => setTab('in')}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-up"
-                data-testid="auth-tab-signup"
-                aria-selected={tab === 'up'}
-                aria-controls="auth-panel"
-                onClick={() => setTab('up')}
-              >
-                Create account
-              </button>
-              <i className="auth-thumb" style={{ transform: `translate3d(${tab === 'up' ? 100 : 0}%, 0, 0)` }} />
-            </div>
-            <form id="auth-panel" className="auth-form" onSubmit={submit} noValidate>
-              <p className="muted">
-                {tab === 'up' ? `Creating a local account for ${planName}.` : 'Use a handle already saved in this browser.'}
+          )}
+        </div>
+
+        <div className="auth-card panel">
+          {account ? (
+            <div className="auth-success" data-testid="auth-signed-in">
+              <p className="eyebrow">Signed in</p>
+              <h3>{account.handle}</h3>
+              <p>
+                Plan: <strong className="gold">{plans.find((item) => item.id === account.plan)?.name}</strong>.
+                Dungeon saves stay under <code>devrealm.dungeon.ts.v1</code>.
               </p>
-              <label htmlFor="auth-handle">Adventurer handle</label>
-              <input
-                id="auth-handle"
-                data-testid="auth-handle"
-                autoComplete="username"
-                value={handle}
-                aria-invalid={Boolean(handleError)}
-                aria-describedby={handleError ? 'auth-handle-error' : undefined}
-                onBlur={() => setTouched((value) => ({ ...value, handle: true }))}
-                onChange={(event) => setHandle(event.target.value)}
-              />
-              {handleError && (
-                <small id="auth-handle-error" className="bad">
-                  {handleError}
-                </small>
-              )}
-              <label htmlFor="auth-password">Password</label>
-              <div className="password-field">
-                <input
-                  id="auth-password"
-                  data-testid="auth-password"
-                  type={show ? 'text' : 'password'}
-                  autoComplete={tab === 'up' ? 'new-password' : 'current-password'}
-                  value={password}
-                  aria-invalid={Boolean(passwordError)}
-                  aria-describedby={passwordError ? 'auth-password-error' : undefined}
-                  onBlur={() => setTouched((value) => ({ ...value, password: true }))}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
+              <div className="hero-actions">
+                <button className="primary" type="button" onClick={onPlay}>
+                  {playLabel}
+                </button>
                 <button
-                  className="icon"
+                  className="secondary"
                   type="button"
-                  aria-label={show ? 'Hide password' : 'Show password'}
-                  aria-pressed={show}
-                  onClick={() => setShow(!show)}
+                  data-testid="auth-sign-out"
+                  onClick={() => signOut()}
                 >
-                  {show ? <EyeOff /> : <Eye />}
+                  Sign out
                 </button>
               </div>
-              {passwordError && (
-                <small id="auth-password-error" className="bad">
-                  {passwordError}
-                </small>
-              )}
-              {tab === 'up' && (
-                <>
-                  <label htmlFor="auth-confirm">Confirm password</label>
-                  <input
-                    id="auth-confirm"
-                    data-testid="auth-confirm"
-                    type={show ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={confirm}
-                    aria-invalid={Boolean(confirmError)}
-                    aria-describedby={confirmError ? 'auth-confirm-error' : undefined}
-                    onBlur={() => setTouched((value) => ({ ...value, confirm: true }))}
-                    onChange={(event) => setConfirm(event.target.value)}
-                  />
-                  {confirmError && (
-                    <small id="auth-confirm-error" className="bad">
-                      {confirmError}
-                    </small>
-                  )}
-                </>
-              )}
-              {formError && (
-                <p className="bad" role="alert" data-testid="auth-error">
-                  {formError}
+            </div>
+          ) : (
+            <>
+              <div className="auth-tabs" role="tablist" aria-label="Account">
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-in"
+                  data-testid="auth-tab-signin"
+                  aria-selected={tab === 'in'}
+                  aria-controls="auth-panel"
+                  onClick={() => switchTab('in')}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-up"
+                  data-testid="auth-tab-signup"
+                  aria-selected={tab === 'up'}
+                  aria-controls="auth-panel"
+                  onClick={() => switchTab('up')}
+                >
+                  Create account
+                </button>
+                <i
+                  className="auth-thumb"
+                  aria-hidden="true"
+                  style={{ transform: `translate3d(${tab === 'up' ? 100 : 0}%, 0, 0)` }}
+                />
+              </div>
+              <form id="auth-panel" className="auth-form" onSubmit={submit} noValidate>
+                <p className="muted">
+                  {tab === 'up'
+                    ? `Creating a local account for ${planName}.`
+                    : 'Use a handle already saved in this browser.'}
                 </p>
-              )}
-              <button className={'primary' + (busy ? ' is-busy' : '')} type="submit" data-testid="auth-submit" disabled={busy}>
-                {busy ? 'Saving…' : tab === 'up' ? 'Create account' : 'Sign in'}
-              </button>
-            </form>
-          </>
-        )}
+                <label htmlFor="auth-handle">Adventurer handle</label>
+                <input
+                  id="auth-handle"
+                  data-testid="auth-handle"
+                  placeholder="e.g. RuneWalker"
+                  autoComplete="username"
+                  value={handle}
+                  aria-invalid={Boolean(handleError)}
+                  aria-describedby={handleError ? 'auth-handle-error' : undefined}
+                  onBlur={() => setTouched((value) => ({ ...value, handle: true }))}
+                  onChange={(event) => setHandle(event.target.value)}
+                />
+                {handleError && (
+                  <small id="auth-handle-error" className="bad">
+                    {handleError}
+                  </small>
+                )}
+                <label htmlFor="auth-password">Password</label>
+                <div className="password-field">
+                  <input
+                    id="auth-password"
+                    data-testid="auth-password"
+                    placeholder={tab === 'up' ? 'At least 8 characters' : 'Your password'}
+                    type={show ? 'text' : 'password'}
+                    autoComplete={tab === 'up' ? 'new-password' : 'current-password'}
+                    value={password}
+                    aria-invalid={Boolean(passwordError)}
+                    aria-describedby={passwordError ? 'auth-password-error' : undefined}
+                    onBlur={() => setTouched((value) => ({ ...value, password: true }))}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                  <button
+                    className="icon"
+                    type="button"
+                    aria-label={show ? 'Hide password' : 'Show password'}
+                    aria-pressed={show}
+                    onClick={() => setShow(!show)}
+                  >
+                    {show ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+                {passwordError && (
+                  <small id="auth-password-error" className="bad">
+                    {passwordError}
+                  </small>
+                )}
+                {tab === 'up' && (
+                  <>
+                    <label htmlFor="auth-confirm">Confirm password</label>
+                    <input
+                      id="auth-confirm"
+                      data-testid="auth-confirm"
+                      placeholder="Repeat password"
+                      type={show ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirm}
+                      aria-invalid={Boolean(confirmError)}
+                      aria-describedby={confirmError ? 'auth-confirm-error' : undefined}
+                      onBlur={() => setTouched((value) => ({ ...value, confirm: true }))}
+                      onChange={(event) => setConfirm(event.target.value)}
+                    />
+                    {confirmError && (
+                      <small id="auth-confirm-error" className="bad">
+                        {confirmError}
+                      </small>
+                    )}
+                  </>
+                )}
+                {formError && (
+                  <p className="bad" role="alert" data-testid="auth-error">
+                    {formError}
+                  </p>
+                )}
+                <button
+                  className={'primary' + (busy ? ' is-busy' : '')}
+                  type="submit"
+                  data-testid="auth-submit"
+                  disabled={busy}
+                >
+                  {busy ? 'Saving…' : tab === 'up' ? 'Create account' : 'Sign in'}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
       </div>
     </section>
   )
