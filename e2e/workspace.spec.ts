@@ -67,6 +67,18 @@ test('character page shows visual item tiles with hover stat tooltips and live p
   await expect(page.getByTestId('bag-item-eq-head-crown')).toBeVisible()
 
   if (!isMobile) {
+    // Sidebar DevRealm brand renders on a single line and collapses cleanly into the mini rail
+    const brandText = page.locator('.shell nav a.brand > span')
+    await expect(brandText).toBeVisible()
+    const brandBox = await brandText.boundingBox()
+    expect(brandBox).not.toBeNull()
+    expect(brandBox!.height).toBeLessThanOrEqual(36)
+
+    await page.getByRole('button', { name: 'Collapse navigation' }).click()
+    await expect(brandText).toBeHidden()
+    await page.getByRole('button', { name: 'Expand navigation' }).click()
+    await expect(brandText).toBeVisible()
+
     // Hovering equipped weapon slot reveals RPG tooltip with exact stats
     await page.getByTestId('equip-slot-weapon').hover()
     const weaponTip = page.getByTestId('slot-tooltip-weapon')

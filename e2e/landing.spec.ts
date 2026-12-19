@@ -48,11 +48,22 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
 })
 
-test('landing layout integrity: no demo control overlap and auth section reveals cleanly', async ({
+test('landing layout integrity: full-height sections, no demo control overlap, and auth reveal', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
+
+  // Desktop sections fill viewport height cleanly
+  if (!isMobile) {
+    const vh = page.viewportSize()!.height
+    for (const selector of ['.landing-hero', '#demo', '#dungeon', '#pricing', '#auth']) {
+      const box = await page.locator(selector).boundingBox()
+      expect(box, `${selector} boundingBox`).not.toBeNull()
+      expect(box!.height, `${selector} height`).toBeGreaterThanOrEqual(vh - 160)
+    }
+  }
 
   // Demo controls must sit cleanly below the editor (never overlapping toolbar/presets on mobile)
   const editorBox = await page.locator('.demo-editor').boundingBox()

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
 import { DEFAULT_TRACK as track, getAllBadges } from '../data/tracks'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
+import { ACCOUNT_EVENT, currentAccount } from '../engine/account'
 import { computeCharacterStats, equipItemInSlot } from '../engine/characterStats'
 import { activateXpPotion, RANKS, openNextChest, questGems } from '../engine/progression'
 import { createInitialSaveState } from '../engine/storage'
@@ -61,6 +62,13 @@ export default function CharacterPage() {
   const [filterSlot, setFilterSlot] = useState<EquipmentSlot | 'all'>('all')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null)
+  const [handle, setHandle] = useState(() => currentAccount()?.handle ?? '')
+
+  useEffect(() => {
+    const sync = () => setHandle(currentAccount()?.handle ?? '')
+    window.addEventListener(ACCOUNT_EVENT, sync)
+    return () => window.removeEventListener(ACCOUNT_EVENT, sync)
+  }, [])
 
   if (route === 'settings') return <Settings />
   if (route === 'inventory') return <Inventory />
@@ -174,7 +182,7 @@ export default function CharacterPage() {
       <div className="between wrap">
         <div>
           <p className="eyebrow">Character · Level {p.level}</p>
-          <h1>{save.heroName}</h1>
+          <h1>{handle || save.heroName}</h1>
           <p className="gold">{p.rank.title}</p>
         </div>
         <div className="row wrap">

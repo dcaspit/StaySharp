@@ -1,5 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
-import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, Menu, Shield, X } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  HardDrive,
+  KeyRound,
+  Lock,
+  LockKeyhole,
+  Menu,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  User,
+  X,
+} from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
 import { EQUIPMENT_CATALOG } from '../data/equipment'
 import type { EquipmentStats } from '../types/rpg'
@@ -481,8 +497,14 @@ export default function LandingPage() {
           tab={tab}
           setTab={setTab}
           plan={plan}
+          setPlan={setPlan}
           account={account}
+          level={progress.level}
+          xp={save.xp}
+          clearedCount={save.completedNodeIds.length}
+          equippedGear={save.equippedGear}
           onPlay={play}
+          onCharacter={() => go('character')}
           playLabel={playLabel}
         />
       </main>
@@ -503,19 +525,41 @@ export default function LandingPage() {
   )
 }
 
+function passwordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string } {
+  if (!value) return { level: 0, label: 'Use at least 8 characters' }
+  if (value.length < 8) return { level: 1, label: `${8 - value.length} more characters needed` }
+  const hasMix = /[a-zA-Z]/.test(value) && /[\d\W_]/.test(value)
+  if (value.length >= 12 || (value.length >= 9 && hasMix)) {
+    return { level: 3, label: 'Strong adventurer key' }
+  }
+  return { level: 2, label: 'Good · Ready to save' }
+}
+
 function AuthSection({
   tab,
   setTab,
   plan,
+  setPlan,
   account,
+  level,
+  xp,
+  clearedCount,
+  equippedGear,
   onPlay,
+  onCharacter,
   playLabel,
 }: {
   tab: 'in' | 'up'
   setTab: (tab: 'in' | 'up') => void
   plan: PlanId
+  setPlan: (plan: PlanId) => void
   account: ReturnType<typeof currentAccount>
+  level: number
+  xp: number
+  clearedCount: number
+  equippedGear: Partial<Record<'headgear' | 'weapon' | 'armor' | 'accessory' | 'artifact' | 'cloak', string>>
   onPlay: () => void
+  onCharacter: () => void
   playLabel: string
 }) {
   const [handle, setHandle] = useState('')
@@ -525,7 +569,6 @@ function AuthSection({
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState('')
   const [touched, setTouched] = useState({ handle: false, password: false, confirm: false })
-  const planName = useMemo(() => plans.find((item) => item.id === plan)?.name ?? 'Adventurer', [plan])
 
   const handleError = touched.handle ? validateHandle(handle) : ''
   const passwordError = touched.password
@@ -536,6 +579,11 @@ function AuthSection({
         : 'Enter a password.'
     : ''
   const confirmError = tab === 'up' && touched.confirm ? validateConfirm(password, confirm) : ''
+
+  const handleValid = Boolean(handle.trim()) && !validateHandle(handle)
+  const passwordValid = tab === 'up' ? Boolean(password) && !validatePassword(password) : Boolean(password)
+  const confirmValid = tab === 'up' && Boolean(confirm) && !validateConfirm(password, confirm)
+  const strength = useMemo(() => passwordStrength(password), [password])
 
   function switchTab(next: 'in' | 'up') {
     setTab(next)
@@ -570,14 +618,44 @@ function AuthSection({
   return (
     <section id="auth" className="landing-section auth-section" data-reveal>
       <div className="auth-layout">
-        <div className="section-head">
-          <p className="eyebrow">Account</p>
-          <h2>{account ? `Welcome back, ${account.handle}` : 'Keep a local adventurer handle'}</h2>
-          <p>
-            Sign in is completely optional—the dungeon already saves your XP, drafts, and gear in
-            this browser. Creating a local handle stores your name and waitlist plan under{' '}
-            <code>devrealm.account.v1</code> with SHA-256 salted hashing.
-          </p>
+        <div className="auth-pitch">
+          <div className="section-head">
+            <p className="eyebrow">Guild registry</p>
+            <h2>{account ? `Welcome back, ${account.handle}` : 'Claim your adventurer handle'}</h2>
+            <p>
+              No email or credit card required. Your handle stamps your dungeon HUD, labels your
+              character sheet, and saves your waitlist preference privately in this browser.
+            </p>
+          </div>
+          <ul className="auth-perks">
+            <li>
+              <span className="auth-perk-icon">
+                <Sparkles />
+              </span>
+              <div>
+                <strong>Shown across the dungeon</strong>
+                <span>Replaces the default hero name in rooms, top HUD, and character profile.</span>
+              </div>
+            </li>
+            <li>
+              <span className="auth-perk-icon">
+                <ShieldCheck />
+              </span>
+              <div>
+                <strong>Private &amp; browser-local</strong>
+                <span>Salted SHA-256 credentials stored only on this device. Zero tracking.</span>
+              </div>
+            </li>
+            <li>
+              <span className="auth-perk-icon">
+                <HardDrive />
+              </span>
+              <div>
+                <strong>Progress saves automatically</strong>
+                <span>Your XP, unlocked gear, and room drafts are preserved whether signed in or not.</span>
+              </div>
+            </li>
+          </ul>
           {!account && (
             <div className="auth-side-cta">
               <button type="button" className="secondary" onClick={onPlay}>
@@ -590,28 +668,73 @@ function AuthSection({
         <div className="auth-card panel">
           {account ? (
             <div className="auth-success" data-testid="auth-signed-in">
-              <p className="eyebrow">Signed in</p>
-              <h3>{account.handle}</h3>
-              <p>
-                Plan: <strong className="gold">{plans.find((item) => item.id === account.plan)?.name}</strong>.
-                Dungeon saves stay under <code>devrealm.dungeon.ts.v1</code>.
+              <div className="auth-profile-head">
+                <div className="auth-avatar-ring">
+                  <HeroSprite size={62} level={level} equippedGear={equippedGear} />
+                </div>
+                <div>
+                  <span className="auth-status-pill">Active handle</span>
+                  <h3>{account.handle}</h3>
+                  <p className="muted">
+                    Plan:{' '}
+                    <strong className="gold">
+                      {plans.find((item) => item.id === account.plan)?.name ?? 'Adventurer'}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+              <div className="auth-stat-row">
+                <div>
+                  <small>Level</small>
+                  <strong>LV.{level}</strong>
+                </div>
+                <div>
+                  <small>Rooms cleared</small>
+                  <strong>{clearedCount} / 7</strong>
+                </div>
+                <div>
+                  <small>Total XP</small>
+                  <strong>{xp} XP</strong>
+                </div>
+              </div>
+              <p className="auth-local-note">
+                Saved privately in this browser under your local dungeon profile.
               </p>
-              <div className="hero-actions">
+              <div className="auth-success-actions">
                 <button className="primary" type="button" onClick={onPlay}>
-                  {playLabel}
+                  {playLabel} <ArrowRight />
                 </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  data-testid="auth-sign-out"
-                  onClick={() => signOut()}
-                >
-                  Sign out
-                </button>
+                <div className="auth-success-secondary">
+                  <button className="secondary" type="button" onClick={onCharacter}>
+                    <Shield /> Character sheet
+                  </button>
+                  <button
+                    className="secondary"
+                    type="button"
+                    data-testid="auth-sign-out"
+                    onClick={() => signOut()}
+                  >
+                    Sign out
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
             <>
+              <div className="auth-card-head">
+                <span className="auth-crest" aria-hidden="true">
+                  {tab === 'up' ? <Sparkles /> : <KeyRound />}
+                </span>
+                <div>
+                  <h3>{tab === 'up' ? 'Create your handle' : 'Sign in to DevRealm'}</h3>
+                  <p className="muted">
+                    {tab === 'up'
+                      ? 'Pick a handle and local passphrase to join the guild.'
+                      : 'Unlock a handle already saved in this browser.'}
+                  </p>
+                </div>
+              </div>
+
               <div className="auth-tabs" role="tablist" aria-label="Account">
                 <button
                   type="button"
@@ -641,94 +764,185 @@ function AuthSection({
                   style={{ transform: `translate3d(${tab === 'up' ? 100 : 0}%, 0, 0)` }}
                 />
               </div>
+
               <form id="auth-panel" className="auth-form" onSubmit={submit} noValidate>
-                <p className="muted">
-                  {tab === 'up'
-                    ? `Creating a local account for ${planName}.`
-                    : 'Use a handle already saved in this browser.'}
-                </p>
-                <label htmlFor="auth-handle">Adventurer handle</label>
-                <input
-                  id="auth-handle"
-                  data-testid="auth-handle"
-                  placeholder="e.g. RuneWalker"
-                  autoComplete="username"
-                  value={handle}
-                  aria-invalid={Boolean(handleError)}
-                  aria-describedby={handleError ? 'auth-handle-error' : undefined}
-                  onBlur={() => setTouched((value) => ({ ...value, handle: true }))}
-                  onChange={(event) => setHandle(event.target.value)}
-                />
-                {handleError && (
-                  <small id="auth-handle-error" className="bad">
-                    {handleError}
-                  </small>
-                )}
-                <label htmlFor="auth-password">Password</label>
-                <div className="password-field">
-                  <input
-                    id="auth-password"
-                    data-testid="auth-password"
-                    placeholder={tab === 'up' ? 'At least 8 characters' : 'Your password'}
-                    type={show ? 'text' : 'password'}
-                    autoComplete={tab === 'up' ? 'new-password' : 'current-password'}
-                    value={password}
-                    aria-invalid={Boolean(passwordError)}
-                    aria-describedby={passwordError ? 'auth-password-error' : undefined}
-                    onBlur={() => setTouched((value) => ({ ...value, password: true }))}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                  <button
-                    className="icon"
-                    type="button"
-                    aria-label={show ? 'Hide password' : 'Show password'}
-                    aria-pressed={show}
-                    onClick={() => setShow(!show)}
-                  >
-                    {show ? <EyeOff /> : <Eye />}
-                  </button>
-                </div>
-                {passwordError && (
-                  <small id="auth-password-error" className="bad">
-                    {passwordError}
-                  </small>
-                )}
                 {tab === 'up' && (
-                  <>
-                    <label htmlFor="auth-confirm">Confirm password</label>
+                  <div className="auth-plan-group">
+                    <span className="auth-plan-label">Selected tier</span>
+                    <div className="auth-plan-pills" role="group" aria-label="Account plan">
+                      {plans.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={'auth-plan-pill' + (plan === item.id ? ' is-selected' : '')}
+                          aria-pressed={plan === item.id}
+                          onClick={() => setPlan(item.id)}
+                        >
+                          {item.id === 'team' ? 'Team' : item.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="auth-field">
+                  <div className="auth-label-row">
+                    <label htmlFor="auth-handle">Adventurer handle</label>
+                    {tab === 'up' && <span className="auth-hint">2–24 chars</span>}
+                  </div>
+                  <div
+                    className={
+                      'auth-input-wrap' +
+                      (handleError ? ' is-invalid' : handleValid ? ' is-valid' : '')
+                    }
+                  >
+                    <User className="auth-field-icon" aria-hidden="true" />
                     <input
-                      id="auth-confirm"
-                      data-testid="auth-confirm"
-                      placeholder="Repeat password"
-                      type={show ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      value={confirm}
-                      aria-invalid={Boolean(confirmError)}
-                      aria-describedby={confirmError ? 'auth-confirm-error' : undefined}
-                      onBlur={() => setTouched((value) => ({ ...value, confirm: true }))}
-                      onChange={(event) => setConfirm(event.target.value)}
+                      id="auth-handle"
+                      data-testid="auth-handle"
+                      placeholder="e.g. RuneWalker"
+                      autoComplete="username"
+                      value={handle}
+                      aria-invalid={Boolean(handleError)}
+                      aria-describedby={handleError ? 'auth-handle-error' : undefined}
+                      onBlur={() => setTouched((value) => ({ ...value, handle: true }))}
+                      onChange={(event) => {
+                        setHandle(event.target.value)
+                        if (formError) setFormError('')
+                      }}
                     />
+                    {handleValid && <Check className="auth-valid-icon" aria-hidden="true" />}
+                  </div>
+                  {handleError && (
+                    <small id="auth-handle-error" className="auth-field-error">
+                      {handleError}
+                    </small>
+                  )}
+                </div>
+
+                <div className="auth-field">
+                  <div className="auth-label-row">
+                    <label htmlFor="auth-password">Password</label>
+                    {tab === 'up' && <span className="auth-hint">Min. 8 characters</span>}
+                  </div>
+                  <div
+                    className={
+                      'auth-input-wrap' +
+                      (passwordError ? ' is-invalid' : passwordValid ? ' is-valid' : '')
+                    }
+                  >
+                    <Lock className="auth-field-icon" aria-hidden="true" />
+                    <input
+                      id="auth-password"
+                      data-testid="auth-password"
+                      placeholder={tab === 'up' ? 'Create a local password' : 'Enter your password'}
+                      type={show ? 'text' : 'password'}
+                      autoComplete={tab === 'up' ? 'new-password' : 'current-password'}
+                      value={password}
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? 'auth-password-error' : undefined}
+                      onBlur={() => setTouched((value) => ({ ...value, password: true }))}
+                      onChange={(event) => {
+                        setPassword(event.target.value)
+                        if (formError) setFormError('')
+                      }}
+                    />
+                    <button
+                      className="auth-eye"
+                      type="button"
+                      aria-label={show ? 'Hide password' : 'Show password'}
+                      aria-pressed={show}
+                      onClick={() => setShow(!show)}
+                    >
+                      {show ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                  {tab === 'up' && (
+                    <div className={'auth-strength level-' + strength.level}>
+                      <span className="auth-strength-bars" aria-hidden="true">
+                        <i className={strength.level >= 1 ? 'is-on' : ''} />
+                        <i className={strength.level >= 2 ? 'is-on' : ''} />
+                        <i className={strength.level >= 3 ? 'is-on' : ''} />
+                      </span>
+                      <small>{strength.label}</small>
+                    </div>
+                  )}
+                  {passwordError && (
+                    <small id="auth-password-error" className="auth-field-error">
+                      {passwordError}
+                    </small>
+                  )}
+                </div>
+
+                {tab === 'up' && (
+                  <div className="auth-field">
+                    <div className="auth-label-row">
+                      <label htmlFor="auth-confirm">Confirm password</label>
+                    </div>
+                    <div
+                      className={
+                        'auth-input-wrap' +
+                        (confirmError ? ' is-invalid' : confirmValid ? ' is-valid' : '')
+                      }
+                    >
+                      <ShieldCheck className="auth-field-icon" aria-hidden="true" />
+                      <input
+                        id="auth-confirm"
+                        data-testid="auth-confirm"
+                        placeholder="Repeat your password"
+                        type={show ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={confirm}
+                        aria-invalid={Boolean(confirmError)}
+                        aria-describedby={confirmError ? 'auth-confirm-error' : undefined}
+                        onBlur={() => setTouched((value) => ({ ...value, confirm: true }))}
+                        onChange={(event) => {
+                          setConfirm(event.target.value)
+                          if (formError) setFormError('')
+                        }}
+                      />
+                      {confirmValid && <Check className="auth-valid-icon" aria-hidden="true" />}
+                    </div>
                     {confirmError && (
-                      <small id="auth-confirm-error" className="bad">
+                      <small id="auth-confirm-error" className="auth-field-error">
                         {confirmError}
                       </small>
                     )}
-                  </>
+                  </div>
                 )}
+
                 {formError && (
-                  <p className="bad" role="alert" data-testid="auth-error">
-                    {formError}
+                  <p className="auth-alert" role="alert" data-testid="auth-error">
+                    <AlertCircle aria-hidden="true" />
+                    <span>{formError}</span>
                   </p>
                 )}
+
                 <button
-                  className={'primary' + (busy ? ' is-busy' : '')}
+                  className={'primary auth-submit' + (busy ? ' is-busy' : '')}
                   type="submit"
                   data-testid="auth-submit"
                   disabled={busy}
                 >
-                  {busy ? 'Saving…' : tab === 'up' ? 'Create account' : 'Sign in'}
+                  {busy
+                    ? 'Saving handle…'
+                    : tab === 'up'
+                      ? 'Create adventurer account'
+                      : 'Sign in to DevRealm'}
+                  {!busy && <ArrowRight />}
                 </button>
               </form>
+
+              <div className="auth-card-foot">
+                <span>Stored locally in this browser · Never sent to a server</span>
+                <button
+                  type="button"
+                  className="auth-switch-link"
+                  onClick={() => switchTab(tab === 'up' ? 'in' : 'up')}
+                >
+                  {tab === 'up' ? 'Have a handle? Sign in' : 'New here? Create account'}
+                </button>
+              </div>
             </>
           )}
         </div>
