@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, Pause, Play, RotateCcw, Shield, Sparkles } from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
 import {
@@ -83,12 +83,16 @@ export function DungeonTrackPreview({
   onCharacter: () => void
 }) {
   const stages = useMemo(() => buildStages(), [])
+  const containerRef = useRef<HTMLDivElement>(null)
+  const hasStarted = useRef(false)
   const [reducedMotion, setReducedMotion] = useState(
     () =>
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
-  const [playing, setPlaying] = useState(() => !reducedMotion)
+  const [playing, setPlaying] = useState(
+    () => !reducedMotion && typeof IntersectionObserver === 'undefined',
+  )
   const [stageIndex, setStageIndex] = useState(() => (reducedMotion ? 7 : 0))
   const finished = stageIndex >= stages.length - 1
 
@@ -101,6 +105,23 @@ export function DungeonTrackPreview({
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || reducedMotion || hasStarted.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          hasStarted.current = true
+          setPlaying(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.25 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [reducedMotion])
 
   useEffect(() => {
     if (!playing || finished) return
@@ -131,7 +152,7 @@ export function DungeonTrackPreview({
     : undefined
 
   return (
-    <div className="track-showcase" data-testid="dungeon-track-preview">
+    <div className="track-showcase" ref={containerRef} data-testid="dungeon-track-preview">
       {/* Animated 7-node Track Rail */}
       <div className="track-rail-panel panel">
         <div className="track-rail-top">
@@ -205,6 +226,7 @@ export function DungeonTrackPreview({
                     type="button"
                     className="track-node-btn"
                     onClick={() => {
+                      hasStarted.current = true
                       setPlaying(false)
                       setStageIndex(i + 1)
                     }}
