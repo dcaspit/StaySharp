@@ -1,226 +1,351 @@
-import { useState } from 'react'
-import { runCodingQuest, type CodeRunSummary } from '../engine/codeRunner.ts'
-import type { CodingPayload } from '../types/rpg.ts'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { EditorView } from '@codemirror/view'
+import { Expand, Lightbulb, Minimize, Play, RotateCcw, WrapText } from 'lucide-react'
+import type { CodingPayload } from '../types/rpg'
+import type { CodeRunSummary } from '../engine/codeRunner'
+import { useGame } from '../game'
+import { Source } from './CodeSnippet'
+import { Dialog, Text } from './UI'
 
-export function CodeEditorPanel({
+function useDraft(key: string, starter: string) {
+  const { save, update } = useGame()
+  const [initial] = useState(() => save.codeDrafts[key] ?? starter)
+  const pending = useRef<string | null>(null)
+  const timer = useRef<number>(0)
+  const [dirty, setDirty] = useState(false)
+  const flush = useCallback(() => {
+    clearTimeout(timer.current)
+    const value = pending.current
+    if (value === null) return
+    pending.current = null
+    update((s) => ({ ...s, codeDrafts: { ...s.codeDrafts, [key]: value } }))
+    setDirty(false)
+  }, [key, update])
+  function edit(value: string) {
+    clearTimeout(timer.current)
+    pending.current = value
+    setDirty(true)
+    timer.current = window.setTimeout(flush, 400)
+  }
+  useLayoutEffect(() => {
+    const saveNow = () => flushSync(flush)
+    const onVisibility = () => {
+      if (document.hidden) saveNow()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', saveNow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', saveNow)
+      flush()
+    }
+  }, [flush])
+  return { initial, dirty, edit, flush }
+}
+
+export default function CodeEditorPanel({
   coding,
-  code,
-  onChangeCode,
-  onRunResult,
-  onUseHint,
+  draftKey,
   solved,
-  runButtonLabel = 'Run & Attack',
+  answered,
+  boss,
+  hintOpened,
+  onHint,
 }: {
   coding: CodingPayload
-  code: string
-  onChangeCode: (next: string) => void
-  onRunResult: (summary: CodeRunSummary) => void
-  onUseHint?: () => void
+  draftKey: string
   solved: boolean
-  runButtonLabel?: string
+  answered: (ok: boolean, fraction: number) => void
+  boss: boolean
+  hintOpened: boolean
+  onHint: () => void
 }) {
-  const [summary, setSummary] = useState<CodeRunSummary | null>(null)
-  const [showHint, setShowHint] = useState(false)
-  const [failedAttempts, setFailedAttempts] = useState(0)
-
-  const lineCount = Math.max(10, code.split('\n').length)
-
-  function handleRun() {
-    const result = runCodingQuest(code, coding.functionName, coding.testCases)
-    setSummary(result)
-    if (!result.passedAll) {
-      setFailedAttempts((c) => c + 1)
-    }
-    onRunResult(result)
+  const { save, saved } = useGame()
+  const draft = useDraft(draftKey, coding.starterCode)
+  const editor = useRef<EditorView | null>(null)
+  const worker = useRef<Worker | null>(null)
+  const timeout = useRef<number>(0)
+  const [tab, setTab] = useState('Code')
+  const [wrap, setWrap] = useState(true)
+  const [full, setFull] = useState(false)
+  const [split, setSplit] = useState(56)
+  const [running, setRunning] = useState(false)
+  const [summary, setSummary] = useState<CodeRunSummary>()
+  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [hint, setHint] = useState(hintOpened)
+  const [confirm, setConfirm] = useState<'Reset' | 'Load solution'>()
+  const workspace = useRef<HTMLDivElement>(null)
+  const tests = useRef<HTMLDivElement>(null)
+  const hintBox = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (hint) hintBox.current?.scrollIntoView({ block: 'nearest' })
+  }, [hint])
+  const resultHandler = useRef(answered)
+  useLayoutEffect(() => {
+    resultHandler.current = answered
+  })
+  function stop() {
+    clearTimeout(timeout.current)
+    worker.current?.terminate()
+    worker.current = null
   }
-
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-      e.preventDefault()
-      handleRun()
-      return
+  useLayoutEffect(() => stop, [])
+  function run() {
+    if (worker.current || solved || !editor.current) return
+    draft.flush()
+    setError('')
+    setSummary(undefined)
+    setRunning(true)
+    function finish(result?: CodeRunSummary, message = '') {
+      stop()
+      setRunning(false)
+      setFull(false)
+      setTab('Tests')
+      setError(message)
+      setSummary(result)
+      if (result) {
+        setFailed(!result.passedAll)
+        resultHandler.current(result.passedAll, result.passedCount / result.totalCount)
+      }
+      if (!result?.passedAll) requestAnimationFrame(() => tests.current?.focus())
     }
-    if (e.key === 'Tab') {
-      e.preventDefault()
-      const el = e.currentTarget
-      const start = el.selectionStart
-      const end = el.selectionEnd
-      const next = `${code.slice(0, start)}  ${code.slice(end)}`
-      onChangeCode(next)
-      requestAnimationFrame(() => {
-        el.selectionStart = start + 2
-        el.selectionEnd = start + 2
-      })
+    try {
+      const w = new Worker(new URL('../engine/runner.worker.ts', import.meta.url), { type: 'module' })
+      worker.current = w
+      w.onmessage = (e: MessageEvent<CodeRunSummary>) => {
+        if (worker.current === w) finish(e.data)
+      }
+      w.onerror = () => finish(undefined, 'Could not run the tests. Try again.')
+      timeout.current = window.setTimeout(
+        () => finish(undefined, 'Timed out after 3 seconds. Check your loops and try again.'),
+        3000,
+      )
+      w.postMessage({ key: draftKey, code: editor.current.state.doc.toString() })
+    } catch {
+      finish(undefined, 'Worker unavailable. Try a supported browser.')
     }
   }
-
+  function changeTab(name: string) {
+    setTab(name)
+    if (name === 'Code') requestAnimationFrame(() => editor.current?.requestMeasure())
+  }
+  function replaceCode(value: string) {
+    const view = editor.current!
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: value },
+      selection: { anchor: 0 },
+    })
+    setConfirm(undefined)
+    view.focus()
+  }
+  const objective = (
+    <div className="objective stack">
+      <p className="prompt">
+        <Text>{coding.prompt}</Text>
+      </p>
+      <p className="muted">
+        <Text>{coding.storyContext}</Text>
+      </p>
+    </div>
+  )
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* Left: Editor */}
-      <div className="lg:col-span-7 flex flex-col rounded-xl overflow-hidden border-[2.5px] border-[#0e1625] bg-[#161926] shadow-lg">
-        {/* Editor Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#0f1320] border-b border-slate-700/70">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-300" />
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            <span className="font-code text-xs text-sky-200 ml-1">{coding.filename}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!showHint) onUseHint?.()
-                setShowHint((v) => !v)
-              }}
-              className="text-xs font-semibold px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 cursor-pointer"
-            >
-              {showHint ? 'Hide Hint' : '💡 Hint'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onChangeCode(coding.starterCode)
-                setSummary(null)
-              }}
-              className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-700/70 text-slate-200 hover:bg-slate-600 cursor-pointer"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-
-        {/* Hint Strip */}
-        {showHint && (
-          <div className="px-3.5 py-2.5 bg-amber-950/60 border-b border-amber-500/30 text-amber-100 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>
-              <strong className="text-amber-300">Scroll Hint:</strong> {coding.hint}
-            </span>
-            {failedAttempts >= 1 && !solved && (
+    <div
+      className={`lab ${full ? 'fullscreen' : ''}`}
+      data-tab={tab}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !confirm) setFull(false)
+      }}
+    >
+      <div className="toggle lab-tabs" role="group" aria-label="Workspace">
+        {['Objective', 'Code', 'Tests'].map((name) => (
+          <button key={name} aria-pressed={name === tab} onClick={() => changeTab(name)}>
+            {name}
+            {name === 'Tests' && summary ? ` ${summary.passedCount}/${summary.totalCount}` : ''}
+          </button>
+        ))}
+      </div>
+      {objective}
+      <div
+        ref={workspace}
+        className="workspace"
+        style={{ gridTemplateColumns: `minmax(0,${split}fr) 18px minmax(0,${100 - split}fr)` }}
+      >
+        <div className="panel editor">
+          <div className="toolbar">
+            <span>{coding.filename}</span>
+            <div className="row">
               <button
-                type="button"
-                onClick={() => onChangeCode(coding.solutionCode)}
-                className="shrink-0 text-xs font-bold px-2.5 py-1 rounded bg-amber-400 text-[#2b1a0e] hover:bg-amber-300 cursor-pointer"
+                className="icon"
+                aria-label="Wrap lines"
+                title="Wrap lines"
+                aria-pressed={wrap}
+                onClick={() => setWrap(!wrap)}
               >
-                Load Solution
+                <WrapText />
               </button>
-            )}
+              <button
+                className="icon"
+                aria-label="Reset code"
+                title="Reset code"
+                disabled={running || solved}
+                onClick={() => setConfirm('Reset')}
+              >
+                <RotateCcw />
+              </button>
+              <button
+                className="icon"
+                aria-label={full ? 'Exit fullscreen' : 'Fullscreen editor'}
+                title="Fullscreen"
+                onClick={() => {
+                  setFull(!full)
+                  requestAnimationFrame(() => editor.current?.focus())
+                }}
+              >
+                {full ? <Minimize /> : <Expand />}
+              </button>
+            </div>
           </div>
-        )}
-
-        {/* Code Textarea with Line Numbers */}
-        <div className="flex flex-1 min-h-[260px] max-h-[420px] overflow-auto">
-          <div
-            aria-hidden="true"
-            className="select-none py-3 px-2.5 text-right font-code text-xs leading-[1.65] text-slate-500 border-r border-slate-700/50 bg-[#121521]"
-          >
-            {Array.from({ length: lineCount }).map((_, idx) => (
-              <div key={idx}>{idx + 1}</div>
+          <Source
+            editorRef={editor}
+            code={draft.initial}
+            filename={coding.filename}
+            wrap={wrap}
+            run={run}
+            locked={running || solved}
+            changed={(value) => {
+              draft.edit(value)
+              setSummary(undefined)
+              setError('')
+            }}
+          />
+          <div className="shortcuts">
+            {['{', '}', '(', ')', '[', ']', '=>', ';', ':'].map((s) => (
+              <button
+                key={s}
+                disabled={running || solved}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const v = editor.current!
+                  v.dispatch(v.state.replaceSelection(s))
+                  v.focus()
+                }}
+              >
+                {s}
+              </button>
             ))}
           </div>
-          <textarea
-            data-testid="code-editor"
-            aria-label={`Code editor for ${coding.filename}`}
-            value={code}
-            onChange={(e) => onChangeCode(e.target.value)}
-            onKeyDown={handleKeyDown}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            rows={lineCount}
-            className="flex-1 w-full resize-none bg-transparent text-slate-100 font-code text-[0.84rem] leading-[1.65] p-3 focus:outline-none"
-          />
+          <div className="toolbar actions">
+            <button
+              className="flat"
+              aria-expanded={hint}
+              disabled={running || solved}
+              onClick={() => {
+                if (!hint) onHint()
+                setHint(!hint)
+              }}
+            >
+              <Lightbulb />
+              {hint ? 'Hide hint' : 'Hint'}
+            </button>
+            <small>{draft.dirty ? 'Saving…' : saved ? 'Saved locally' : 'Not saved'} · Ctrl/⌘ Enter</small>
+            <button className="primary" data-testid="run-code-btn" disabled={running || solved} onClick={run}>
+              <Play />
+              {running ? 'Running…' : solved ? 'Passed' : 'Run & attack'}
+            </button>
+          </div>
+          {boss && !hintOpened && !solved && (
+            <small className="hint">
+              {save.inventory.hintScrolls
+                ? 'Hint uses 1 scroll to protect your grade.'
+                : 'No scrolls left. Revealing a hint counts toward your grade.'}
+            </small>
+          )}
+          {hint && (
+            <div className="hint" ref={hintBox} role="status">
+              <Text>{coding.hint}</Text>{' '}
+              {failed && !solved && (
+                <button className="secondary" disabled={running} onClick={() => setConfirm('Load solution')}>
+                  Load solution
+                </button>
+              )}
+            </div>
+          )}
         </div>
-
-        {/* Bottom Run Bar */}
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#0f1320] border-t border-slate-700/70">
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
-            Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-code">Ctrl/⌘ + Enter</kbd> to strike!
-          </span>
-          <button
-            type="button"
-            data-testid="run-code-btn"
-            onClick={handleRun}
-            className="rpg-btn ml-auto px-4 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-display font-bold text-sm cursor-pointer"
-          >
-            ⚔️ {runButtonLabel}
+        <div
+          role="separator"
+          className="divider"
+          aria-orientation="vertical"
+          tabIndex={0}
+          aria-valuemin={35}
+          aria-valuemax={72}
+          aria-valuenow={split}
+          aria-label="Editor width"
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+            const bounds = workspace.current!.getBoundingClientRect()
+            setSplit(Math.max(35, Math.min(72, Math.round((100 * (e.clientX - bounds.left)) / bounds.width))))
+          }}
+          onKeyDown={(e) => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+            e.preventDefault()
+            setSplit(Math.max(35, Math.min(72, split + (e.key === 'ArrowLeft' ? -2 : 2))))
+          }}
+        />
+        <div className="panel tests pad stack" ref={tests} tabIndex={-1}>
+          <h2 aria-live="polite">
+            Tests{' '}
+            {running ? 'running…' : summary ? `· ${summary.passedCount}/${summary.totalCount} passed` : ''}
+          </h2>
+          {(error || summary?.compileError) && (
+            <p className="bad" role="alert">
+              {error || summary?.compileError}
+            </p>
+          )}
+          {coding.testCases.map((tc, i) => {
+            const res = summary?.results[i]
+            return (
+              <details key={tc.name} open={res ? !res.passed : i === 0}>
+                <summary>
+                  <span className={res ? (res.passed ? 'good' : 'bad') : ''}>
+                    {res ? (res.passed ? 'Pass' : 'Fail') : i + 1} ·{' '}
+                  </span>
+                  <Text>{tc.name}</Text>
+                </summary>
+                <p>Input</p>
+                <code>{tc.inputDisplay}</code>
+                <p>Expected</p>
+                <code>{tc.expectedDisplay}</code>
+                {res && !res.passed && (
+                  <>
+                    <p className="bad">Received</p>
+                    <code>{res.error ?? res.actualDisplay ?? 'No output'}</code>
+                  </>
+                )}
+              </details>
+            )
+          })}
+          <button className="secondary back-code" onClick={() => changeTab('Code')}>
+            Back to code
           </button>
         </div>
       </div>
-
-      {/* Right: Test Assertions & Combat Log */}
-      <div className="lg:col-span-5 flex flex-col gap-3">
-        <div className="rounded-xl bg-white/90 border-2 border-[#3c2718]/35 p-3.5">
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-pixel text-[10px] uppercase text-[#5a3e28]">
-              Spell Assertions ({summary ? `${summary.passedCount}/${summary.totalCount}` : `0/${coding.testCases.length}`})
-            </span>
-            {summary && (
-              <span
-                className={`font-pixel text-[10px] px-2 py-0.5 rounded ${
-                  summary.passedAll
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-rose-500 text-white'
-                }`}
-              >
-                {summary.passedAll ? 'ALL HIT!' : 'NEEDS FIX'}
-              </span>
-            )}
-          </div>
-
-          {summary?.compileError && (
-            <div
-              data-testid="compile-error"
-              className="mb-2.5 p-2.5 rounded-lg bg-rose-100 border border-rose-500 text-rose-950 font-code text-xs"
-            >
-              {summary.compileError}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            {coding.testCases.map((tc, index) => {
-              const result = summary?.results[index]
-              const status = !result ? 'pending' : result.passed ? 'pass' : 'fail'
-
-              return (
-                <div
-                  key={tc.name}
-                  className={`p-2.5 rounded-lg border text-xs transition-colors ${
-                    status === 'pass'
-                      ? 'bg-emerald-50 border-emerald-500/60 text-emerald-950'
-                      : status === 'fail'
-                        ? 'bg-rose-50 border-rose-500/60 text-rose-950'
-                        : 'bg-stone-50 border-stone-300 text-stone-800'
-                  }`}
-                >
-                  <div className="flex items-start gap-2 font-bold">
-                    <span className="shrink-0">
-                      {status === 'pass' ? '✅' : status === 'fail' ? '❌' : '⬜'}
-                    </span>
-                    <span>{tc.name}</span>
-                  </div>
-                  <div className="mt-1 pl-5 font-code text-[11px] text-slate-600 break-all">
-                    <div>In: {tc.inputDisplay}</div>
-                    <div>Exp: {tc.expectedDisplay}</div>
-                    {result && !result.passed && result.actualDisplay && (
-                      <div className="text-rose-700 font-semibold">
-                        Got: {result.actualDisplay}
-                      </div>
-                    )}
-                    {result?.error && (
-                      <div className="text-rose-700 font-semibold">
-                        Err: {result.error}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
+      {confirm && (
+        <Dialog title={confirm + '?'} close={() => setConfirm(undefined)}>
+          <p>This replaces your current draft.</p>
+          <button
+            className="primary"
+            onClick={() => replaceCode(confirm === 'Reset' ? coding.starterCode : coding.solutionCode)}
+          >
+            {confirm}
+          </button>
+          <button className="secondary" onClick={() => setConfirm(undefined)}>
+            Cancel
+          </button>
+        </Dialog>
+      )}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { mobileFoundationsTrack } from '../data/tracks/mobileFoundations.ts'
 import { computeCharacterStats, equipItemInSlot } from './characterStats.ts'
 import {
   activateXpPotion,
+  activeStreak,
   applyNodeCompletion,
   calculateBossGrade,
   computeUpdatedStreak,
@@ -100,6 +101,21 @@ describe('RPG progression, chests, potions, streak & storage', () => {
 
     const afterGap = computeUpdatedStreak(day2.streakDays, day2.lastActiveDate, '2026-12-23')
     expect(afterGap.streakDays).toBe(1)
+  })
+
+  it('consumes one shield to bridge exactly one missed day and gives no replay gems', () => {
+    const first = applyNodeCompletion(createInitialSaveState(), 'first', 100, undefined, {
+      todayKey: '2026-10-31',
+    })
+    expect(activeStreak(first.nextSave, '2026-11-02')).toBe(1)
+    expect(activeStreak(first.nextSave, '2026-11-03')).toBe(0)
+    const next = applyNodeCompletion(first.nextSave, 'second', 100, undefined, { todayKey: '2026-11-02' })
+    expect(next.nextSave.streakShields).toBe(0)
+    expect(next.nextSave.streakDays).toBe(2)
+    expect(next.gemsGained).toBeGreaterThan(first.gemsGained)
+    const replay = applyNodeCompletion(next.nextSave, 'first', 100, undefined, { todayKey: '2026-11-04' })
+    expect(replay.gemsGained).toBe(0)
+    expect(replay.nextSave.streakDays).toBe(1)
   })
 
   it('calculates Boss rank S / A / B / C accurately', () => {

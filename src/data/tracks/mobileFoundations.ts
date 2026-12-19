@@ -24,9 +24,9 @@ export const mobileFoundationsTrack: Track = {
       kind: 'trivia',
       title: 'The Vertical Axis Trap',
       subtitle: 'Spot why the action bar refuses to sit side-by-side',
-      zoneLabel: 'Henesys Layout Plains',
+      zoneLabel: 'Sunrise Meadows',
       xpReward: 100,
-      mapPosition: { x: 12, y: 74 },
+      mapPosition: { x: 10, y: 71 },
       badgeReward: {
         id: 'badge-flex-compass',
         name: 'Flexbox Compass',
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
       subtitle: 'Build a cross-platform iOS shadow & Android elevation helper',
       zoneLabel: 'Safe-Area Grove',
       xpReward: 140,
-      mapPosition: { x: 26, y: 50 },
+      mapPosition: { x: 23, y: 51 },
       badgeReward: {
         id: 'badge-platform-smith',
         name: 'Dual-OS Forge',
@@ -211,7 +211,7 @@ function buildCardStyle(os, compact) {
       subtitle: 'Break a useEffect dependency loop draining the device battery',
       zoneLabel: 'State Slime Cavern',
       xpReward: 120,
-      mapPosition: { x: 40, y: 74 },
+      mapPosition: { x: 36, y: 70 },
       badgeReward: {
         id: 'badge-effect-ward',
         name: 'Effect Ward',
@@ -287,7 +287,7 @@ export function GuildBoard({ realm }: { realm: string }) {
       subtitle: 'Deduplicate, sort pinned posts first, and guarantee string keys',
       zoneLabel: 'FlatList Woods',
       xpReward: 160,
-      mapPosition: { x: 54, y: 42 },
+      mapPosition: { x: 50, y: 46 },
       badgeReward: {
         id: 'badge-list-tamer',
         name: 'FlatList Scroll',
@@ -421,7 +421,7 @@ function prepareFeed(posts) {
       subtitle: 'Track down why a dynamic detail screen always shows "Quest not found"',
       zoneLabel: 'Router Skybridge',
       xpReward: 140,
-      mapPosition: { x: 67, y: 68 },
+      mapPosition: { x: 64, y: 68 },
       badgeReward: {
         id: 'badge-route-atlas',
         name: 'Expo Wayfinder',
@@ -494,7 +494,7 @@ export default function QuestDetailScreen() {
       subtitle: 'Write an immutable optimistic bookmark updater with rollback support',
       zoneLabel: 'Hermes Spire',
       xpReward: 180,
-      mapPosition: { x: 78, y: 38 },
+      mapPosition: { x: 77, y: 52 },
       badgeReward: {
         id: 'badge-optimistic-flame',
         name: 'Zero-Lag Spark',
@@ -600,7 +600,7 @@ function toggleSavedItem(savedIds, itemId) {
       subtitle: '4-phase finale against the Frame-Drop Golem',
       zoneLabel: 'Citadel of 18 FPS',
       xpReward: 360,
-      mapPosition: { x: 90, y: 60 },
+      mapPosition: { x: 90, y: 43 },
       badgeReward: {
         id: 'badge-60fps-crown',
         name: 'Crown of 60 FPS',

@@ -229,7 +229,16 @@ export interface BossVictoryRecord {
   defeatedAtIso: string
 }
 
+export interface Encounter {
+  phase: number
+  mistakes: number
+  hintsUsed: number
+  revealed: boolean
+  cleared: boolean
+}
+
 export interface PlayerSaveState {
+  bossAttempt?: Encounter
   version: 1
   heroName: string
   xp: number

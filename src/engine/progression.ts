@@ -10,7 +10,7 @@ import type {
   RankDefinition,
   Track,
 } from '../types/rpg.ts'
-import { autoEquipNewLoot } from './characterStats.ts'
+import { autoEquipNewLoot, computeCharacterStats } from './characterStats.ts'
 
 export const MOBILE_RANKS: RankDefinition[] = [
   {
@@ -161,6 +161,13 @@ export function getLocalDateKey(now: Date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+// A streak is still live if today's quest can extend it (including one shield).
+export function activeStreak(save: PlayerSaveState, today = getLocalDateKey()) {
+  if (!save.lastActiveDate) return 0
+  const days = (Date.parse(today) - Date.parse(save.lastActiveDate)) / 86_400_000
+  return days <= 1 || (days === 2 && save.streakShields > 0) ? save.streakDays : 0
+}
+
 export function computeUpdatedStreak(
   currentStreak: number,
   lastActiveDate: string | null,
@@ -227,6 +234,11 @@ export function openNextChest(save: PlayerSaveState): {
   }
 }
 
+export function questGems(save: PlayerSaveState) {
+  const stats = computeCharacterStats(save, getRankForXp(save.xp).rank.level)
+  return 15 + Math.floor(stats.combatPower / 400)
+}
+
 export function applyNodeCompletion(
   save: PlayerSaveState,
   nodeId: string,
@@ -239,6 +251,7 @@ export function applyNodeCompletion(
   },
 ): {
   nextSave: PlayerSaveState
+  gemsGained: number
   xpGained: number
   boostUsed: boolean
   leveledUp: boolean
@@ -254,9 +267,7 @@ export function applyNodeCompletion(
   const xpGained = alreadyCompleted ? 0 : boostUsed ? xpReward * 2 : xpReward
   const nextXp = save.xp + xpGained
 
-  const completedNodeIds = alreadyCompleted
-    ? save.completedNodeIds
-    : [...save.completedNodeIds, nodeId]
+  const completedNodeIds = alreadyCompleted ? save.completedNodeIds : [...save.completedNodeIds, nodeId]
 
   const hasBadge = badgeId ? save.earnedBadgeIds.includes(badgeId) : true
   const newlyEarnedBadgeId = badgeId && !hasBadge ? badgeId : null
@@ -265,7 +276,15 @@ export function applyNodeCompletion(
     : save.earnedBadgeIds
 
   const todayKey = options?.todayKey ?? getLocalDateKey()
-  const streak = computeUpdatedStreak(save.streakDays, save.lastActiveDate, todayKey)
+  const shield =
+    save.streakDays > 0 &&
+    save.streakShields > 0 &&
+    save.lastActiveDate !== null &&
+    Date.parse(todayKey) - Date.parse(save.lastActiveDate) === 2 * 86_400_000
+  const streak = shield
+    ? { streakDays: save.streakDays + 1, lastActiveDate: todayKey }
+    : computeUpdatedStreak(save.streakDays, save.lastActiveDate, todayKey)
+  const gems = alreadyCompleted ? 0 : questGems(save)
 
   const spawnedChest: PendingChest | null = !alreadyCompleted
     ? {
@@ -275,15 +294,11 @@ export function applyNodeCompletion(
       }
     : null
 
-  const pendingChests = spawnedChest
-    ? [...save.pendingChests, spawnedChest]
-    : save.pendingChests
+  const pendingChests = spawnedChest ? [...save.pendingChests, spawnedChest] : save.pendingChests
 
   const unlockedEquipment = alreadyCompleted ? [] : getEquipmentUnlockedByNode(nodeId)
   const equippedGear =
-    unlockedEquipment.length > 0
-      ? autoEquipNewLoot(save.equippedGear, unlockedEquipment)
-      : save.equippedGear
+    unlockedEquipment.length > 0 ? autoEquipNewLoot(save.equippedGear, unlockedEquipment) : save.equippedGear
 
   const newRank = getRankForXp(nextXp).rank
   const leveledUp = newRank.level > previousRank.level
@@ -292,7 +307,8 @@ export function applyNodeCompletion(
     nextSave: {
       ...save,
       xp: nextXp,
-      gems: save.gems + (alreadyCompleted ? 0 : 15),
+      gems: save.gems + gems,
+      streakShields: save.streakShields - Number(shield),
       streakDays: streak.streakDays,
       lastActiveDate: streak.lastActiveDate,
       activeXpBoost: boostUsed ? false : save.activeXpBoost,
@@ -301,6 +317,7 @@ export function applyNodeCompletion(
       completedNodeIds,
       earnedBadgeIds,
     },
+    gemsGained: gems,
     xpGained,
     boostUsed,
     leveledUp,

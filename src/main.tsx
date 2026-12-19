@@ -1,3 +1,5 @@
+import '@fontsource-variable/fredoka/wght.css'
+import '@fontsource/silkscreen/latin-400.css'
 import '@fontsource/figtree/500.css'
 import '@fontsource/figtree/600.css'
 import '@fontsource/figtree/700.css'

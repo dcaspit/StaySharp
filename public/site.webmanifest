@@ -1,11 +1,11 @@
 {
-  "name": "MorningDiff",
-  "short_name": "MorningDiff",
-  "description": "Five minutes of sharp code reading, every morning.",
+  "name": "DevRealm",
+  "short_name": "DevRealm",
+  "description": "Learn React Native and Expo through coding quests.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#1e3a5f",
+  "background_color": "#0d101d",
+  "theme_color": "#101321",
   "icons": [
     {
       "src": "/icon-192.png",

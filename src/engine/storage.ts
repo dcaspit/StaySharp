@@ -36,6 +36,15 @@ function isValidChest(value: unknown): value is PendingChest {
   )
 }
 
+function readAttempt(value: PlayerSaveState['bossAttempt']) {
+  if (
+    !value ||
+    ![value.phase, value.mistakes, value.hintsUsed].every((n) => Number.isSafeInteger(n) && n >= 0)
+  )
+    return
+  return { ...value, revealed: value.revealed === true, cleared: value.cleared === true }
+}
+
 export function loadSaveState(): PlayerSaveState {
   try {
     const raw = window.localStorage.getItem(SAVE_STORAGE_KEY)
@@ -57,22 +66,18 @@ export function loadSaveState(): PlayerSaveState {
 
     return {
       version: 1,
+      bossAttempt: readAttempt(record.bossAttempt),
       heroName:
         typeof record.heroName === 'string' && record.heroName.trim().length > 0
           ? record.heroName.trim().slice(0, 20)
           : defaults.heroName,
-      xp:
-        typeof record.xp === 'number' && Number.isFinite(record.xp) && record.xp >= 0
-          ? record.xp
-          : 0,
+      xp: typeof record.xp === 'number' && Number.isFinite(record.xp) && record.xp >= 0 ? record.xp : 0,
       gems:
         typeof record.gems === 'number' && Number.isFinite(record.gems) && record.gems >= 0
           ? Math.floor(record.gems)
           : defaults.gems,
       streakDays:
-        typeof record.streakDays === 'number' && record.streakDays >= 0
-          ? Math.floor(record.streakDays)
-          : 0,
+        typeof record.streakDays === 'number' && record.streakDays >= 0 ? Math.floor(record.streakDays) : 0,
       streakShields:
         typeof record.streakShields === 'number' && record.streakShields >= 0
           ? Math.floor(record.streakShields)
@@ -80,9 +85,7 @@ export function loadSaveState(): PlayerSaveState {
       lastActiveDate: typeof record.lastActiveDate === 'string' ? record.lastActiveDate : null,
       activeXpBoost: Boolean(record.activeXpBoost),
       inventory: { xpPotions, hintScrolls },
-      pendingChests: Array.isArray(record.pendingChests)
-        ? record.pendingChests.filter(isValidChest)
-        : [],
+      pendingChests: Array.isArray(record.pendingChests) ? record.pendingChests.filter(isValidChest) : [],
       equippedGear:
         record.equippedGear && typeof record.equippedGear === 'object'
           ? (record.equippedGear as EquippedGearMap)
@@ -109,11 +112,12 @@ export function loadSaveState(): PlayerSaveState {
   }
 }
 
-export function persistSaveState(state: PlayerSaveState): void {
+export function persistSaveState(state: PlayerSaveState): boolean {
   try {
     window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(state))
+    return true
   } catch {
-    // Ignore storage quota or private mode failures gracefully.
+    return false
   }
 }
 

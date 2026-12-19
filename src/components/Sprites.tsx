@@ -22,6 +22,7 @@ export function HeroSprite({
     : level >= 5
   const hasWeapon = equippedGear ? Boolean(equippedGear.weapon) : true
   const hasBrigandine = equippedGear ? equippedGear.armor === 'eq-armor-brigandine' : level >= 3
+  const charm = equippedGear?.accessory
   const hasArtifactGlow = equippedGear ? Boolean(equippedGear.artifact) : level >= 6
 
   const tunicColor = hasCrown
@@ -103,6 +104,14 @@ export function HeroSprite({
       <rect x="10" y="16" width="11" height="8" fill={tunicColor} />
       <rect x="10" y="20" width="11" height="2" fill="#78350f" />
       <rect x="14" y="20" width="3" height="2" fill="#facc15" />
+
+      {charm && (
+        <g>
+          <path d="M12 16h2v1h3v-1h2v1h-1v1h-5v-1h-1z" fill="#ffe495" />
+          <rect x="14" y="17" width="3" height="3" fill="#503349" />
+          <rect x="15" y="17" width="1" height="2" fill={charm === 'eq-acc-compass' ? '#ffda54' : '#d4b4ff'} />
+        </g>
+      )}
 
       {/* Arms */}
       <rect x="8" y="17" width="2" height="5" fill="#fed7aa" />

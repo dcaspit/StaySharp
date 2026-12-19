@@ -46,7 +46,9 @@ const SOLUTIONS = {
 }`,
 }
 
-test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory & persistence', async ({ page }) => {
+test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory & persistence', async ({
+  page,
+}) => {
   await page.goto('/')
 
   // 1. Lands directly on Track View with HUD showing HP, MP, EXP, Streak & Gems
@@ -65,6 +67,7 @@ test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory
 
   // Return to Path and preview a locked Coming Soon realm
   await page.getByTestId('nav-track-btn').click()
+  await page.getByTestId('nav-realms-btn').click()
   await page.getByRole('button', { name: /Backend Engineering/i }).click()
   await expect(page.getByText(/LOCKED REALM · COMING SOON/i)).toBeVisible()
   await page.getByRole('button', { name: /Return to Mobile Realm/i }).click()
@@ -80,7 +83,8 @@ test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory
   await expect(page.getByTestId('hud-streak')).toContainText('1d')
   await expect(page.getByTestId('equip-slot-accessory')).toContainText('Flexbox Compass')
 
-  // Open the spawned Loot Chest on the Character Page!
+  // Open the spawned Loot Chest in Inventory.
+  await page.getByTestId('nav-inventory-btn').click()
   await page.getByTestId('open-chest-btn').click()
   await expect(page.getByTestId('chest-reward-toast')).toContainText('+35 Gems')
   await expect(page.getByTestId('hud-gems')).toContainText('75')
@@ -92,25 +96,17 @@ test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory
   await page.getByTestId('code-editor').fill(SOLUTIONS.buildCardStyle)
   await page.getByTestId('run-code-btn').click()
   await page.getByTestId('claim-xp-btn').click()
-
-  await page.getByTestId('continue-quest-btn').click()
   await page.getByTestId('trivia-choice-c').click()
   await page.getByTestId('claim-xp-btn').click()
-
-  await page.getByTestId('continue-quest-btn').click()
   await page.getByTestId('code-editor').fill(SOLUTIONS.prepareFeed)
   await page.getByTestId('run-code-btn').click()
   await page.getByTestId('claim-xp-btn').click()
-
-  await page.getByTestId('continue-quest-btn').click()
   await page.getByTestId('trivia-choice-b').click()
   await page.getByTestId('claim-xp-btn').click()
-
-  await page.getByTestId('continue-quest-btn').click()
   await page.getByTestId('code-editor').fill(SOLUTIONS.toggleSavedItem)
   await page.getByTestId('run-code-btn').click()
-  await page.getByTestId('claim-xp-btn').click()
-
+  await expect(page.getByTestId('quest-victory-banner')).toBeVisible()
+  await page.getByRole('button', { name: 'Quest path' }).click()
   await expect(page.getByTestId('hud-level')).toHaveText('LV.6')
   await expect(page.getByTestId('hud-quests')).toHaveText('QUESTS 6/7')
 
@@ -121,6 +117,10 @@ test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory
   await page.getByTestId('boss-choice-c').click()
   await page.getByTestId('next-boss-phase-btn').click()
 
+  await page.getByRole('button', { name: 'Hint', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Hide hint' })).toBeVisible()
+  await expect(page.getByTestId('boss-hp-bar')).toContainText('75 / 100')
   await page.getByTestId('code-editor').fill(SOLUTIONS.parseDeepLink)
   await page.getByTestId('run-code-btn').click()
   await page.getByTestId('next-boss-phase-btn').click()
@@ -146,5 +146,7 @@ test('Track View <-> RPG Character Page (HP/MP/EXP/Gear/Chests) <-> Boss Victory
   await expect(page.getByTestId('hud-level')).toHaveText('LV.7')
   await expect(page.getByTestId('hud-rank')).toContainText('Master of Mobile Development')
   await expect(page.getByTestId('hud-xp')).toHaveText('XP 1200')
+  await expect(page).toHaveURL(/\/character$/)
+  await page.getByTestId('nav-track-btn').click()
   await expect(page.getByTestId('hud-quests')).toHaveText('QUESTS 7/7')
 })
