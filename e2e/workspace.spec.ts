@@ -4,6 +4,7 @@ import { solutions } from './solutions'
 test('room map, locked exits, accessible list and history', async ({ page }) => {
   await page.goto('/room/warden')
   await expect(page).toHaveURL(/\/rooms$/)
+  await expect(page.getByTestId('demo-steam-badge')).toContainText('Free Browser Demo · 7 Rooms')
   await page.getByRole('button', { name: 'List', exact: true }).click()
   await page.getByRole('button', { name: /Room 2:/ }).click()
   await expect(page.getByRole('dialog')).toContainText('to unlock')

@@ -93,6 +93,9 @@ export function WorldMap() {
             TypeScript <span>/</span> Dungeon
           </p>
           <h1>Escape route</h1>
+          <p className="demo-steam-badge" data-testid="demo-steam-badge">
+            Free Browser Demo · 7 Rooms. Full roguelite coming to Steam.
+          </p>
         </div>
         <div className="toggle" role="group" aria-label="Room view">
           {(

@@ -48,4 +48,17 @@ describe('local adventurer accounts', () => {
     signOut()
     expect(loadAccountState().session).toBeNull()
   })
+
+  it('keeps previously saved account records, including older plan values', async () => {
+    const created = await createAccount('RuneWalker', 'dungeon-key', 'team')
+    expect(created.ok).toBe(true)
+    const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY)
+    expect(raw).toBeTruthy()
+    const parsed = JSON.parse(raw!) as { accounts: { plan: string }[] }
+    expect(parsed.accounts[0]?.plan).toBe('team')
+    signOut()
+    expect((await signIn('RuneWalker', 'dungeon-key')).ok).toBe(true)
+    expect(currentAccount()?.plan).toBe('team')
+    expect(currentAccount()?.handle).toBe('RuneWalker')
+  })
 })

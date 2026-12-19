@@ -5,11 +5,11 @@ Platforms: web (desktop and mobile viewports, dark-only theme)
 Visits: on
 
 ## Top tasks
-1. Understand the TypeScript dungeon offer and run the live demo on `/`.
-2. Enter Room 1 (`/room/first-gate`) or save a local adventurer handle on `/`.
+1. Understand DevRealm as a Steam coding roguelite and play the free browser demo on `/`.
+2. Enter Room 1 (`/room/first-gate`) or save a local hero handle on `/`.
 
 ## Users and context
-Learners and developers practicing TypeScript basics in a browser at a desk with a keyboard or previewing one-handed on a phone.
+Players trying the free 7-room TypeScript Dungeon demo in a browser at a desk with a keyboard or previewing one-handed on a phone before the Steam desktop release.
 
 ## Brand
 - Color: `#0d101d` dungeon canvas, `#181d30` stone panel, `#ffcb60` torch gold (primary CTA), `#71e7bc` emerald (cleared/success), `#65dffa` frost cyan (rare/mana), `#b9a6ff` crystal violet (focus/epic/accent)

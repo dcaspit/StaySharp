@@ -40,6 +40,11 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
         <small>
           {victory?.mistakes} mistakes · {victory?.hintsUsed} unprotected hints
         </small>
+        <p className="victory-demo-cue" data-testid="victory-steam-cue">
+          You finished the Free Browser Demo. The Full Steam Edition is planned as a $19.99 one-time
+          desktop release with seeded roguelite runs, relics and gear, new bosses, and a future
+          free-roam overworld. Steam page coming soon.
+        </p>
       </div>
       <p role="status">{message}</p>
       <button

@@ -23,6 +23,8 @@ test('escape all seven TypeScript rooms, keep rewards, visit character and repla
   }
   await page.getByRole('button', { name: 'Victory card' }).click()
   await expect(page.getByTestId('boss-grade')).toHaveText('S')
+  await expect(page.getByTestId('victory-steam-cue')).toContainText('Free Browser Demo')
+  await expect(page.getByTestId('victory-steam-cue')).toContainText('$19.99')
   await page.getByRole('button', { name: /Inspect Character/ }).click()
   await page.reload()
   await expect(page.getByTestId('hud-level')).toHaveText('LV.7')

@@ -6,10 +6,12 @@ async function openSection(page: Page, name: string) {
   await page.getByRole('link', { name, exact: true }).last().click()
 }
 
-test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) => {
+test('landing hero, demo, editions, auth, and dungeon entry', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn to code')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Escape the dungeon')
+  await expect(page.getByTestId('landing-hero')).toContainText('Free Playable Browser Demo')
+  await expect(page.getByTestId('landing-hero')).toContainText('coding roguelite coming to Steam')
   await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
 
   await openSection(page, 'Demo')
@@ -19,15 +21,25 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page.getByTestId('demo-victory')).toContainText('Gate opened', { timeout: 8000 })
   await expect(page.getByTestId('demo-step-counter')).toContainText('Step')
 
-  await openSection(page, 'Pricing')
-  await expect(page.getByTestId('price-guild')).toContainText('$9')
-  await page.getByTestId('pricing-annual').click()
-  await expect(page.getByTestId('price-guild')).toContainText('$7')
+  await openSection(page, 'Editions')
+  await expect(page.getByTestId('edition-demo')).toContainText('Free Browser Demo')
+  await expect(page.getByTestId('price-demo')).toContainText('Free')
+  await expect(page.getByTestId('edition-steam')).toContainText('Full Game on Steam')
+  await expect(page.getByTestId('price-steam')).toContainText('$19.99')
+  await expect(page.getByTestId('edition-steam-status')).toContainText('Steam page coming soon')
+  await expect(page.getByRole('button', { name: 'Monthly' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Annual' })).toHaveCount(0)
+  await expect(page.getByText('Guild Pro')).toHaveCount(0)
+  await expect(page.getByText('Save tier locally')).toHaveCount(0)
+  await page.getByTestId('edition-play-now').click()
+  await expect(page).toHaveURL(/room\/first-gate$/)
+  await page.goto('/')
 
   await openSection(page, 'Sign in')
   await page.getByTestId('auth-tab-signin').click()
   await expect(page.getByTestId('auth-tab-signin')).toHaveAttribute('aria-selected', 'true')
   await page.getByTestId('auth-tab-signup').click()
+  await expect(page.getByRole('group', { name: 'Account plan' })).toHaveCount(0)
   await page.getByTestId('auth-handle').fill('RuneWalker')
   await page.getByTestId('auth-password').fill('dungeon-key')
   await page.getByTestId('auth-confirm').fill('dungeon-key')
@@ -47,20 +59,21 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
 })
 
-test('landing layout integrity: full-height sections, no demo control overlap, and auth reveal', async ({
+test('landing layout integrity: content-sized sections, no demo control overlap, and auth reveal', async ({
   page,
   isMobile,
 }) => {
   await page.goto('/')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
 
-  // Desktop sections fill viewport height cleanly
+  // Editions and local-handle sections size to their content instead of forcing a tall empty band
   if (!isMobile) {
     const vh = page.viewportSize()!.height
-    for (const selector of ['.landing-hero', '#demo', '#dungeon', '#pricing', '#auth']) {
+    for (const selector of ['#editions', '#auth']) {
       const box = await page.locator(selector).boundingBox()
       expect(box, `${selector} boundingBox`).not.toBeNull()
-      expect(box!.height, `${selector} height`).toBeGreaterThanOrEqual(vh - 160)
+      await expect(page.locator(selector)).toHaveCSS('min-height', '0px')
+      expect(box!.height, `${selector} height`).toBeLessThan(vh)
     }
   }
 
