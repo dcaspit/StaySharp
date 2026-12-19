@@ -1,8 +1,8 @@
 import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 import type { CharacterSheetStats, PlayerProgressSummary, PlayerSaveState } from './types/rpg'
 
-export type Page = 'path' | 'character' | 'inventory' | 'realms' | 'settings'
-export type Route = Page | `quest/${string}`
+export type Page = 'path' | 'character' | 'inventory' | 'settings'
+export type Route = Page | `room/${string}`
 export interface Game {
   save: PlayerSaveState
   update: Dispatch<SetStateAction<PlayerSaveState>>

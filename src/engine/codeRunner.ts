@@ -1,188 +1,328 @@
-import type { CodingTestCase, CodingTestResult } from '../types/rpg.ts'
+import { parse } from '@babel/parser'
+import type * as t from '@babel/types'
+import type { QuestNode } from '../types/rpg'
+import { Dungeon, isDirection, type Frame } from './dungeon'
 
-export interface CodeRunSummary {
-  passedAll: boolean
-  passedCount: number
-  totalCount: number
-  results: CodingTestResult[]
-  compileError: string | null
+type Scalar = string | number | boolean
+type Value = Scalar | Scalar[]
+type Binding = { value: Value; mutable: boolean; annotation?: string }
+type Scope = Map<string, Binding>
+const commands = new Set(['move', 'jump', 'attack', 'enemyAhead', 'openDoor'])
+const fail = (message: string): never => {
+  throw new Error(message)
+}
+function scalar(value: Value): Scalar {
+  if (Array.isArray(value)) return fail('Use one value at a time, not an entire array.')
+  return value
+}
+function matches(type: string, value: Value): boolean {
+  if (type.endsWith('[]')) return Array.isArray(value) && value.every((v) => matches(type.slice(0, -2), v))
+  return type === 'Direction' ? isDirection(value) : typeof value === type
+}
+function typeName(type: t.TSType): string {
+  switch (type.type) {
+    case 'TSNumberKeyword':
+      return 'number'
+    case 'TSStringKeyword':
+      return 'string'
+    case 'TSBooleanKeyword':
+      return 'boolean'
+    case 'TSArrayType':
+      return typeName(type.elementType) + '[]'
+    case 'TSTypeReference':
+      if (type.typeName.type === 'Identifier' && type.typeName.name === 'Direction') return 'Direction'
+  }
+  return fail('Use number, string, boolean, Direction or an array of these types.')
+}
+function annotation(id: t.Identifier) {
+  const a = id.typeAnnotation
+  return a?.type === 'TSTypeAnnotation' ? typeName(a.typeAnnotation) : undefined
+}
+function bind(scope: Scope, id: t.Identifier, value: Value, mutable = false) {
+  const name = id.name
+  if (commands.has(name) || scope.has(name)) fail(`“${name}” is already defined. Choose a different name.`)
+  const type = annotation(id)
+  if (type && !matches(type, value))
+    fail(
+      `${name} expects ${type}, not ${Array.isArray(value) ? 'an array' : typeof value}. ${type === 'number' ? 'Write numbers without quotes.' : ''}`,
+    )
+  scope.set(name, { value, mutable, annotation: type })
+}
+function lineOf(n: t.Node) {
+  return n.loc?.start.line ?? 1
 }
 
-/**
- * Lightweight, safe preprocessing so learners can write clean JS or basic TypeScript
- * (export keywords, simple type/interface declarations, basic parameter/return annotations)
- * without pulling a heavy compiler into the browser bundle.
- */
-export function prepareUserCode(source: string): string {
-  let code = source
-
-  // Strip `export default ` and `export ` prefixes
-  code = code.replace(/^\s*export\s+default\s+/gm, '')
-  code = code.replace(/^\s*export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b)/gm, '')
-
-  // Strip standalone single-line `type Foo = ...` statements
-  code = code.replace(/^\s*(?:export\s+)?type\s+[A-Za-z_$][\w$]*\s*=\s*[^;\n]+;?\s*$/gm, '')
-
-  // Strip simple `interface Foo { ... }` blocks (non-nested)
-  code = code.replace(/^\s*(?:export\s+)?interface\s+[A-Za-z_$][\w$]*\s*\{[^{}]*\}\s*$/gm, '')
-
-  // Strip simple return type annotations on function declarations: `function foo(...): ReturnType {`
-  code = code.replace(
-    /(\bfunction\s+[A-Za-z_$][\w$]*\s*\([^)]*\))\s*:\s*[A-Za-z_$][\w$<>[\]\s|&?.,{}]*(\s*\{)/g,
-    '$1$2',
-  )
-
-  // Strip simple parameter type annotations inside function parameter lists: `(a: string, b?: number)`
-  code = code.replace(
-    /(\bfunction\s+[A-Za-z_$][\w$]*\s*\()([^)]*)(\))/g,
-    (_full, open: string, params: string, close: string) => {
-      const cleanedParams = params
-        .split(',')
-        .map((param) => {
-          // Preserve default values while stripping `: Type` before `=` or end
-          const eqIdx = param.indexOf('=')
-          if (eqIdx !== -1) {
-            const left = param.slice(0, eqIdx).replace(/\??\s*:\s*[^=]+$/, '')
-            return `${left}${param.slice(eqIdx)}`
-          }
-          return param.replace(/\??\s*:\s*.+$/, '')
-        })
-        .join(',')
-      return `${open}${cleanedParams}${close}`
-    },
-  )
-
-  return code
-}
-
-const BLOCKED_PATTERNS: { pattern: RegExp; reason: string }[] = [
-  { pattern: /\b(window|document|localStorage|sessionStorage|fetch|XMLHttpRequest)\b/, reason: 'Browser globals are disabled inside the Quest Sandbox.' },
-  { pattern: /\b(eval|importScripts)\b/, reason: 'Dynamic eval is disabled inside the Quest Sandbox.' },
-]
-
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-}
-
-export function runCodingQuest(
-  userCode: string,
-  functionName: string,
-  testCases: CodingTestCase[],
-): CodeRunSummary {
-  const codeWithoutComments = stripComments(userCode)
-  for (const check of BLOCKED_PATTERNS) {
-    if (check.pattern.test(codeWithoutComments)) {
-      return {
-        passedAll: false,
-        passedCount: 0,
-        totalCount: testCases.length,
-        results: [],
-        compileError: check.reason,
+// A bounded interpreter, not eval/transpilation. Only explicitly handled AST
+// nodes can affect the simulated board; learner code never runs as JS.
+export function runProgram(room: QuestNode, code: string): Frame[] {
+  const game = new Dungeon(room)
+  const globals: Scope = new Map()
+  const functions = new Map<string, t.FunctionDeclaration>()
+  let line = 1,
+    budget = 2000,
+    depth = 0
+  const typedMoves = new Map<Binding, number>()
+  let loopPasses = 0,
+    guarded = false,
+    calls = 0,
+    routeMoves = 0
+  function tick(n: t.Node) {
+    line = lineOf(n)
+    if (--budget < 0)
+      fail('Execution limit reached. Check that your loop counter changes and has a stopping condition.')
+  }
+  function number(value: Value): number {
+    return typeof value === 'number' ? value : fail('Expected a number. Use 4, not "4".')
+  }
+  function watch(scope: Scope) {
+    game.variables = Array.from(scope)
+      .slice(-4)
+      .map(([name, ref]) => {
+        const value = Array.isArray(ref.value)
+          ? '[' + ref.value.length + ' items]'
+          : JSON.stringify(ref.value)
+        return name.slice(0, 24) + ' = ' + value.slice(0, 28)
+      })
+  }
+  function read(n: t.Node, scope: Scope): Value {
+    tick(n)
+    switch (n.type) {
+      case 'NumericLiteral':
+      case 'BooleanLiteral':
+      case 'StringLiteral':
+        return n.value
+      case 'Identifier':
+        return (
+          scope.get(n.name)?.value ??
+          fail(`Unknown name “${n.name}”. Declare it first, or put a direction in quotes.`)
+        )
+      case 'ArrayExpression':
+        return n.elements.map((el) => (el ? scalar(read(el, scope)) : fail('Fill each array position.')))
+      case 'UnaryExpression': {
+        const value = read(n.argument, scope)
+        if (n.operator === '!' && typeof value === 'boolean') return !value
+        if (n.operator === '-') return -number(value)
+        break
       }
+      case 'BinaryExpression': {
+        const a = read(n.left, scope),
+          b = read(n.right, scope)
+        switch (n.operator) {
+          case '===':
+            return a === b
+          case '!==':
+            return a !== b
+          case '<':
+            return number(a) < number(b)
+          case '>':
+            return number(a) > number(b)
+          case '<=':
+            return number(a) <= number(b)
+          case '>=':
+            return number(a) >= number(b)
+          case '+':
+            return number(a) + number(b)
+          case '-':
+            return number(a) - number(b)
+          case '*':
+            return number(a) * number(b)
+        }
+        break
+      }
+      case 'CallExpression':
+        if (n.callee.type === 'Identifier' && n.callee.name === 'enemyAhead') {
+          if (n.arguments.length) fail('Call enemyAhead() without arguments.')
+          watch(scope)
+          return game.enemyAhead(line)
+        }
+    }
+    return fail('Unsupported expression. Try a literal, variable, numeric comparison or enemyAhead().')
+  }
+  function call(n: t.CallExpression, scope: Scope) {
+    if (n.callee.type !== 'Identifier' || n.typeParameters)
+      return fail('Call a command directly, for example move("right", 2).')
+    watch(scope)
+    const name = n.callee.name
+    const args = n.arguments.map((a) => read(a, scope))
+    line = lineOf(n)
+    if (name === 'move') {
+      const [dir, steps = 1] = args
+      if (!isDirection(dir) || args.length > 2)
+        return fail('Use move("right", 2). Directions: "up", "down", "left", "right".')
+      const count = number(steps)
+      if (!Number.isInteger(count) || count < 1 || count > 100)
+        fail('Move a whole number of tiles from 1 to 100.')
+      if (n.arguments[1]?.type === 'Identifier') {
+        const ref = scope.get(n.arguments[1].name)
+        if (ref?.annotation === 'number' && !ref.mutable) typedMoves.set(ref, (typedMoves.get(ref) ?? 0) + 1)
+      }
+      game.move(line, dir, count)
+    } else if (name === 'jump' || name === 'attack') {
+      const dir = args[0] ?? game.board.facing
+      if (!isDirection(dir) || args.length > 1)
+        return fail(`Use ${name}() or supply one direction in quotes.`)
+      if (name === 'jump') game.move(line, dir, 1, true)
+      else game.attack(line, dir)
+    } else if (name === 'openDoor') {
+      if (args.length) fail('Call openDoor() without arguments.')
+      game.open(line)
+    } else if (name === 'enemyAhead') {
+      read(n, scope)
+    } else {
+      const fn = functions.get(name)
+      if (!fn) return fail(`Unknown command “${name}”. Check the spelling in Commands.`)
+      if (args.length !== fn.params.length) fail(`${name} expects ${fn.params.length} argument(s).`)
+      if (++depth > 8) fail('Too many nested function calls. Check for recursion.')
+      const local = new Map(globals)
+      fn.params.forEach((p, i) => {
+        if (p.type !== 'Identifier') return fail('Use a simple parameter name.')
+        local.delete(p.name)
+        bind(local, p, args[i])
+      })
+      const before = game.frames.length
+      execute(fn.body, local)
+      if (
+        game.frames.length > before &&
+        fn.params.some((p) => p.type === 'Identifier' && annotation(p) === 'number')
+      )
+        calls++
+      depth--
     }
   }
-
-  const prepared = prepareUserCode(userCode)
-  let targetFn: unknown
-
+  function expression(n: t.Expression, scope: Scope) {
+    tick(n)
+    if (n.type === 'CallExpression') return call(n, scope)
+    if (n.type === 'UpdateExpression' || n.type === 'AssignmentExpression') {
+      const id = n.type === 'UpdateExpression' ? n.argument : n.left
+      if (id.type !== 'Identifier') return fail('Update a named variable.')
+      const ref = scope.get(id.name)
+      if (!ref?.mutable) return fail(`Use let to declare ${id.name} before updating it.`)
+      if (n.type === 'UpdateExpression') ref.value = number(ref.value) + (n.operator === '++' ? 1 : -1)
+      else {
+        const value = read(n.right, scope)
+        if (n.operator === '+=') ref.value = number(ref.value) + number(value)
+        else if (n.operator === '=' && matches(ref.annotation ?? typeof ref.value, value)) ref.value = value
+        else fail('Use = with a value of the same type, or += with numbers.')
+      }
+      return
+    }
+    fail('Expected a function call. Remember the parentheses, for example jump().')
+  }
+  function test(n: t.Expression, scope: Scope) {
+    const value = read(n, scope)
+    return typeof value === 'boolean'
+      ? value
+      : fail('A condition needs a boolean, such as enemyAhead() or i < 3.')
+  }
+  function execute(n: t.Statement, scope: Scope): void {
+    tick(n)
+    if (n.type === 'EmptyStatement') return
+    if (game.board.opened) fail('The door is already open. Place openDoor() last.')
+    switch (n.type) {
+      case 'ExpressionStatement':
+        return expression(n.expression, scope)
+      case 'BlockStatement': {
+        const local = new Map(scope)
+        for (const s of n.body) execute(s, local)
+        return
+      }
+      case 'VariableDeclaration': {
+        if (n.kind !== 'const' && n.kind !== 'let') fail('Declare variables with const or let.')
+        for (const decl of n.declarations) {
+          if (decl.id.type !== 'Identifier' || !decl.init)
+            return fail('Give the variable a name and initial value.')
+          bind(scope, decl.id, read(decl.init, scope), n.kind === 'let')
+        }
+        return
+      }
+      case 'IfStatement': {
+        const start = game.frames.length
+        const pass = test(n.test, scope)
+        const checked = game.frames.length > start && game.frames.at(-1)?.action === 'check'
+        const before = game.board.guards
+        if (pass) execute(n.consequent, scope)
+        else if (n.alternate) execute(n.alternate, scope)
+        if (game.board.guards > before && checked) guarded = true
+        return
+      }
+      case 'ForStatement': {
+        if (n.init?.type !== 'VariableDeclaration' || !n.test || !n.update)
+          return fail('Try for (let i = 0; i < 3; i++) { ... }.')
+        const local = new Map(scope)
+        execute(n.init, local)
+        let passes = 0
+        while (test(n.test, local)) {
+          const before = game.frames.length
+          execute(n.body, local)
+          if (game.frames.length > before) passes++
+          expression(n.update, local)
+        }
+        loopPasses = Math.max(loopPasses, passes)
+        return
+      }
+      case 'ForOfStatement': {
+        const id = n.left.type === 'VariableDeclaration' && n.left.declarations[0].id
+        const route = read(n.right, scope)
+        if (!id || id.type !== 'Identifier' || !Array.isArray(route) || n.await)
+          return fail('Use for (const dir of route) with an array.')
+        for (const dir of route) {
+          const local = new Map(scope)
+          bind(local, id, dir)
+          const before = game.frames.length
+          execute(n.body, local)
+          if (game.frames.slice(before).some((f) => f.action === 'move' && f.facing === dir)) routeMoves++
+        }
+        return
+      }
+      case 'FunctionDeclaration': {
+        if (
+          !n.id ||
+          scope !== globals ||
+          n.async ||
+          n.generator ||
+          n.typeParameters ||
+          commands.has(n.id.name)
+        )
+          return fail('Define a named function outside any loop or block.')
+        if (
+          n.returnType &&
+          (n.returnType.type !== 'TSTypeAnnotation' || n.returnType.typeAnnotation.type !== 'TSVoidKeyword')
+        )
+          fail('Dungeon functions perform actions. Use : void.')
+        functions.set(n.id.name, n)
+        return
+      }
+      default:
+        fail('That statement is not part of these lessons. Try the examples in Commands.')
+    }
+  }
   try {
-    const factory = new Function(
-      'window',
-      'document',
-      'globalThis',
-      'fetch',
-      'localStorage',
-      'sessionStorage',
-      'XMLHttpRequest',
-      `'use strict';\n${prepared}\nreturn typeof ${functionName} === 'function' ? ${functionName} : undefined;`,
-    )
-    targetFn = factory(
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    )
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    return {
-      passedAll: false,
-      passedCount: 0,
-      totalCount: testCases.length,
-      results: [],
-      compileError: `Syntax / Load Error: ${message}`,
+    if (code.length > 10000) fail('Keep your program under 10,000 characters.')
+    const { program } = parse(code, { plugins: ['typescript'], sourceType: 'script' })
+    for (const statement of program.body) execute(statement, globals)
+    if (!game.board.opened) fail('Your program ended before the exit. Call openDoor() beside the door.')
+    if (room.lesson === 'types' && ![...typedMoves.values()].some((count) => count >= 2))
+      fail('Use the same const with a : number annotation in both moves.')
+    if (room.lesson === 'loop' && loopPasses < 2) fail('Repeat the staircase pattern inside a for loop.')
+    if (room.lesson === 'condition' && !guarded)
+      fail('Use an if condition with enemyAhead() to decide when to attack.')
+    if (room.lesson === 'function' && calls < 2)
+      fail('Call your function with a typed number parameter twice.')
+    if (room.lesson === 'array' && routeMoves < 2)
+      fail('Use a for…of loop to move through your array of directions.')
+  } catch (error) {
+    const loc = (error as { loc?: { line: number } }).loc
+    const message = error instanceof Error ? error.message : 'Check your syntax.'
+    const raw = loc && code.split('\n')[loc.line - 1]?.trim()
+    const syntax =
+      raw && /^(?:go|move|jump|attack|open)\s+/i.test(raw)
+        ? 'Commands are function calls. Try move("right", 4); or openDoor();'
+        : 'TypeScript: ' + message.replace(/ \(\d+:\d+\)$/, '')
+    if (game.board.opened) {
+      game.board.opened = false
+      game.frames = game.frames.filter((f) => !f.opened)
     }
+    game.emit(loc?.line ?? line, 'error', loc ? syntax : message)
   }
-
-  if (typeof targetFn !== 'function') {
-    return {
-      passedAll: false,
-      passedCount: 0,
-      totalCount: testCases.length,
-      results: [],
-      compileError: `Expected a function named \`${functionName}\`. Make sure you didn't rename or delete it.`,
-    }
-  }
-
-  const fn = targetFn as (...args: unknown[]) => unknown
-  const results: CodingTestResult[] = testCases.map((tc) => {
-    try {
-      const outcome = tc.run(fn)
-      return {
-        name: tc.name,
-        passed: outcome.passed,
-        inputDisplay: tc.inputDisplay,
-        expectedDisplay: tc.expectedDisplay,
-        actualDisplay: outcome.actualDisplay,
-        error: outcome.error,
-      }
-    } catch (err) {
-      return {
-        name: tc.name,
-        passed: false,
-        inputDisplay: tc.inputDisplay,
-        expectedDisplay: tc.expectedDisplay,
-        error: err instanceof Error ? err.message : String(err),
-      }
-    }
-  })
-
-  const passedCount = results.filter((r) => r.passed).length
-  return {
-    passedAll: passedCount === testCases.length && testCases.length > 0,
-    passedCount,
-    totalCount: testCases.length,
-    results,
-    compileError: null,
-  }
-}
-
-export function formatValue(value: unknown): string {
-  try {
-    if (value === undefined) return 'undefined'
-    return JSON.stringify(value)
-  } catch {
-    return String(value)
-  }
-}
-
-export function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true
-  if (typeof a !== typeof b || a === null || b === null) return false
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false
-    return a.every((item, index) => deepEqual(item, b[index]))
-  }
-  if (typeof a === 'object' && typeof b === 'object') {
-    const keysA = Object.keys(a as Record<string, unknown>)
-    const keysB = Object.keys(b as Record<string, unknown>)
-    if (keysA.length !== keysB.length) return false
-    return keysA.every((key) =>
-      Object.prototype.hasOwnProperty.call(b, key) &&
-      deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-    )
-  }
-  return false
+  return game.frames
 }

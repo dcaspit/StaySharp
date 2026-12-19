@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mobileFoundationsTrack } from '../data/tracks/mobileFoundations.ts'
+import { DEFAULT_TRACK as dungeon } from '../data/tracks'
 import { computeCharacterStats, equipItemInSlot } from './characterStats.ts'
 import {
   activateXpPotion,
@@ -23,12 +23,12 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     clearSaveState()
   })
 
-  it('starts at Level 1 Apprentice Mobile Dev with starting inventory and Quest 1 unlocked', () => {
+  it('starts at Level 1 Dungeon Apprentice with starting inventory and Quest 1 unlocked', () => {
     const save = createInitialSaveState()
-    const progress = getPlayerProgress(save, mobileFoundationsTrack)
+    const progress = getPlayerProgress(save, dungeon)
 
     expect(progress.level).toBe(1)
-    expect(progress.rank.title).toBe('Apprentice Mobile Dev')
+    expect(progress.rank.title).toBe('Dungeon Apprentice')
     expect(save.gems).toBe(25)
     expect(save.inventory.xpPotions).toBe(1)
     expect(save.inventory.hintScrolls).toBe(2)
@@ -41,8 +41,8 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     let save = createInitialSaveState('Hero')
     let levelUps = 0
 
-    for (const node of mobileFoundationsTrack.nodes) {
-      const progressBefore = getPlayerProgress(save, mobileFoundationsTrack)
+    for (const node of dungeon.nodes) {
+      const progressBefore = getPlayerProgress(save, dungeon)
       expect(progressBefore.unlockedNodeIds.has(node.id)).toBe(true)
 
       const result = applyNodeCompletion(save, node.id, node.xpReward, node.badgeReward?.id, {
@@ -54,10 +54,10 @@ describe('RPG progression, chests, potions, streak & storage', () => {
       if (result.leveledUp) levelUps++
     }
 
-    const finalProgress = getPlayerProgress(save, mobileFoundationsTrack)
+    const finalProgress = getPlayerProgress(save, dungeon)
     expect(levelUps).toBeGreaterThanOrEqual(4)
     expect(finalProgress.level).toBe(7)
-    expect(finalProgress.rank.title).toBe('Master of Mobile Development')
+    expect(finalProgress.rank.title).toBe('TypeScript Dungeon Master')
     expect(finalProgress.bossDefeated).toBe(true)
     expect(finalProgress.completedCount).toBe(7)
     expect(save.streakDays).toBe(1)
@@ -70,7 +70,7 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     expect(afterChest.pendingChests.length).toBe(6)
 
     // Replaying a completed quest awards 0 extra XP and spawns no extra chest
-    const first = mobileFoundationsTrack.nodes[0]
+    const first = dungeon.nodes[0]
     const replay = applyNodeCompletion(afterChest, first.id, first.xpReward, first.badgeReward?.id)
     expect(replay.xpGained).toBe(0)
     expect(replay.spawnedChest).toBeNull()
@@ -82,7 +82,7 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     expect(save.activeXpBoost).toBe(true)
     expect(save.inventory.xpPotions).toBe(0)
 
-    const first = mobileFoundationsTrack.nodes[0]
+    const first = dungeon.nodes[0]
     const result = applyNodeCompletion(save, first.id, first.xpReward, first.badgeReward?.id)
     expect(result.boostUsed).toBe(true)
     expect(result.xpGained).toBe(first.xpReward * 2)
@@ -130,7 +130,7 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     save.xp = 240
     save.gems = 90
     save.streakDays = 3
-    save.completedNodeIds = ['rn-1-flex-axis', 'rn-2-platform-card']
+    save.completedNodeIds = ['first-gate', 'embers']
     persistSaveState(save)
 
     const reloaded = loadSaveState()
@@ -150,7 +150,7 @@ describe('RPG progression, chests, potions, streak & storage', () => {
     expect(baseStats.maxMp).toBe(65) // 60 base + 5 wooden stylus
 
     // Completing Quest 1 auto-equips Flexbox Compass in accessory slot and raises stats
-    const q1 = mobileFoundationsTrack.nodes[0]
+    const q1 = dungeon.nodes[0]
     const afterQ1 = applyNodeCompletion(baseSave, q1.id, q1.xpReward, q1.badgeReward?.id)
     expect(afterQ1.nextSave.equippedGear.accessory).toBe('eq-acc-compass')
     const nextStats = computeCharacterStats(afterQ1.nextSave, 2)

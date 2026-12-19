@@ -1,3 +1,5 @@
+> Historical brief for the retired mobile development campaign. See README.md for the current TypeScript Dungeon game.
+
 Mobile Dev RPG — Web MVP Handoff
 1. The Goal
 Build a small, playable web MVP of a MapleStory-inspired RPG learning game where the player's overarching quest is to become a Master of Mobile Development while playing an RPG game—starting with React Native & Expo.

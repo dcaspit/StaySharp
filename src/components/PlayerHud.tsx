@@ -1,39 +1,26 @@
 import { useState } from 'react'
-import {
-  Backpack,
-  ChevronLeft,
-  Flame,
-  Gem,
-  Map,
-  PanelLeft,
-  Settings,
-  Shield,
-  Telescope,
-  Volume2,
-  VolumeX,
-} from 'lucide-react'
+import { Backpack, Flame, Gem, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
 import { preference, remember, useGame, type Page } from '../game'
 import { HeroSprite } from './Sprites'
 import { Meter } from './UI'
 
 const links = [
-  ['path', 'Quest path', Map],
+  ['path', 'Rooms', Map],
   ['character', 'Character', Shield],
   ['inventory', 'Inventory', Backpack],
-  ['realms', 'Realms', Telescope],
   ['settings', 'Settings', Settings],
 ] as const
 
 export function PlayerHud() {
   const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
-  const quest = route.startsWith('quest/')
+  const quest = route.startsWith('room/')
   function link(page: Page) {
     const [, label, Icon] = links.find((l) => l[0] === page)!
     return (
       <a
         key={page}
-        href={page === 'path' ? '/' : '/' + page}
+        href={page === 'path' ? '/rooms' : '/' + page}
         data-testid={'nav-' + (page === 'path' ? 'track' : page) + '-btn'}
         aria-current={route === page ? 'page' : undefined}
         title={label}
@@ -78,9 +65,17 @@ export function PlayerHud() {
       <div className="hud">
         <div className="hud-inner between">
           {quest ? (
-            <button className="flat" onClick={() => go('path')}>
-              <ChevronLeft /> Quest path
-            </button>
+            <div className="game-links row">
+              <div className="brand">
+                <img width="30" height="30" src="/favicon.svg" alt="" />
+                <span>
+                  Dev<span>Realm</span>
+                </span>
+              </div>
+              <button className="flat" onClick={() => go('path')}>
+                <Map /> Rooms
+              </button>
+            </div>
           ) : (
             <button className="identity" onClick={() => go('character')} title="View character">
               <HeroSprite size={44} level={p.level} equippedGear={save.equippedGear} />
@@ -116,6 +111,16 @@ export function PlayerHud() {
             </div>
           </div>
           <div className="hud-actions row">
+            {quest && (
+              <button
+                className="icon"
+                title="Character"
+                aria-label={`Character Lv.${p.level}`}
+                onClick={() => go('character')}
+              >
+                <HeroSprite size={34} level={p.level} equippedGear={save.equippedGear} /> Lv.{p.level}
+              </button>
+            )}
             <span title="Daily streak" data-testid="hud-streak">
               <Flame className="fire" />
               {save.streakDays}d

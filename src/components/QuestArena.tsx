@@ -1,298 +1,322 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
-import { ArrowRight, Check, CircleX, Gem, Sparkles, Trophy } from 'lucide-react'
-import { DEFAULT_TRACK as track } from '../data/tracks'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ArrowRight, BookOpen, Check, Lightbulb, Terminal, Trophy } from 'lucide-react'
+import { DEFAULT_TRACK } from '../data/tracks'
 import { useGame } from '../game'
 import { applyNodeCompletion, calculateBossGrade } from '../engine/progression'
-import type { Encounter, QuestNode, TriviaPayload } from '../types/rpg'
-import { BattleStageHeader } from './BattleStageHeader'
-import { CodeSnippet } from './CodeSnippet'
-import { Text } from './UI'
-import { HeroSprite } from './Sprites'
+import { spawn, type Frame } from '../engine/dungeon'
+import type { QuestNode } from '../types/rpg'
+import { DungeonBoard } from './DungeonBoard'
+import { Dialog } from './UI'
 
-const Editor = lazy(() => import('./CodeEditorPanel'))
-const fresh: Encounter = { phase: 0, mistakes: 0, hintsUsed: 0, revealed: false, cleared: false }
-
-type Reward = ReturnType<typeof applyNodeCompletion>
+const CodeEditorPanel = lazy(() => import('./CodeEditorPanel'))
+const commands = [
+  [
+    'move("right", 4);',
+    'Walk 4 tiles, facing right. Use "left", "right", "up" or "down". Stepping on a key picks it up.',
+  ],
+  [
+    'openDoor();',
+    'Stand beside the door (not diagonally) after collecting all keys and defeating all guards. Use this last.',
+  ],
+  ['jump();', 'Leap over a single lava tile in the direction you face. You can also use jump("down").'],
+  ['attack();', 'Strike the enemy one tile ahead. To choose a direction, try attack("left").'],
+  ['enemyAhead()', 'Returns true if the next tile has an enemy. Try if (enemyAhead()) { attack(); }'],
+]
+const empty = { frames: [] as Frame[], index: -1, mode: 'ready' as const }
+type Playback = { frames: Frame[]; index: number; mode: 'ready' | 'loading' | 'playing' | 'paused' }
+const noAttempt = { mistakes: 0, hintsUsed: 0, revealed: false }
 
 export default function QuestArena({ node }: { node: QuestNode }) {
-  const { save, update, go, play, showVictory, progress } = useGame()
+  const { save, update, play, progress, go, showVictory } = useGame()
+  const [trace, setTrace] = useState<Playback>(empty)
+  const [fast, setFast] = useState(false)
+  const [help, setHelp] = useState<'commands' | 'hint' | 'lesson'>()
+  const [reward, setReward] = useState<ReturnType<typeof applyNodeCompletion>>()
+  const [grade, setGrade] = useState('')
+  const worker = useRef<Worker | null>(null)
+  const timeout = useRef(0)
+  const board = useRef<HTMLDivElement>(null)
+  const { frames, index, mode } = trace
   const boss = node.kind === 'boss'
-  const [reward, setReward] = useState<Reward>()
-  const [local, setLocal] = useState(fresh)
-  const [damage, setDamage] = useState(0)
-  const [miss, setMiss] = useState(0)
-  const attempt =
-    boss && save.bossAttempt && node.phases[save.bossAttempt.phase] && !reward ? save.bossAttempt : local
-  const phase = boss ? node.phases[attempt.phase] : node
-  const key = boss ? node.id + ':' + phase.id : node.id
-  const solved = attempt.cleared || !!reward
-  const remaining = boss
-    ? node.enemy.maxHp - node.phases.slice(0, attempt.phase).reduce((s, p) => s + p.damage, 0)
-    : node.enemy.maxHp
-  const hit = boss ? node.phases[attempt.phase].damage : remaining
-  const result = useRef<HTMLDivElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (solved) {
-      result.current?.focus({ preventScroll: true })
-      result.current?.scrollIntoView({
-        block: result.current.offsetHeight > window.innerHeight ? 'start' : 'nearest',
-      })
-    } else {
-      window.scrollTo(0, 0)
-      heading.current?.focus({ preventScroll: true })
-    }
-  }, [solved, key])
+  const attempt = save.bossAttempt ?? noAttempt
+  const current = frames[index]
+  const cleared = save.completedNodeIds.includes(node.id)
+  const busy = mode === 'loading' || mode === 'playing'
 
-  function record(next: Encounter, spend = false) {
-    if (boss)
-      update((s) => ({
-        ...s,
-        bossAttempt: next,
-        inventory: { ...s.inventory, hintScrolls: s.inventory.hintScrolls - Number(spend) },
-      }))
-    else setLocal(next)
+  function stopWorker() {
+    clearTimeout(timeout.current)
+    worker.current?.terminate()
+    worker.current = null
   }
-  function hint() {
-    if (attempt.revealed || solved) return
-    const spend = boss && save.inventory.hintScrolls > 0
-    record({ ...attempt, revealed: true, hintsUsed: attempt.hintsUsed + Number(!spend) }, spend)
+  useEffect(() => stopWorker, [])
+  function rewind() {
+    stopWorker()
+    setTrace(empty)
+    setReward(undefined)
   }
-  function answer(correct: boolean, fraction = 0) {
-    if (solved) return
-    if (!correct) {
-      setMiss((n) => n + 1)
-      setDamage(Math.round(hit * fraction))
-      play(fraction ? 'hit' : 'miss')
-      record({ ...attempt, mistakes: attempt.mistakes + 1 })
+  function run(code: string, step: boolean) {
+    if (worker.current) return
+    if (window.matchMedia('(max-width: 850px)').matches) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active.isContentEditable) active.blur()
+      board.current?.scrollIntoView({ block: 'nearest' })
+    }
+    if (mode === 'paused') {
+      setTrace({ ...trace, mode: step ? 'paused' : 'playing', index: step ? index + 1 : index })
       return
     }
-    const cleared = { ...attempt, cleared: true }
-    if (boss && attempt.phase < node.phases.length - 1) {
-      play('hit')
-      record(cleared)
+    setReward(undefined)
+    setTrace({ ...empty, mode: 'loading' })
+    function failure() {
+      stopWorker()
+      setTrace({
+        frames: [
+          {
+            ...spawn(node),
+            action: 'error',
+            message:
+              'The interpreter did not respond. Check your connection or shorten the program and retry.',
+            line: 1,
+          },
+        ],
+        index: 0,
+        mode: 'ready',
+      })
+    }
+    try {
+      const w = new Worker(new URL('../engine/runner.worker.ts', import.meta.url), { type: 'module' })
+      worker.current = w
+      w.onerror = failure
+      w.onmessage = (event: MessageEvent<Frame[]>) => {
+        if (worker.current !== w) return
+        stopWorker()
+        setTrace({ frames: event.data, index: step ? 0 : -1, mode: step ? 'paused' : 'playing' })
+      }
+      timeout.current = window.setTimeout(failure, 5000)
+      w.postMessage({ id: node.id, code })
+    } catch {
+      failure()
+    }
+  }
+  const finish = useEffectEvent((frame: Frame) => {
+    setTrace((t) => ({ ...t, mode: 'ready' }))
+    if (frame.action === 'error') {
+      play('miss')
+      if (boss) update((s) => ({ ...s, bossAttempt: { ...attempt, mistakes: attempt.mistakes + 1 } }))
       return
     }
-    play('win')
-    const outcome = applyNodeCompletion(save, node.id, node.xpReward, node.badgeReward?.id, {
+    if (!frame.opened) return
+    const outcome = applyNodeCompletion(save, node.id, node.xpReward, node.badgeReward.id, {
       sourceTitle: node.title,
       chestRarity: boss ? 'legendary' : node.order >= 5 ? 'epic' : 'common',
     })
-    const next = outcome.nextSave
     if (boss) {
       const { mistakes, hintsUsed } = attempt
-      const grade = calculateBossGrade(mistakes, hintsUsed)
-      const best = save.bossVictories[track.id]
-      if (!best || 'SABC'.indexOf(grade) <= 'SABC'.indexOf(best.grade)) {
-        next.bossVictories = {
-          ...next.bossVictories,
-          [track.id]: {
-            trackId: track.id,
-            grade,
+      const result = calculateBossGrade(mistakes, hintsUsed)
+      setGrade(result)
+      const best = save.bossVictories[DEFAULT_TRACK.id]
+      if (!best || 'SABC'.indexOf(result) <= 'SABC'.indexOf(best.grade)) {
+        outcome.nextSave.bossVictories = {
+          ...save.bossVictories,
+          [DEFAULT_TRACK.id]: {
+            trackId: DEFAULT_TRACK.id,
+            grade: result,
             mistakes,
             hintsUsed,
             defeatedAtIso: new Date().toISOString(),
           },
         }
       }
-      next.bossAttempt = undefined
+      outcome.nextSave.bossAttempt = undefined
     }
-    setLocal(cleared)
+    update(outcome.nextSave)
     setReward(outcome)
-    update(next)
+    play('win')
+  })
+  const sound = useEffectEvent(() => play('hit'))
+  useEffect(() => {
+    if (mode === 'ready' || mode === 'loading') return
+    if (current && index === frames.length - 1) {
+      const timer = window.setTimeout(() => finish(current), 0)
+      return () => window.clearTimeout(timer)
+    }
+    if (current?.action === 'attack' || current?.message === 'Key collected!') sound()
+    if (mode !== 'playing') return
+    const timer = window.setTimeout(
+      () => setTrace((t) => ({ ...t, index: t.index + 1 })),
+      index < 0 ? 70 : fast ? 185 : 385,
+    )
+    return () => window.clearTimeout(timer)
+  }, [current, mode, index, frames, fast])
+
+  function revealHint() {
+    if (boss && !attempt.revealed) {
+      const spend = save.inventory.hintScrolls > 0
+      update((s) => ({
+        ...s,
+        bossAttempt: { ...attempt, revealed: true, hintsUsed: attempt.hintsUsed + Number(!spend) },
+        inventory: { ...s.inventory, hintScrolls: s.inventory.hintScrolls - Number(spend) },
+      }))
+    }
+    setHelp('hint')
   }
-  function nextPhase() {
-    setDamage(0)
-    setMiss(0)
-    record({ ...attempt, phase: attempt.phase + 1, revealed: false, cleared: false })
-  }
-  const next = progress.bossDefeated ? null : progress.currentNodeId
-  const prompt = phase.kind === 'trivia' ? phase.trivia : phase.coding
+  const next = DEFAULT_TRACK.nodes[node.order]
   return (
-    <div className="stack">
-      <BattleStageHeader node={node} attempt={attempt} hp={remaining - (solved ? hit : damage)} miss={miss} />
-      <div>
-        <p className="eyebrow">
-          Quest {node.order} / {track.nodes.length} · {phase.kind === 'trivia' ? 'Code reading' : 'Code lab'}{' '}
-          · {node.zoneLabel}
-        </p>
-        <h1 ref={heading} tabIndex={-1}>
-          {phase.title}
-        </h1>
-        {boss && (
-          <details className="boss-rules">
-            <summary>How grades work</summary>
-            <p>
-              Each wrong answer, failed run or unprotected hint adds one penalty. S: none · A: 1–2 · B: 3–4 ·
-              C: 5+. Your best grade is kept. Retry as often as you like.
-            </p>
-          </details>
-        )}
-      </div>
-      {phase.kind === 'trivia' ? (
-        <Trivia key={key} trivia={phase.trivia} solved={solved} answer={answer} boss={boss} />
-      ) : (
-        <Suspense fallback={<p role="status">Preparing editor…</p>}>
-          <Editor
-            key={key}
-            draftKey={key}
-            coding={phase.coding}
-            solved={solved}
-            answered={answer}
-            onHint={hint}
-            hintOpened={attempt.revealed}
-            boss={boss}
-          />
-        </Suspense>
-      )}
-      {solved && (
-        <div
-          className="panel pad stack success"
-          tabIndex={-1}
-          role="status"
-          ref={result}
-          data-testid="quest-victory-banner"
-        >
-          <h2>
-            <Check />{' '}
-            {reward
-              ? boss
-                ? 'Lord Jank defeated!'
-                : 'Quest complete!'
-              : `Phase ${attempt.phase + 1} cleared`}
-          </h2>
-          <p>
-            <Text>{prompt.explanation}</Text>
+    <div className="dungeon">
+      <div className="between room-title">
+        <div>
+          <p className="eyebrow">
+            TypeScript <span>/</span> Room 0{node.order} of 0{progress.totalNodes}
           </p>
-          {phase.kind === 'trivia' && phase.trivia.proTip && (
-            <p className="muted">
-              <Text>{phase.trivia.proTip}</Text>
-            </p>
-          )}
-          {reward ? (
-            <>
-              {reward.xpGained ? (
-                <div className="rewards row">
-                  <HeroSprite
-                    size={64}
-                    level={reward.newRank.level}
-                    equippedGear={reward.nextSave.equippedGear}
-                  />
-                  <div>
-                    {reward.leveledUp && (
-                      <h3 data-testid="level-up">
-                        <Sparkles /> Level {reward.newRank.level} · {reward.newRank.title}
-                      </h3>
-                    )}
-                    <p className="gold">
-                      +{reward.xpGained} XP · <Gem /> +{reward.gemsGained} gems ·{' '}
-                      {reward.spawnedChest?.rarity} chest
-                    </p>
-                    <p>Unlocked: {reward.unlockedEquipment.map((i) => i.name).join(', ')}</p>
-                    <small>Stronger items are equipped automatically.</small>
-                  </div>
+          <h1>
+            {node.title} {cleared && <Check className="good" aria-label="Cleared" />}
+          </h1>
+        </div>
+        <div className="row">
+          <button className="flat" onClick={() => setHelp('commands')}>
+            <BookOpen />
+            Commands
+          </button>
+          <button className="secondary" disabled={busy || !!reward} onClick={revealHint}>
+            <Lightbulb className="gold" />
+            Hint
+          </button>
+        </div>
+      </div>
+      <div className="mission">
+        <strong>{node.concept}</strong>
+        <p>{node.subtitle}</p>
+        {!cleared && <b className="gold">+{node.xpReward * (save.activeXpBoost ? 2 : 1)} XP</b>}
+      </div>
+      <div className="playfield">
+        <div ref={board} className="board-wrap">
+          <DungeonBoard
+            room={node}
+            frames={frames}
+            index={index}
+            reset={rewind}
+            fast={fast}
+            toggleSpeed={() => setFast(!fast)}
+          />
+        </div>
+        <div className="workspace-stack">
+          <Suspense
+            fallback={
+              <div className="console panel" role="status">
+                <div className="toolbar">
+                  <span>
+                    <b className="ts">TS</b> escape.ts
+                  </span>
                 </div>
-              ) : (
-                <p>Practice complete. First-clear rewards already collected.</p>
-              )}
-              {boss && (
-                <p>
-                  Attempt grade: {calculateBossGrade(attempt.mistakes, attempt.hintsUsed)} ·{' '}
-                  {attempt.mistakes} mistakes · {attempt.hintsUsed} unprotected hints
-                </p>
-              )}
-              <div className="row wrap">
-                {boss ? (
-                  <button
-                    className="primary"
-                    data-testid="claim-boss-victory-btn"
-                    onClick={() => {
-                      go('character', true)
-                      showVictory()
-                    }}
-                  >
-                    <Trophy /> Victory card
-                  </button>
-                ) : (
-                  next && (
-                    <button
-                      className="primary"
-                      data-testid="claim-xp-btn"
-                      onClick={() => go(`quest/${next}`, true)}
-                    >
-                      Next quest <ArrowRight />
-                    </button>
-                  )
-                )}
-                <button
-                  className="secondary"
-                  data-testid="claim-to-character-btn"
-                  onClick={() => go('character', true)}
-                >
-                  Inspect gear
-                </button>
-                <button className="flat" onClick={() => go('path', true)}>
-                  Back to map
+                <div className="source">
+                  <pre>{save.codeDrafts[node.id] ?? node.starter}</pre>
+                </div>
+                <div className="control-bar row">Loading editor…</div>
+              </div>
+            }
+          >
+            <CodeEditorPanel
+              room={node}
+              frame={current}
+              mode={mode}
+              onRun={run}
+              onPause={() => setTrace({ ...trace, mode: 'paused' })}
+              onEdit={() => {
+                if (frames.length) rewind()
+              }}
+            />
+          </Suspense>
+          {!reward ? (
+            <div className="lesson panel">
+              <div className="between">
+                <h2>
+                  <Terminal /> {node.concept}
+                </h2>
+                <button className="flat" onClick={() => setHelp('lesson')}>
+                  Example <ArrowRight />
                 </button>
               </div>
-            </>
+              <p>{node.tip}</p>
+              {boss && (
+                <small>
+                  {attempt.mistakes} failed runs ·{' '}
+                  {attempt.revealed
+                    ? 'Hint revealed'
+                    : save.inventory.hintScrolls
+                      ? 'Hint costs 1 scroll, protecting your grade.'
+                      : 'A hint adds one grade penalty.'}
+                </small>
+              )}
+            </div>
           ) : (
-            <button data-testid="next-boss-phase-btn" className="primary" onClick={nextPhase}>
-              Advance to phase {attempt.phase + 2} <ArrowRight />
-            </button>
+            <div className="success panel stack" data-testid="quest-victory-banner" role="status">
+              <h2>
+                <Trophy /> {boss ? 'Dungeon escaped! Grade ' + grade : 'Room cleared!'}
+              </h2>
+              <p>{node.explanation}</p>
+              <small>
+                {reward.xpGained
+                  ? `+${reward.xpGained} XP · +${reward.gemsGained} gems · ${reward.unlockedEquipment.map((item) => item.name).join(', ')}`
+                  : 'Replay complete · Rewards already collected'}
+              </small>
+              <div className="row wrap">
+                {next ? (
+                  <button className="primary" onClick={() => go(`room/${next.id}`)}>
+                    Next room <ArrowRight />
+                  </button>
+                ) : (
+                  <button className="primary" onClick={showVictory}>
+                    Victory card
+                  </button>
+                )}
+                <button className="flat" onClick={() => go('character')}>
+                  Inspect gear
+                </button>
+              </div>
+            </div>
           )}
         </div>
+      </div>
+      {help && (
+        <Dialog
+          title={help === 'commands' ? 'Dungeon commands' : help === 'lesson' ? node.concept : 'Room hint'}
+          close={() => setHelp(undefined)}
+        >
+          {help === 'commands' ? (
+            <>
+              {commands.map(([name, desc]) => (
+                <div key={name}>
+                  <code>{name}</code>
+                  <p>{desc}</p>
+                </div>
+              ))}
+              <small>
+                You start facing right. This guided TypeScript subset supports variables, arithmetic,
+                conditions, for loops, arrays and simple functions. It does not run arbitrary JavaScript.
+              </small>
+            </>
+          ) : help === 'hint' ? (
+            <p>{node.hint}</p>
+          ) : (
+            <>
+              <p>{node.tip}</p>
+              <pre>
+                <code>{examples[node.lesson]}</code>
+              </pre>
+            </>
+          )}
+        </Dialog>
       )}
     </div>
   )
 }
 
-function Trivia({
-  trivia,
-  solved,
-  answer,
-  boss,
-}: {
-  trivia: TriviaPayload
-  solved: boolean
-  answer: (ok: boolean) => void
-  boss: boolean
-}) {
-  const [missed, setMissed] = useState<string[]>([])
-  return (
-    <div className="reading">
-      <p className="prompt">
-        <Text>{trivia.prompt}</Text>
-      </p>
-      <CodeSnippet code={trivia.code} filename={trivia.filename} highlightLines={trivia.highlightLines} />
-      <div className="choices stack" role="group" aria-label="Choose an answer">
-        {trivia.choices.map((c) => {
-          const wrong = missed.includes(c.id),
-            right = c.id === trivia.correctChoiceId
-          return (
-            <button
-              key={c.id}
-              className={'panel choice ' + (wrong ? 'wrong' : solved && right ? 'right' : '')}
-              data-testid={`${boss ? 'boss' : 'trivia'}-choice-${c.id}`}
-              disabled={solved || wrong}
-              onClick={() => {
-                if (!right) setMissed([...missed, c.id])
-                answer(right)
-              }}
-            >
-              <b>{wrong ? <CircleX /> : solved && right ? <Check /> : c.id.toUpperCase()}</b>
-              <span>
-                <Text>{c.label}</Text>
-                {wrong && (
-                  <small role="status">
-                    Try again. <Text>{c.detail ?? 'Review the highlighted lines.'}</Text>
-                  </small>
-                )}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
+const examples = {
+  calls: 'move("up", 2);\nopenDoor();',
+  sequence: 'move("right", 1);\njump();\nattack();',
+  types: 'const distance: number = 2;\nmove("left", distance);',
+  loop: 'for (let i = 0; i < 2; i++) {\n  move("right", 1);\n}',
+  condition: 'if (enemyAhead()) {\n  attack();\n}',
+  function: 'function walk(n: number): void {\n  move("right", n);\n}\nwalk(3);',
+  array: 'const path: Direction[] = ["up", "left"];\nfor (const dir of path) {\n  move(dir, 1);\n}',
 }

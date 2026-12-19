@@ -1,31 +1,43 @@
-# DevRealm · Mobile development RPG
+# DevRealm · TypeScript Dungeon
 
-Learn React Native and Expo through three code-reading quests, three interactive labs and a four-phase boss. No account or server required.
+Program your way out of seven rooms. The game starts in the first uncleared room. Change the code in `escape.ts`, run it, and watch your hero follow the instructions. Open **Rooms** for a map, a list of lessons and replays. No account or server required.
 
-## Play
+## How to play
 
-- **Quest path** — pick an island for its objective, difficulty and loot preview, or start directly. Switch to List for a linear view. Quest URLs support refresh, back and forward. The other realms are previews.
-- **Coding** — edit in CodeMirror, then Run & attack (Ctrl/⌘ + Enter). Tab leaves the editor. Escape exits fullscreen. Use the arrow keys on the desktop separator to resize. Phones have Objective, Code and Tests views plus a punctuation row. Expand a test to compare input, expected and received output.
-- **Character** — select any gear slot for item previews, power comparisons and equip controls. Stronger drops auto-equip. HP and mana contribute to power, not attempt limits. Each 400 power adds one gem to a first clear.
-- **Inventory** — open chests, activate double XP for the next first clear and buy frost shields. Clear any quest, including a replay, to extend a streak. A shield covers one missed day when you return. Replays never duplicate rewards.
-- **Boss** — phases, mistakes and hint use persist. One scroll automatically protects the grade on the first hint reveal per coding phase. Without scrolls hints still work. The victory card records your best grade.
-- **Settings** — rename your character, enable optional sound effects (off by default), or reset the save. Motion respects system preferences.
+- **Run code** (Ctrl/⌘ + Enter) executes from the start of the room. Pause, resume, switch to 2× speed, or **Step** through one tile or action. Rewind resets the board, not the draft. Editing a paused run also rewinds.
+- The arrow shows the direction you face. Walking onto a key collects it. Collect all keys and defeat all enemies before opening the door from an adjacent tile.
+- **Commands**, **Example** and **Hint** explain the available actions, the current syntax and the route. The editor highlights the active line or the first error. Later rooms show live variable values.
+- **Character** shows equipment and badges. **Inventory** holds chests, double-XP potions, frost shields and hint scrolls. First clears award XP and equipment automatically. Replays extend a streak without duplicating loot.
+- **The Last Warden** records your best grade. Each failed run or unprotected hint adds one penalty. S: none, A: 1–2, B: 3–4, C: 5+. One scroll automatically protects the first hint reveal while attempting the Warden. Earlier hints are free.
+
+## Example: Ember Crossing
+
+```ts
+move("right", 4);
+jump();
+attack();
+move("down", 4);
+openDoor();
+```
+
+The first two rooms teach calls, string and number arguments, and ordering. Later rooms require a typed constant, a counted loop, an enemy check, a function with a typed parameter, and an array traversed with `for…of`.
 
 ## Development
 
-Use Node 22. Install once with `npm ci`, then run `npm run dev`. Production hosts must rewrite browser routes to index.html (see vercel.json).
+Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite browser routes to index.html (see vercel.json).
 
 | Command | Purpose |
 | --- | --- |
 | npm run lint | Oxlint |
-| npm test | Progression, storage and code-runner unit tests |
+| npm test | Interpreter, room, progression and storage tests |
 | npm run build | TypeScript checks and production build |
-| npm run check | Check the built entry scripts against a 150 kB gzip budget |
+| npm run check | Check entry JavaScript against a 150 kB gzip budget (excludes lazy chunks) |
 | npm run preview | Serve the production build |
-| npm run e2e | Chromium desktop and phone playthroughs; install with npx playwright install chromium |
+| npm run e2e | Chromium desktop and phone playthroughs; install with `npx playwright install chromium` |
 
-## Architecture
+## Implementation
 
-The React app uses the History API and keeps existing v1 progress in localStorage under devrealm.save.v1. Changes of device, browser or origin do not transfer saves. Code drafts are debounced with a flush on run, navigation and page hide. Rewards save on success, before navigating away.
-
-The course data and browser-side test functions live in src/data/tracks. CodeMirror and the character sheet load separately from the map. Each coding run executes in a disposable Web Worker with a three-second timeout so slow code does not block the UI. This is a responsiveness boundary, **not a security sandbox** for third-party code. The runner supports JavaScript and a limited subset of TypeScript annotations, not a native emulator.
+- `src/data/tracks/index.ts` defines the rooms, objectives, layouts and starter programs. The reference routes in `e2e/solutions.ts` are test fixtures, not the grading strategy.
+- `src/engine/codeRunner.ts` parses TypeScript with Babel and interprets a bounded subset in a disposable Web Worker. This is not a full compiler or static type checker. Only the implemented expressions, statements, annotations and game commands are supported. No arbitrary JavaScript is executed. Runs are limited to 10,000 source characters, 2,000 interpreter steps, eight nested calls, 100 board actions and a five-second worker timeout.
+- `src/engine/dungeon.ts` simulates movement, collisions and interactions. The UI plays back immutable board snapshots independent of simulation speed. A program must open the door and meet the room’s learning objective, not match a hard-coded answer.
+- Saves and draft code stay on this device under `devrealm.dungeon.ts.v1`. The previous campaign’s `devrealm.save.v1` data is left untouched. Settings lets you rename your hero, toggle audio or reset the dungeon.

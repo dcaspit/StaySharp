@@ -1,7 +1,3 @@
-export type DomainId = 'mobile' | 'backend' | 'frontend' | 'devops' | 'security'
-
-export type TrackStatus = 'playable' | 'coming_soon'
-
 export type BossGrade = 'S' | 'A' | 'B' | 'C'
 
 export type MonsterSpriteId =
@@ -30,133 +26,28 @@ export interface RankDefinition {
   badgeColor: string
 }
 
-export interface EnemyInfo {
-  name: string
-  title: string
-  sprite: MonsterSpriteId
-  maxHp: number
-  flavorText: string
-  hitTaunt: string
-  defeatQuote: string
-}
+export type Lesson = 'calls' | 'sequence' | 'types' | 'loop' | 'condition' | 'function' | 'array'
 
-export interface TriviaChoice {
-  id: string
-  label: string
-  detail?: string
-}
-
-export interface TriviaPayload {
-  prompt: string
-  filename: string
-  code: string
-  highlightLines?: number[]
-  choices: TriviaChoice[]
-  correctChoiceId: string
-  explanation: string
-  proTip?: string
-}
-
-export interface CodingTestResult {
-  name: string
-  passed: boolean
-  inputDisplay: string
-  expectedDisplay: string
-  actualDisplay?: string
-  error?: string
-}
-
-export interface CodingTestCase {
-  name: string
-  inputDisplay: string
-  expectedDisplay: string
-  run: (fn: (...args: unknown[]) => unknown) => {
-    passed: boolean
-    actualDisplay?: string
-    error?: string
-  }
-}
-
-export interface CodingPayload {
-  prompt: string
-  storyContext: string
-  filename: string
-  functionName: string
-  starterCode: string
-  solutionCode: string
-  hint: string
-  explanation: string
-  testCases: CodingTestCase[]
-}
-
-export interface BossTriviaPhase {
-  id: string
-  kind: 'trivia'
-  title: string
-  bossDialogue: string
-  damage: number
-  trivia: TriviaPayload
-}
-
-export interface BossCodingPhase {
-  id: string
-  kind: 'coding'
-  title: string
-  bossDialogue: string
-  damage: number
-  coding: CodingPayload
-}
-
-export type BossPhase = BossTriviaPhase | BossCodingPhase
-
-interface QuestNodeBase {
+export interface QuestNode {
   id: string
   order: number
   title: string
+  kind: 'room' | 'boss'
+  lesson: Lesson
+  concept: string
   subtitle: string
-  zoneLabel: string
+  tip: string
+  hint: string
+  explanation: string
+  starter: string
+  tiles: string[]
   xpReward: number
-  badgeReward?: BadgeDefinition
-  enemy: EnemyInfo
-  /** Percentage coordinates on the 2D track map (0-100). */
+  badgeReward: BadgeDefinition
   mapPosition: { x: number; y: number }
 }
 
-export interface TriviaQuestNode extends QuestNodeBase {
-  kind: 'trivia'
-  trivia: TriviaPayload
-}
-
-export interface CodingQuestNode extends QuestNodeBase {
-  kind: 'coding'
-  coding: CodingPayload
-}
-
-export interface BossQuestNode extends QuestNodeBase {
-  kind: 'boss'
-  phases: BossPhase[]
-  phase2RepoPreview: {
-    repoName: string
-    summary: string
-    gradingCriteria: string[]
-  }
-}
-
-export type QuestNode = TriviaQuestNode | CodingQuestNode | BossQuestNode
-
 export interface Track {
   id: string
-  domain: DomainId
-  name: string
-  realmName: string
-  tagline: string
-  classTitle: string
-  masterTitle: string
-  status: TrackStatus
-  themeGradient: string
-  accentHex: string
-  estimatedMinutes: number
-  previewTopics: string[]
   nodes: QuestNode[]
 }
 
@@ -178,9 +69,7 @@ export interface EquipmentItem {
   name: string
   slot: EquipmentSlot
   rarity: ItemRarity
-  icon: string
   description: string
-  flavor: string
   /** Quest node ID that unlocks this item, or null for starter gear */
   unlockNodeId: string | null
   stats: EquipmentStats
@@ -230,11 +119,9 @@ export interface BossVictoryRecord {
 }
 
 export interface Encounter {
-  phase: number
   mistakes: number
   hintsUsed: number
   revealed: boolean
-  cleared: boolean
 }
 
 export interface PlayerSaveState {
