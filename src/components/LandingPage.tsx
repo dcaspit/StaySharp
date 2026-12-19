@@ -1,17 +1,14 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   Eye,
   EyeOff,
   HardDrive,
-  KeyRound,
   Lock,
   Menu,
   Shield,
   ShieldCheck,
-  Sparkles,
   User,
   X,
 } from 'lucide-react'
@@ -66,27 +63,36 @@ const plans: {
     name: 'Guild Pro',
     monthly: '$9',
     yearly: '$7',
-    tag: 'Waitlist',
-    cta: 'Join waitlist',
-    features: ['More tracks', 'Cloud sync', 'AI boss reviews'],
+    tag: 'Planned',
+    cta: 'Save tier locally',
+    features: ['More tracks', 'Cloud sync', 'Boss run feedback'],
   },
   {
     id: 'team',
     name: 'Team',
     monthly: 'Custom',
     yearly: 'Custom',
-    tag: 'Waitlist',
-    cta: 'Join waitlist',
+    tag: 'Planned',
+    cta: 'Save tier locally',
     features: ['Shared rooms', 'Class view', 'Group setup'],
   },
 ]
+
+const guildPlan = plans.find((item) => item.id === 'guild')
+const annualSavingsPct = guildPlan
+  ? Math.round(
+      ((Number(guildPlan.monthly.replace(/\D/g, '')) - Number(guildPlan.yearly.replace(/\D/g, ''))) /
+        Number(guildPlan.monthly.replace(/\D/g, ''))) *
+        100,
+    )
+  : 0
 
 function Brand({ onClick }: { onClick: () => void }) {
   return (
     <a
       className="landing-brand"
       href="/"
-      aria-label="DevRealm · Back to top"
+      aria-label="DevRealm, back to top"
       onClick={(event) => {
         event.preventDefault()
         onClick()
@@ -107,7 +113,7 @@ export default function LandingPage() {
   const active = useActiveSection(sections)
   const [menu, setMenu] = useState(false)
   const [yearly, setYearly] = useState(false)
-  const [plan, setPlan] = useState<PlanId>('guild')
+  const [plan, setPlan] = useState<PlanId>('adventurer')
   const [tab, setTab] = useState<'in' | 'up'>('up')
   const [account, setAccount] = useState(() => currentAccount())
   const started =
@@ -170,6 +176,7 @@ export default function LandingPage() {
               onClick={(event) => {
                 event.preventDefault()
                 setMenu(false)
+                if (id === 'auth') setTab('in')
                 scrollToId(id)
               }}
             >
@@ -186,7 +193,7 @@ export default function LandingPage() {
           />
         </nav>
         <div className="landing-bar-actions">
-          {account ? (
+          {account && (
             <button
               type="button"
               className="landing-handle"
@@ -194,17 +201,6 @@ export default function LandingPage() {
               onClick={() => scrollToId('auth')}
             >
               {account.handle}
-            </button>
-          ) : (
-            <button
-              className="flat landing-signin"
-              type="button"
-              onClick={() => {
-                setTab('in')
-                scrollToId('auth')
-              }}
-            >
-              Sign in
             </button>
           )}
           <button
@@ -236,6 +232,7 @@ export default function LandingPage() {
               onClick={(event) => {
                 event.preventDefault()
                 setMenu(false)
+                if (id === 'auth') setTab('in')
                 requestAnimationFrame(() => scrollToId(id))
               }}
             >
@@ -248,11 +245,15 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1}>
         <section className="landing-hero" data-testid="landing-hero">
           <div className="hero-copy">
-            <p className="eyebrow">TypeScript Dungeon</p>
+            <p className="landing-kicker">TypeScript Dungeon</p>
             <h1>
               <span className="hero-line">Learn to code</span>
               <span className="hero-line">Escape the Dungeon</span>
             </h1>
+            <p className="hero-lead">
+              Write TypeScript to move, jump, fight guards, and escape seven dungeon rooms in your
+              browser. Free to play, with no account needed.
+            </p>
             <div className="hero-actions">
               <a
                 className="primary"
@@ -264,7 +265,7 @@ export default function LandingPage() {
                   play()
                 }}
               >
-                {playLabel} <ArrowRight />
+                {playLabel}
               </a>
             </div>
           </div>
@@ -273,8 +274,7 @@ export default function LandingPage() {
 
         <section id="demo" className="landing-section" data-reveal>
           <div className="section-head demo-head">
-            <p className="eyebrow">Live demo</p>
-            <h2>Try it live.</h2>
+            <h2>Try the first room</h2>
           </div>
           <Suspense fallback={<p role="status">Loading…</p>}>
             <LandingDemo />
@@ -283,16 +283,15 @@ export default function LandingPage() {
 
         <section id="dungeon" className="landing-section" data-reveal>
           <div className="section-head dungeon-head">
-            <p className="eyebrow">7 rooms · 1 escape</p>
-            <h2>Clear rooms. Gear up.</h2>
+            <p className="landing-kicker">7 rooms to escape</p>
+            <h2>Seven rooms, six gear slots</h2>
           </div>
           <DungeonTrackPreview onPlay={play} onCharacter={() => go('character')} />
         </section>
 
         <section id="pricing" className="landing-section" data-reveal>
           <div className="section-head pricing-head">
-            <p className="eyebrow">Pricing</p>
-            <h2>Free to play.</h2>
+            <h2>Play all seven rooms free</h2>
           </div>
           <div className="billing" role="group" aria-label="Billing period">
             <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
@@ -304,7 +303,7 @@ export default function LandingPage() {
               data-testid="pricing-annual"
               onClick={() => setYearly(true)}
             >
-              Annual <b className="save-tag">-22%</b>
+              Annual {annualSavingsPct > 0 && <b className="save-tag">-{annualSavingsPct}%</b>}
             </button>
             <i
               className="billing-thumb"
@@ -323,7 +322,7 @@ export default function LandingPage() {
                   style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
                 >
                   <div className="price-card-top">
-                    <p className="eyebrow">{item.name}</p>
+                    <h3 className="price-name">{item.name}</h3>
                     {item.tag && <span className="price-tag">{item.tag}</span>}
                   </div>
                   <p className="price" data-testid={'price-' + item.id}>
@@ -350,6 +349,10 @@ export default function LandingPage() {
               )
             })}
           </div>
+          <p className="pricing-note">
+            All seven rooms are free now. Guild Pro and Team are planned; choosing either tier saves
+            your preference in this browser only, with no billing or server waitlist active yet.
+          </p>
         </section>
 
         <AuthSection
@@ -368,7 +371,7 @@ export default function LandingPage() {
         />
       </main>
       <footer className="landing-foot">
-        <p>DevRealm · TypeScript Dungeon. Progress stays in this browser.</p>
+        <p>DevRealm: TypeScript Dungeon. Progress stays in this browser.</p>
         <a
           href="/rooms"
           onClick={(event) => {
@@ -377,7 +380,7 @@ export default function LandingPage() {
             go('path')
           }}
         >
-          Open the room map →
+          Open the room map
         </a>
       </footer>
     </div>
@@ -391,7 +394,7 @@ function passwordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string 
   if (value.length >= 12 || (value.length >= 9 && hasMix)) {
     return { level: 3, label: 'Strong adventurer key' }
   }
-  return { level: 2, label: 'Good · Ready to save' }
+  return { level: 2, label: 'Good, ready to save' }
 }
 
 function AuthSection({
@@ -479,33 +482,30 @@ function AuthSection({
       <div className="auth-layout">
         <div className="auth-pitch">
           <div className="section-head">
-            <p className="eyebrow">Account</p>
-            <h2>{account ? `Welcome back, ${account.handle}` : 'Save your handle.'}</h2>
+            <h2>{account ? `Signed in as ${account.handle}` : 'Save a local handle'}</h2>
+            <p>
+              Optional browser profile that labels your HUD and remembers your tier interest on this
+              device. Nothing is sent to a server.
+            </p>
           </div>
           <ul className="auth-perks">
             <li>
-              <span className="auth-perk-icon">
-                <Sparkles />
-              </span>
-              <strong>Shown in your HUD</strong>
+              <User aria-hidden="true" />
+              <span>Shown in your HUD</span>
             </li>
             <li>
-              <span className="auth-perk-icon">
-                <ShieldCheck />
-              </span>
-              <strong>Private &amp; local</strong>
+              <Lock aria-hidden="true" />
+              <span>Stored locally in this browser</span>
             </li>
             <li>
-              <span className="auth-perk-icon">
-                <HardDrive />
-              </span>
-              <strong>Optional to play</strong>
+              <HardDrive aria-hidden="true" />
+              <span>Optional to play all seven rooms</span>
             </li>
           </ul>
           {!account && (
             <div className="auth-side-cta">
               <button type="button" className="secondary" onClick={onPlay}>
-                Skip · {playLabel} <ArrowRight />
+                Skip account and play
               </button>
             </div>
           )}
@@ -519,12 +519,13 @@ function AuthSection({
                   <HeroSprite size={62} level={level} equippedGear={equippedGear} />
                 </div>
                 <div>
-                  <span className="auth-status-pill">Active</span>
+                  <span className="auth-status-pill">Saved locally</span>
                   <h3>{account.handle}</h3>
                   <p className="muted">
                     <strong className="gold">
                       {plans.find((item) => item.id === account.plan)?.name ?? 'Adventurer'}
                     </strong>
+                    {account.plan === 'adventurer' ? ' (Free)' : ' (Planned, saved locally)'}
                   </p>
                 </div>
               </div>
@@ -544,7 +545,7 @@ function AuthSection({
               </div>
               <div className="auth-success-actions">
                 <button className="primary" type="button" onClick={onPlay}>
-                  {playLabel} <ArrowRight />
+                  {playLabel}
                 </button>
                 <div className="auth-success-secondary">
                   <button className="secondary" type="button" onClick={onCharacter}>
@@ -564,10 +565,7 @@ function AuthSection({
           ) : (
             <>
               <div className="auth-card-head">
-                <span className="auth-crest" aria-hidden="true">
-                  {tab === 'up' ? <Sparkles /> : <KeyRound />}
-                </span>
-                <h3>{tab === 'up' ? 'Create handle' : 'Sign in'}</h3>
+                <h3>{tab === 'up' ? 'Create local handle' : 'Sign in'}</h3>
               </div>
 
               <div className="auth-tabs" role="tablist" aria-label="Account">
@@ -603,7 +601,7 @@ function AuthSection({
               <form id="auth-panel" className="auth-form" onSubmit={submit} noValidate>
                 {tab === 'up' && (
                   <div className="auth-plan-group">
-                    <span className="auth-plan-label">Selected tier</span>
+                    <span className="auth-plan-label">Saved tier preference</span>
                     <div className="auth-plan-pills" role="group" aria-label="Account plan">
                       {plans.map((item) => (
                         <button
@@ -623,7 +621,7 @@ function AuthSection({
                 <div className="auth-field">
                   <div className="auth-label-row">
                     <label htmlFor="auth-handle">Adventurer handle</label>
-                    {tab === 'up' && <span className="auth-hint">2–24 chars</span>}
+                    {tab === 'up' && <span className="auth-hint">3–20 chars</span>}
                   </div>
                   <div
                     className={
@@ -764,7 +762,6 @@ function AuthSection({
                     : tab === 'up'
                       ? 'Create adventurer account'
                       : 'Sign in to DevRealm'}
-                  {!busy && <ArrowRight />}
                 </button>
               </form>
 

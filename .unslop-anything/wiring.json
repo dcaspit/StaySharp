@@ -1,0 +1,615 @@
+{
+  "version": 1,
+  "targets": [
+    "src/App.tsx",
+    "src/components/LandingPage.tsx",
+    "src/components/HeroDiorama.tsx",
+    "src/components/LandingDemo.tsx",
+    "src/components/DungeonTrackPreview.tsx",
+    "src/landing.css",
+    "src/landing/motion.ts",
+    "src/index.css"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/App.tsx",
+      "file": "src/App.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "#main",
+      "line": 122,
+      "file": "src/App.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "main",
+      "line": 130,
+      "file": "src/App.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/LandingPage.tsx",
+      "file": "src/components/LandingPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 88,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "#",
+      "line": 167,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "#",
+      "line": 235,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/rooms",
+      "line": 373,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick event.preventDefault",
+      "line": 90,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMenu",
+      "line": 158,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick event.preventDefault",
+      "line": 170,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick scrollToId",
+      "line": 194,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTab",
+      "line": 202,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick play",
+      "line": 214,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMenu",
+      "line": 224,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick event.preventDefault",
+      "line": 236,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 261,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPlay play",
+      "line": 289,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCharacter go",
+      "line": 289,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setYearly",
+      "line": 298,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setYearly",
+      "line": 305,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick pickPlan",
+      "line": 345,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPlay play",
+      "line": 365,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCharacter go",
+      "line": 366,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 374,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onPlay",
+      "line": 507,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onPlay",
+      "line": 546,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCharacter",
+      "line": 550,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick signOut",
+      "line": 557,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick switchTab",
+      "line": 581,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick switchTab",
+      "line": 592,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 603,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPlan",
+      "line": 614,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setTouched",
+      "line": 643,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setHandle",
+      "line": 644,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setTouched",
+      "line": 679,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setPassword",
+      "line": 680,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setShow",
+      "line": 690,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setTouched",
+      "line": 733,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setConfirm",
+      "line": 734,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick switchTab",
+      "line": 775,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "landing-handle",
+      "line": 193,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "landing-play-now",
+      "line": 213,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "landing-hero",
+      "line": 249,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "landing-enter",
+      "line": 260,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "pricing-annual",
+      "line": 304,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "price-",
+      "line": 329,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-signed-in",
+      "line": 516,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-sign-out",
+      "line": 556,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-tab-signin",
+      "line": 578,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-tab-signup",
+      "line": 589,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-handle",
+      "line": 637,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-password",
+      "line": 672,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-confirm",
+      "line": 726,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-error",
+      "line": 750,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "auth-submit",
+      "line": 759,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "landing-drawer",
+      "line": 231,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "main",
+      "line": 248,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "demo",
+      "line": 274,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "dungeon",
+      "line": 284,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "pricing",
+      "line": 292,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth",
+      "line": 478,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "tab-in",
+      "line": 577,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "tab-up",
+      "line": 588,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-panel",
+      "line": 603,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-handle",
+      "line": 636,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-handle-error",
+      "line": 652,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-password",
+      "line": 671,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-password-error",
+      "line": 706,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-confirm",
+      "line": 725,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "auth-confirm-error",
+      "line": 742,
+      "file": "src/components/LandingPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/HeroDiorama.tsx",
+      "file": "src/components/HeroDiorama.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick replay",
+      "line": 335,
+      "file": "src/components/HeroDiorama.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPlaying",
+      "line": 348,
+      "file": "src/components/HeroDiorama.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hero-diorama",
+      "line": 317,
+      "file": "src/components/HeroDiorama.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "diorama-hero",
+      "line": 395,
+      "file": "src/components/HeroDiorama.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/LandingDemo.tsx",
+      "file": "src/components/LandingDemo.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onStepSound useEffectEvent",
+      "line": 94,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onScroll setScrollTop",
+      "line": 173,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCode",
+      "line": 174,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown if",
+      "line": 178,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick rewind",
+      "line": 208,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick run",
+      "line": 216,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick run",
+      "line": 225,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 237,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "demo-step-counter",
+      "line": 130,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "demo-editor",
+      "line": 167,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "demo-run-btn",
+      "line": 223,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "demo-victory",
+      "line": 231,
+      "file": "src/components/LandingDemo.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/DungeonTrackPreview.tsx",
+      "file": "src/components/DungeonTrackPreview.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick replay",
+      "line": 174,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPlaying",
+      "line": 183,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick hasStarted.current",
+      "line": 228,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCharacter",
+      "line": 314,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onPlay",
+      "line": 317,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "dungeon-track-preview",
+      "line": 155,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "track-hero",
+      "line": 199,
+      "file": "src/components/DungeonTrackPreview.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/landing.css",
+      "file": "src/landing.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/landing/motion.ts",
+      "file": "src/landing/motion.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/index.css",
+      "file": "src/index.css",
+      "line": 1
+    }
+  ]
+}

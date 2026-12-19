@@ -45,26 +45,20 @@ const PLAN: ShowcaseStep[] = [
   { dir: 'left', dist: 3 },
 ]
 
-// Concise, challenging TypeScript program whose line numbers match the live interpreter trace.
+// Concise, valid TypeScript program whose line numbers match the live interpreter trace.
 const CODE_LINES: { line: number; tokens: [string, string][] }[] = [
   {
     line: 1,
     tokens: [
       ['kw', 'type '],
-      ['ty', 'Step'],
-      ['op', ' = { '],
-      ['id', 'dir'],
-      ['op', ': '],
-      ['ty', 'Direction'],
-      ['op', '; '],
-      ['id', 'dist'],
-      ['op', ': '],
+      ['ty', 'Move'],
+      ['op', ' = ['],
+      ['ty', 'Dir'],
+      ['op', ', '],
       ['ty', 'number'],
-      ['op', '; '],
-      ['id', 'leap'],
-      ['op', '?: '],
+      ['op', ', '],
       ['ty', 'boolean'],
-      ['op', ' };'],
+      ['op', '?];'],
     ],
   },
   {
@@ -73,17 +67,14 @@ const CODE_LINES: { line: number; tokens: [string, string][] }[] = [
       ['kw', 'const '],
       ['id', 'plan'],
       ['op', ': '],
-      ['ty', 'Step'],
-      ['op', '[] = ['],
-      ['op', '{ '],
+      ['ty', 'Move'],
+      ['op', '[] = [['],
       ['str', '"right"'],
       ['op', ', '],
       ['num', '1'],
-      ['op', ', leap: '],
+      ['op', ', '],
       ['kw', 'true'],
-      ['op', ' }, '],
-      ['cm', '/* ×4 */'],
-      ['op', '];'],
+      ['op', ']];'],
     ],
   },
   {
@@ -92,13 +83,13 @@ const CODE_LINES: { line: number; tokens: [string, string][] }[] = [
       ['kw', 'for '],
       ['op', '('],
       ['kw', 'const '],
-      ['op', '{ '],
+      ['op', '['],
       ['id', 'dir'],
       ['op', ', '],
-      ['id', 'dist'],
+      ['id', 'n'],
       ['op', ', '],
       ['id', 'leap'],
-      ['op', ' } '],
+      ['op', '] '],
       ['kw', 'of '],
       ['id', 'plan'],
       ['op', ') {'],
@@ -112,7 +103,7 @@ const CODE_LINES: { line: number; tokens: [string, string][] }[] = [
       ['op', '('],
       ['id', 'dir'],
       ['op', ', '],
-      ['id', 'dist'],
+      ['id', 'n'],
       ['op', ');'],
     ],
   },
@@ -338,8 +329,9 @@ export function HeroDiorama() {
               </button>
             ) : (
               <>
-                <span className={'diorama-dot' + (playing ? ' is-live' : '')} aria-hidden="true" />
-                <span>{playing ? 'Live' : 'Paused'}</span>
+                <span className={'diorama-state' + (playing ? ' is-live' : '')}>
+                  {playing ? 'Live' : 'Paused'}
+                </span>
                 <button
                   type="button"
                   className="diorama-toggle"
@@ -398,8 +390,9 @@ export function HeroDiorama() {
               'explorer diorama-explorer is-' + actionKind + (index === -1 ? ' is-reset' : '')
             }
             style={{
-              left: `${(board.x * 100) / 11}%`,
-              top: `${(board.y * 100) / 8}%`,
+              left: 0,
+              top: 0,
+              transform: `translate3d(${board.x * 100}%, ${board.y * 100}%, 0)`,
             }}
           >
             <div key={index} className={frame?.action}>

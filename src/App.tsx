@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlayerHud } from './components/PlayerHud'
 import { DEFAULT_TRACK as track } from './data/tracks'
 import { computeCharacterStats } from './engine/characterStats'
@@ -38,6 +38,7 @@ export function App() {
   const progress = useMemo(() => getPlayerProgress(save, track), [save])
   const stats = useMemo(() => computeCharacterStats(save, progress.level), [save, progress.level])
   const [route, setRoute] = useState(currentRoute)
+  const mounted = useRef(false)
   const node = track.nodes.find((n) => route === 'room/' + n.id && progress.unlockedNodeIds.has(n.id))
   const home = route === 'home'
 
@@ -80,10 +81,12 @@ export function App() {
     }
   }, [])
   useLayoutEffect(() => {
+    const moveFocus = mounted.current
+    mounted.current = true
     if (home) {
-      document.title = 'DevRealm · TypeScript Dungeon'
+      document.title = 'DevRealm: TypeScript Dungeon'
       window.scrollTo(0, 0)
-      document.getElementById('main')?.focus({ preventScroll: true })
+      if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
       return
     }
     if (!node && (route.startsWith('room/') || (route === 'path' && location.pathname !== '/rooms'))) {
@@ -94,7 +97,7 @@ export function App() {
       (node?.title ?? (route === 'path' ? 'Dungeon rooms' : route[0].toUpperCase() + route.slice(1))) +
       ' · DevRealm'
     window.scrollTo(0, 0)
-    document.getElementById('main')?.focus({ preventScroll: true })
+    if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
   }, [route, node, go, home])
   function toggleSound() {
     remember('sound', !sound)

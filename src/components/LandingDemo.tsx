@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowRight, Play, RotateCcw, StepForward } from 'lucide-react'
+import { Play, RotateCcw, StepForward } from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
 import { spawn, type Frame } from '../engine/dungeon'
 import { useGame } from '../game'
@@ -128,11 +128,16 @@ export default function LandingDemo() {
           toggleSpeed={() => setFast(!fast)}
         />
         <p className="demo-steps" data-testid="demo-step-counter">
-          {frames.length
-            ? `Step ${Math.max(index + 1, 0)} / ${frames.length}`
-            : mode === 'loading'
-              ? 'Running…'
-              : 'Ctrl/⌘ + Enter'}
+          {frames.length ? (
+            `Step ${Math.max(index + 1, 0)} / ${frames.length}`
+          ) : mode === 'loading' ? (
+            'Running…'
+          ) : (
+            <>
+              <span className="demo-kbd-hint">Press Ctrl/⌘ + Enter to run</span>
+              <span className="demo-touch-hint">Tap Run code or Step</span>
+            </>
+          )}
         </p>
       </div>
       <div className="demo-code panel">
@@ -179,20 +184,6 @@ export default function LandingDemo() {
                 if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                   event.preventDefault()
                   run(false)
-                  return
-                }
-                if (event.key === 'Tab') {
-                  event.preventDefault()
-                  const el = event.currentTarget
-                  const start = el.selectionStart
-                  const end = el.selectionEnd
-                  const next = `${code.slice(0, start)}  ${code.slice(end)}`
-                  setCode(next)
-                  if (frames.length) rewind()
-                  requestAnimationFrame(() => {
-                    el.selectionStart = start + 2
-                    el.selectionEnd = start + 2
-                  })
                 }
               }}
             />
@@ -236,7 +227,7 @@ export default function LandingDemo() {
                 className="primary"
                 onClick={() => go(`room/${DEMO_ROOM.id}`)}
               >
-                Play now <ArrowRight />
+                Play now
               </button>
             </div>
           </div>

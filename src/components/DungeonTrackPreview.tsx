@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Check, Pause, Play, RotateCcw, Shield, Sparkles } from 'lucide-react'
+import { Award, Check, Pause, Play, RotateCcw, Shield, Swords } from 'lucide-react'
 import { DEFAULT_TRACK } from '../data/tracks'
 import {
   EQUIPMENT_SLOTS,
@@ -146,7 +146,8 @@ export function DungeonTrackPreview({
   const maxHpCap = stages[stages.length - 1].maxHp
   const maxMpCap = stages[stages.length - 1].maxMp
   const activeNodeIndex = Math.min(ROOMS.length - 1, stageIndex === 0 ? 0 : stageIndex - 1)
-  const progressPct = stageIndex === 0 ? 0 : ((stageIndex - 1) / (ROOMS.length - 1)) * 100
+  const activeRoom = ROOMS[activeNodeIndex]
+  const progressRatio = stageIndex === 0 ? 0 : (stageIndex - 1) / (ROOMS.length - 1)
   const latestItem = snap.newItems.length
     ? getEquipmentById(snap.newItems[snap.newItems.length - 1])
     : undefined
@@ -157,11 +158,15 @@ export function DungeonTrackPreview({
       <div className="track-rail-panel panel">
         <div className="track-rail-top">
           <span className="track-stage-pill">
-            {stageIndex === 0 ? 'START · LV.1' : `ROOM 0${stageIndex} / 07`}
+            {stageIndex === 0 ? 'Start, Lv. 1' : `Room 0${stageIndex} / 07`}
           </span>
           {latestItem ? (
-            <span key={latestItem.id} className={'track-loot-toast rarity-' + latestItem.rarity}>
-              <Sparkles /> +{latestItem.name}
+            <span
+              key={latestItem.id}
+              className={'track-loot-toast rarity-' + latestItem.rarity}
+              title={latestItem.name}
+            >
+              <Award aria-hidden="true" /> +{latestItem.name}
             </span>
           ) : (
             <span className="track-loot-toast is-idle">Starter gear</span>
@@ -186,11 +191,14 @@ export function DungeonTrackPreview({
             </button>
           )}
         </div>
+        <p className="track-active-room">
+          Room 0{activeRoom.order}: {activeRoom.title} ({STAGE_SKILL[activeRoom.id] ?? activeRoom.concept})
+        </p>
 
         <div className="track-lane">
           {/* Connecting progress track */}
           <div className="track-line" aria-hidden="true">
-            <span style={{ width: `${progressPct}%` }} />
+            <span style={{ transform: `scaleX(${progressRatio})` }} />
           </div>
 
           {/* Walking Hero Sprite gliding across the 7 rooms */}
@@ -199,7 +207,7 @@ export function DungeonTrackPreview({
             data-testid="track-hero"
             data-stage={stageIndex}
             style={{
-              left: `${((activeNodeIndex + 0.5) / ROOMS.length) * 100}%`,
+              transform: `translate3d(${activeNodeIndex * 100}%, 0, 0)`,
             }}
             aria-hidden="true"
           >
@@ -260,7 +268,7 @@ export function DungeonTrackPreview({
             <span className="gold track-lv">LV.{snap.level}</span>
             <strong>{snap.rank}</strong>
             <span className="track-power">
-              <Sparkles /> {snap.power} power
+              <Swords aria-hidden="true" /> {snap.power} power
             </span>
           </div>
         </div>
@@ -290,21 +298,21 @@ export function DungeonTrackPreview({
           <div className="track-bar">
             <span>HP</span>
             <div className="track-bar-rail">
-              <i className="is-hp" style={{ width: `${(snap.maxHp / maxHpCap) * 100}%` }} />
+              <i className="is-hp" style={{ transform: `scaleX(${snap.maxHp / maxHpCap})` }} />
             </div>
             <b>{snap.maxHp}</b>
           </div>
           <div className="track-bar">
             <span>MP</span>
             <div className="track-bar-rail">
-              <i className="is-mp" style={{ width: `${(snap.maxMp / maxMpCap) * 100}%` }} />
+              <i className="is-mp" style={{ transform: `scaleX(${snap.maxMp / maxMpCap})` }} />
             </div>
             <b>{snap.maxMp}</b>
           </div>
           <div className="track-bar">
             <span>PWR</span>
             <div className="track-bar-rail">
-              <i className="is-pwr" style={{ width: `${(snap.power / maxPower) * 100}%` }} />
+              <i className="is-pwr" style={{ transform: `scaleX(${snap.power / maxPower})` }} />
             </div>
             <b>{snap.power}</b>
           </div>
@@ -315,7 +323,7 @@ export function DungeonTrackPreview({
             <Shield /> Gear
           </button>
           <button type="button" className="primary" onClick={onPlay}>
-            Play now <ArrowRight />
+            Play now
           </button>
         </div>
       </div>

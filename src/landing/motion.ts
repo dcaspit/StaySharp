@@ -104,6 +104,7 @@ export function useReveal<T extends HTMLElement>(): RefObject<T | null> {
       items.forEach((item) => item.classList.add('is-in'))
       return
     }
+    root.classList.add('js')
 
     const revealVisible = () => {
       const cutoff = window.innerHeight * 1.04
