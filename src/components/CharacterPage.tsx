@@ -1,43 +1,174 @@
 import { useState } from 'react'
-import {
-  BookOpen,
-  Compass,
-  Crown,
-  FlaskConical,
-  Gem,
-  PackageOpen,
-  Shirt,
-  Shield,
-  Sword,
-  Trophy,
-} from 'lucide-react'
+import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
 import { DEFAULT_TRACK as track, getAllBadges } from '../data/tracks'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
 import { computeCharacterStats, equipItemInSlot } from '../engine/characterStats'
 import { activateXpPotion, MOBILE_RANKS, openNextChest, questGems } from '../engine/progression'
 import { createInitialSaveState } from '../engine/storage'
-import type { EquipmentItem, EquipmentSlot } from '../types/rpg'
+import type { CharacterSheetStats, EquipmentItem, EquipmentSlot, PlayerSaveState } from '../types/rpg'
 import { useGame } from '../game'
 import { Dialog, Meter } from './UI'
+import { EmptySlotSprite, ItemSprite } from './ItemSprites'
 import { BadgeIcon, HeroSprite } from './Sprites'
 
-const icons = {
-  head: Crown,
-  weapon: Sword,
-  armor: Shield,
-  cape: Shirt,
-  accessory: Compass,
-  artifact: BookOpen,
+const LEFT_SLOTS: EquipmentSlot[] = ['head', 'armor', 'cape']
+const RIGHT_SLOTS: EquipmentSlot[] = ['weapon', 'accessory', 'artifact']
+
+const STAT_LABELS: Record<string, string> = {
+  hp: 'Health',
+  mp: 'Mana',
+  str: 'STR · Layout',
+  int: 'INT · State',
+  dex: 'DEX · 60 FPS',
+  luk: 'LUK · Sense',
 }
-const attributes = { str: 'Layout', int: 'State craft', dex: '60 FPS', luk: 'Bug sense' }
-const tabs = ['Equipment', 'Attributes', 'Badges', 'Ranks']
+
+const ATTRIBUTES = [
+  { key: 'str', short: 'STR', label: 'Layout' },
+  { key: 'int', short: 'INT', label: 'State craft' },
+  { key: 'dex', short: 'DEX', label: '60 FPS' },
+  { key: 'luk', short: 'LUK', label: 'Bug sense' },
+] as const
+
+const TABS = ['Gear', 'Attributes', 'Badges', 'Ranks'] as const
+
+function isItemUnlocked(item: EquipmentItem, save: PlayerSaveState): boolean {
+  return item.unlockNodeId === null || save.completedNodeIds.includes(item.unlockNodeId)
+}
+
+function getSlotLabel(slot: EquipmentSlot): string {
+  return EQUIPMENT_SLOTS.find((s) => s.id === slot)?.label ?? slot
+}
+
+function getUnlockQuestTitle(item: EquipmentItem): string | undefined {
+  if (!item.unlockNodeId) return undefined
+  return track.nodes.find((n) => n.id === item.unlockNodeId)?.title
+}
+
+function formatItemStats(item: EquipmentItem): { key: string; label: string; value: number }[] {
+  return Object.entries(item.stats)
+    .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
+    .map(([key, value]) => ({
+      key,
+      label: STAT_LABELS[key] ?? key.toUpperCase(),
+      value,
+    }))
+}
 
 export default function CharacterPage() {
-  const { route, save, progress: p, stats, go, showVictory } = useGame()
-  const [tab, setTab] = useState(tabs[0])
-  const [slot, setSlot] = useState<EquipmentSlot>()
+  const { route, save, update, progress: p, stats, go, showVictory, play } = useGame()
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Gear')
+  const [filterSlot, setFilterSlot] = useState<EquipmentSlot | 'all'>('all')
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null)
+
   if (route === 'settings') return <Settings />
   if (route === 'inventory') return <Inventory />
+
+  const hoveredItem = hoveredItemId ? getEquipmentById(hoveredItemId) : undefined
+  const selectedItem = selectedItemId ? getEquipmentById(selectedItemId) : undefined
+
+  // Live avatar & stat preview when hovering an unequipped item!
+  const previewItem =
+    hoveredItem && save.equippedGear[hoveredItem.slot] !== hoveredItem.id ? hoveredItem : undefined
+  const previewSave = previewItem
+    ? equipItemInSlot(save, previewItem.slot, previewItem.id)
+    : save
+  const previewStats = previewItem ? computeCharacterStats(previewSave, p.level) : stats
+  const powerDelta = previewStats.combatPower - stats.combatPower
+
+  const unlockedCount = EQUIPMENT_CATALOG.filter((i) => isItemUnlocked(i, save)).length
+  const visibleBagItems =
+    filterSlot === 'all'
+      ? EQUIPMENT_CATALOG
+      : EQUIPMENT_CATALOG.filter((item) => item.slot === filterSlot)
+
+  function handleSlotClick(slot: EquipmentSlot) {
+    setTab('Gear')
+    setFilterSlot((prev) => (prev === slot && selectedItem?.slot === slot ? 'all' : slot))
+    const equipped = getEquipmentById(save.equippedGear[slot])
+    if (equipped) {
+      setSelectedItemId(equipped.id)
+      return
+    }
+    const firstUnlocked = EQUIPMENT_CATALOG.find(
+      (item) => item.slot === slot && isItemUnlocked(item, save),
+    )
+    const fallback = EQUIPMENT_CATALOG.find((item) => item.slot === slot)
+    setSelectedItemId((firstUnlocked ?? fallback)?.id ?? null)
+  }
+
+  function handleBagTileClick(item: EquipmentItem) {
+    const unlocked = isItemUnlocked(item, save)
+    const equipped = save.equippedGear[item.slot] === item.id
+    setSelectedItemId(item.id)
+    if (unlocked && !equipped) {
+      update(equipItemInSlot(save, item.slot, item.id))
+      play('loot')
+    }
+  }
+
+  function handleEquipOrUnequip(item: EquipmentItem) {
+    if (!isItemUnlocked(item, save)) return
+    const equipped = save.equippedGear[item.slot] === item.id
+    update(equipItemInSlot(save, item.slot, equipped ? null : item.id))
+    play('loot')
+  }
+
+  function renderPaperdollSlot(slot: EquipmentSlot) {
+    const item = getEquipmentById(save.equippedGear[slot])
+    const label = getSlotLabel(slot)
+    const isActive = filterSlot === slot || (selectedItem?.slot === slot && Boolean(selectedItem))
+
+    return (
+      <div className="gear-tile-wrap" key={slot}>
+        <button
+          type="button"
+          className={`gear-tile paperdoll-tile ${item ? `rarity-${item.rarity}` : 'is-empty'} ${
+            isActive ? 'is-selected' : ''
+          }`}
+          data-testid={'equip-slot-' + slot}
+          onClick={() => handleSlotClick(slot)}
+          onMouseEnter={() => setHoveredItemId(item?.id ?? null)}
+          onMouseLeave={() => setHoveredItemId((curr) => (curr === item?.id ? null : curr))}
+          onFocus={() => setHoveredItemId(item?.id ?? null)}
+          onBlur={() => setHoveredItemId((curr) => (curr === item?.id ? null : curr))}
+        >
+          {item ? (
+            <ItemSprite itemId={item.id} size={46} />
+          ) : (
+            <EmptySlotSprite slot={slot} size={34} />
+          )}
+          <span className="sr-only">
+            {label}: {item ? item.name : 'Empty'}
+          </span>
+        </button>
+
+        {/* Floating RPG Hover / Focus Tooltip */}
+        <div
+          role="tooltip"
+          className="item-tooltip"
+          data-testid={'slot-tooltip-' + slot}
+        >
+          {item ? (
+            <ItemTooltipCard
+              item={item}
+              save={save}
+              level={p.level}
+              currentStats={stats}
+              context="equipped"
+            />
+          ) : (
+            <div className="tooltip-empty">
+              <strong className="tooltip-name">{label}</strong>
+              <p className="muted">Empty slot · Click to browse {label.toLowerCase()} gear.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="stack" data-testid="character-page">
       <div className="between wrap">
@@ -57,26 +188,62 @@ export default function CharacterPage() {
           </button>
         </div>
       </div>
-      <div className="hero panel">
-        <div className="avatar">
-          <HeroSprite size={164} level={p.level} equippedGear={save.equippedGear} />
-          <strong>{stats.combatPower} power</strong>
+
+      {/* Hero Paperdoll Showcase + Vitals + Live Attributes */}
+      <div className="hero hero-sheet panel">
+        {/* Left: Visual RPG Paperdoll (3 slots + Hero Sprite + 3 slots) */}
+        <div className="paperdoll-stage">
+          <div className="paperdoll-col">{LEFT_SLOTS.map(renderPaperdollSlot)}</div>
+
+          <div className="avatar">
+            <HeroSprite size={156} level={p.level} equippedGear={previewSave.equippedGear} />
+            <div className="power-pill">
+              <Sparkles />
+              <span>{previewStats.combatPower} power</span>
+              {previewItem && powerDelta !== 0 && (
+                <em className={powerDelta > 0 ? 'good' : 'bad'}>
+                  ({powerDelta > 0 ? '+' : ''}
+                  {powerDelta})
+                </em>
+              )}
+            </div>
+          </div>
+
+          <div className="paperdoll-col">{RIGHT_SLOTS.map(renderPaperdollSlot)}</div>
         </div>
+
+        {/* Right: HP / MP / XP Vitals + Live 4-Stat Strip */}
         <div className="stack vitals-large">
           <div className="hp">
             Health{' '}
             <span data-testid="char-hp">
               {stats.hp} / {stats.maxHp}
+              {previewItem && previewStats.maxHp !== stats.maxHp && (
+                <em className={previewStats.maxHp > stats.maxHp ? 'good delta' : 'bad delta'}>
+                  {' '}
+                  ({previewStats.maxHp > stats.maxHp ? '+' : ''}
+                  {previewStats.maxHp - stats.maxHp})
+                </em>
+              )}
             </span>
-            <Meter label="Health" value={stats.hp} max={stats.maxHp} />
+            <Meter label="Health" value={previewStats.hp} max={previewStats.maxHp} />
           </div>
+
           <div className="mp">
             Mana{' '}
             <span data-testid="char-mp">
               {stats.mp} / {stats.maxMp}
+              {previewItem && previewStats.maxMp !== stats.maxMp && (
+                <em className={previewStats.maxMp > stats.maxMp ? 'good delta' : 'bad delta'}>
+                  {' '}
+                  ({previewStats.maxMp > stats.maxMp ? '+' : ''}
+                  {previewStats.maxMp - stats.maxMp})
+                </em>
+              )}
             </span>
-            <Meter label="Mana" value={stats.mp} max={stats.maxMp} />
+            <Meter label="Mana" value={previewStats.mp} max={previewStats.maxMp} />
           </div>
+
           <div className="xp">
             XP{' '}
             <span>
@@ -84,60 +251,173 @@ export default function CharacterPage() {
             </span>
             <Meter label="XP" value={p.levelProgressPct} max={100} />
           </div>
-          <p>
-            {p.nextRank ? `${p.nextRank.minXp - save.xp} XP to ${p.nextRank.title}` : 'Highest rank reached'}
+
+          <div className="attr-strip" aria-label="Core attributes">
+            {ATTRIBUTES.map(({ key, short, label }) => {
+              const baseVal = stats[key]
+              const prevVal = previewStats[key]
+              const diff = prevVal - baseVal
+              return (
+                <div className="attr-chip" key={key} title={`${short} · ${label}`}>
+                  <small>{short}</small>
+                  <strong>
+                    {baseVal}
+                    {previewItem && diff !== 0 && (
+                      <em className={diff > 0 ? 'good' : 'bad'}>
+                        {diff > 0 ? '+' : ''}
+                        {diff}
+                      </em>
+                    )}
+                  </strong>
+                </div>
+              )
+            })}
+          </div>
+
+          <p className="muted">
+            {p.nextRank
+              ? `${p.nextRank.minXp - save.xp} XP to ${p.nextRank.title}`
+              : 'Highest rank reached'}
           </p>
         </div>
       </div>
+
+      {/* Section Tabs */}
       <div className="toggle char-tabs" role="group" aria-label="Character details">
-        {tabs.map((t) => (
+        {TABS.map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t}
           </button>
         ))}
       </div>
-      {tab === 'Equipment' && (
-        <div className="slots">
-          {EQUIPMENT_SLOTS.map(({ id, label }) => {
-            const item = getEquipmentById(save.equippedGear[id]),
-              Icon = icons[id]
-            return (
+
+      {/* TAB 1: Visual Gear Bag (Items first, hover for stats, click to equip) */}
+      {tab === 'Gear' && (
+        <div className="panel pad stack gear-bag-panel">
+          <div className="between wrap">
+            <div>
+              <h2>
+                Armory · {unlockedCount}/{EQUIPMENT_CATALOG.length}
+              </h2>
+              <small>Hover any item to inspect stats · Click an item to equip</small>
+            </div>
+            <div className="slot-filters" role="group" aria-label="Filter by equipment slot">
               <button
-                key={id}
-                className="panel pad"
-                data-testid={'equip-slot-' + id}
-                onClick={() => setSlot(id)}
+                type="button"
+                className="filter-pill"
+                aria-pressed={filterSlot === 'all'}
+                onClick={() => setFilterSlot('all')}
               >
-                <Icon />
-                <span>
-                  <small>
-                    {label} · <span className={item?.rarity}>{item?.rarity ?? 'empty'}</span>
-                  </small>
-                  <strong>{item?.name ?? 'Choose gear'}</strong>
-                </span>
+                All
               </button>
-            )
-          })}
+              {EQUIPMENT_SLOTS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="filter-pill"
+                  aria-pressed={filterSlot === id}
+                  onClick={() => setFilterSlot(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Selected Item Quick-Action Bar (Mobile-friendly & supports Equip / Unequip) */}
+          {selectedItem && (
+            <SelectedItemBar
+              item={selectedItem}
+              save={save}
+              level={p.level}
+              stats={stats}
+              onAction={() => handleEquipOrUnequip(selectedItem)}
+            />
+          )}
+
+          {/* Visual Item Tile Grid */}
+          <div className="gear-grid" data-testid="gear-bag-grid">
+            {visibleBagItems.map((item) => {
+              const unlocked = isItemUnlocked(item, save)
+              const equipped = save.equippedGear[item.slot] === item.id
+              const selected = selectedItemId === item.id
+
+              return (
+                <div className="gear-tile-wrap" key={item.id}>
+                  <button
+                    type="button"
+                    data-testid={'bag-item-' + item.id}
+                    className={`gear-tile bag-tile rarity-${item.rarity} ${
+                      unlocked ? 'is-unlocked' : 'is-locked'
+                    } ${equipped ? 'is-equipped' : ''} ${selected ? 'is-selected' : ''}`}
+                    onClick={() => handleBagTileClick(item)}
+                    onMouseEnter={() => setHoveredItemId(item.id)}
+                    onMouseLeave={() => setHoveredItemId((curr) => (curr === item.id ? null : curr))}
+                    onFocus={() => setHoveredItemId(item.id)}
+                    onBlur={() => setHoveredItemId((curr) => (curr === item.id ? null : curr))}
+                  >
+                    <ItemSprite itemId={item.id} size={48} />
+                    {equipped && (
+                      <span className="tile-pip equipped-pip" aria-hidden="true">
+                        E
+                      </span>
+                    )}
+                    {!unlocked && (
+                      <span className="tile-pip lock-pip" aria-hidden="true">
+                        <Lock />
+                      </span>
+                    )}
+                    <span className="sr-only">
+                      {item.name} ({item.rarity} {getSlotLabel(item.slot)}
+                      {equipped ? ', equipped' : unlocked ? ', unlocked' : ', locked'})
+                    </span>
+                  </button>
+
+                  {/* Floating RPG Item Stat Tooltip */}
+                  <div
+                    role="tooltip"
+                    className="item-tooltip"
+                    data-testid={'item-tooltip-' + item.id}
+                  >
+                    <ItemTooltipCard
+                      item={item}
+                      save={save}
+                      level={p.level}
+                      currentStats={stats}
+                      context="bag"
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
+
       {tab === 'Attributes' && (
         <div className="panel pad stack">
           <h2>Combat power · {stats.combatPower}</h2>
-          {Object.entries(attributes).map(([key, label]) => (
+          {ATTRIBUTES.map(({ key, short, label }) => (
             <div className="between" key={key}>
               <span>
-                {key.toUpperCase()} · {label}
+                {short} · {label}
               </span>
-              <strong>{stats[key as keyof typeof attributes]}</strong>
+              <strong>
+                {stats[key]}
+                {stats.gearBonuses[key] > 0 && (
+                  <small className="good inline-bonus"> (+{stats.gearBonuses[key]} gear)</small>
+                )}
+              </strong>
             </div>
           ))}
           <p className="muted">
-            Each attribute adds 5 power. Each health and mana point adds 1. Your streak adds 2 luck per day.
-            Every 400 power adds a gem to your first-clear rewards.
+            Each attribute adds 5 power. Each health and mana point adds 1. Your streak adds 2 luck per
+            day. Every 400 power adds a gem to your first-clear rewards.
           </p>
           <p className="cyan">Current reward: {questGems(save)} gems per new quest</p>
         </div>
       )}
+
       {tab === 'Badges' && (
         <div className="slots">
           {getAllBadges().map((b) => (
@@ -151,6 +431,7 @@ export default function CharacterPage() {
           ))}
         </div>
       )}
+
       {tab === 'Ranks' && (
         <div className="panel pad stack">
           {MOBILE_RANKS.map((r) => (
@@ -163,73 +444,144 @@ export default function CharacterPage() {
           ))}
         </div>
       )}
-      {slot && <Armory slot={slot} close={() => setSlot(undefined)} />}
     </div>
   )
 }
 
-function Armory({ slot, close }: { slot: EquipmentSlot; close: () => void }) {
-  const { save, update, progress, stats, play } = useGame()
-  const items = EQUIPMENT_CATALOG.filter((i) => i.slot === slot)
-  const [item, select] = useState<EquipmentItem>(() => getEquipmentById(save.equippedGear[slot]) ?? items[0])
-  const locked = item.unlockNodeId && !save.completedNodeIds.includes(item.unlockNodeId)
-  const equipped = save.equippedGear[slot] === item.id
-  const preview = equipItemInSlot(save, slot, item.id)
-  const equippedItem = getEquipmentById(save.equippedGear[slot])
-  const diff = computeCharacterStats(preview, progress.level).combatPower - stats.combatPower
+function ItemTooltipCard({
+  item,
+  save,
+  level,
+  currentStats,
+  context,
+}: {
+  item: EquipmentItem
+  save: PlayerSaveState
+  level: number
+  currentStats: CharacterSheetStats
+  context: 'equipped' | 'bag'
+}) {
+  const unlocked = isItemUnlocked(item, save)
+  const equipped = save.equippedGear[item.slot] === item.id
+  const statRows = formatItemStats(item)
+  const unlockQuest = getUnlockQuestTitle(item)
+
+  const previewStats =
+    !equipped ? computeCharacterStats(equipItemInSlot(save, item.slot, item.id), level) : currentStats
+  const powerDiff = previewStats.combatPower - currentStats.combatPower
+
   return (
-    <Dialog title={EQUIPMENT_SLOTS.find((s) => s.id === slot)!.label} close={close}>
-      <div className="row">
-        <HeroSprite level={progress.level} equippedGear={preview.equippedGear} size={108} />
+    <div className={`tooltip-card rarity-${item.rarity}`}>
+      <div className="tooltip-head">
+        <div className={`tooltip-icon rarity-${item.rarity}`}>
+          <ItemSprite itemId={item.id} size={36} />
+        </div>
         <div>
-          <h3 className={item.rarity}>{item.name}</h3>
-          <small>
-            {item.rarity} · {equipped ? 'Equipped' : 'Preview'}
+          <strong className={`tooltip-name ${item.rarity}`}>{item.name}</strong>
+          <small className="tooltip-meta">
+            {item.rarity} · {getSlotLabel(item.slot)}
+            {equipped ? ' · Equipped' : unlocked ? '' : ' · Locked'}
           </small>
-          <p>{item.description}</p>
         </div>
       </div>
-      <p>
-        {Object.entries(item.stats)
-          .map(([stat, value]) => '+' + value + ' ' + stat.toUpperCase())
-          .join(' · ')}
-      </p>
-      {!equipped && equippedItem && (
-        <small>
-          Currently equipped: {equippedItem.name} ·{' '}
-          {Object.entries(equippedItem.stats)
-            .map(([stat, value]) => '+' + value + ' ' + stat.toUpperCase())
-            .join(' · ')}
-        </small>
+
+      <ul className="tooltip-stats">
+        {statRows.map((row) => (
+          <li key={row.key}>
+            <span className="good">+{row.value}</span> {row.label}
+          </li>
+        ))}
+      </ul>
+
+      {!equipped && (
+        <div className={`tooltip-diff ${powerDiff >= 0 ? 'good' : 'bad'}`}>
+          {powerDiff >= 0 ? '+' : ''}
+          {powerDiff} combat power if equipped
+        </div>
       )}
-      {locked ? (
-        <p className="gold">Unlock: {track.nodes.find((n) => n.id === item.unlockNodeId)?.title}</p>
+
+      <p className="tooltip-desc">{item.description}</p>
+
+      {!unlocked && unlockQuest ? (
+        <p className="tooltip-foot gold">Unlock: {unlockQuest}</p>
       ) : (
-        <>
-          {!equipped && (
-            <p className={diff < 0 ? 'bad' : 'good'}>
-              Power change: {diff >= 0 ? '+' : ''}
-              {diff}
-            </p>
-          )}
+        <p className="tooltip-foot muted">
+          {context === 'equipped'
+            ? 'Click slot to inspect or unequip'
+            : equipped
+              ? 'Currently equipped'
+              : 'Click to equip'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function SelectedItemBar({
+  item,
+  save,
+  level,
+  stats,
+  onAction,
+}: {
+  item: EquipmentItem
+  save: PlayerSaveState
+  level: number
+  stats: CharacterSheetStats
+  onAction: () => void
+}) {
+  const unlocked = isItemUnlocked(item, save)
+  const equipped = save.equippedGear[item.slot] === item.id
+  const statRows = formatItemStats(item)
+  const unlockQuest = getUnlockQuestTitle(item)
+  const diff = !equipped
+    ? computeCharacterStats(equipItemInSlot(save, item.slot, item.id), level).combatPower -
+      stats.combatPower
+    : 0
+
+  return (
+    <div className={`selected-bar rarity-${item.rarity}`} data-testid="selected-item-bar">
+      <div className="row selected-info">
+        <div className={`tooltip-icon rarity-${item.rarity}`}>
+          <ItemSprite itemId={item.id} size={42} />
+        </div>
+        <div>
+          <div className="row wrap selected-title-row">
+            <strong className={item.rarity}>{item.name}</strong>
+            <small>
+              {item.rarity} · {getSlotLabel(item.slot)}
+            </small>
+          </div>
+          <div className="selected-stats">
+            {statRows.map((row) => (
+              <span key={row.key} className="stat-pill">
+                +{row.value} {row.key.toUpperCase()}
+              </span>
+            ))}
+            {!equipped && unlocked && diff !== 0 && (
+              <span className={`stat-pill ${diff > 0 ? 'good' : 'bad'}`}>
+                {diff > 0 ? '+' : ''}
+                {diff} power
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="selected-action">
+        {!unlocked ? (
+          <small className="gold">Unlock: {unlockQuest}</small>
+        ) : (
           <button
-            className="primary"
-            onClick={() => {
-              update(equipped ? equipItemInSlot(save, slot, null) : preview)
-              play('loot')
-              close()
-            }}
+            type="button"
+            className={equipped ? 'secondary' : 'primary'}
+            onClick={onAction}
           >
             {equipped ? 'Unequip' : 'Equip item'}
           </button>
-        </>
-      )}
-      {items.map((i) => (
-        <button key={i.id} className="secondary" aria-pressed={i === item} onClick={() => select(i)}>
-          {i.name}
-        </button>
-      ))}
-    </Dialog>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -241,12 +593,14 @@ function Inventory() {
     if (!reward) return
     update(nextSave)
     play('loot')
-    setNotice(`+${reward.gems} Gems · +${reward.xpPotions} XP potion · +${reward.hintScrolls} hint scroll(s)`)
+    setNotice(
+      `+${reward.gems} Gems · +${reward.xpPotions} XP potion · +${reward.hintScrolls} hint scroll(s)`,
+    )
   }
   return (
     <div className="stack">
       <div>
-        <p className="eyebrow">Bag & supplies</p>
+        <p className="eyebrow">Bag &amp; supplies</p>
         <h1>Inventory</h1>
       </div>
       <div className="panel pad stack">
@@ -288,13 +642,15 @@ function Inventory() {
       <div className="panel pad stack">
         <h2>Hint scrolls · {save.inventory.hintScrolls}</h2>
         <p>
-          Opening a boss hint automatically spends one scroll to protect your grade. Regular hints are free.
+          Opening a boss hint automatically spends one scroll to protect your grade. Regular hints are
+          free.
         </p>
       </div>
       <div className="panel pad stack">
         <h2>Frost shields · {save.streakShields}</h2>
         <p>
-          Finish a quest or replay daily. A shield automatically protects a single missed day when you return.
+          Finish a quest or replay daily. A shield automatically protects a single missed day when you
+          return.
         </p>
         <button
           className="secondary"
@@ -355,7 +711,8 @@ function Settings() {
       {confirm && (
         <Dialog title="Reset all progress?" close={() => setConfirm(false)}>
           <p>
-            This permanently deletes your hero, completed quests, code drafts and rewards from this browser.
+            This permanently deletes your hero, completed quests, code drafts and rewards from this
+            browser.
           </p>
           <button className="secondary" onClick={() => setConfirm(false)}>
             Keep playing
