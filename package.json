@@ -11,7 +11,15 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "mcp:typecheck": "tsc --noEmit -p tsconfig.mcp.json",
+    "mcp:build:widget": "vite build --config vite.mcp-widget.config.ts",
+    "mcp:build:server": "vite build --config vite.mcp-server.config.ts",
+    "mcp:build": "npm run mcp:build:widget && npm run mcp:build:server",
+    "mcp:stdio": "node dist-mcp/server.mjs",
+    "mcp:http": "node dist-mcp/server.mjs --http",
+    "mcp:test": "vitest run --config vitest.mcp.config.ts",
+    "mcp:e2e": "playwright test --config playwright.mcp.config.ts"
   },
   "dependencies": {
     "@babel/parser": "^7.29.21",
@@ -26,12 +34,15 @@
     "@fontsource/figtree": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/silkscreen": "^5.3.1",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@supabase/supabase-js": "2.120.1",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -41,8 +52,10 @@
     "@vitejs/plugin-react": "^6.3.0",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.94.0",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   }
 }
