@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "targets": [
+    "src/components/CharacterPage.tsx",
+    "src/components/PlayerHud.tsx",
+    "src/components/ItemSprites.tsx",
+    "src/index.css"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/components/CharacterPage.tsx",
+      "file": "src/components/CharacterPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleSlotClick",
+      "line": 150,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter setHoveredItemId",
+      "line": 151,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseLeave setHoveredItemId",
+      "line": 152,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus setHoveredItemId",
+      "line": 153,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setHoveredItemId",
+      "line": 154,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick showVictory",
+      "line": 201,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 205,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTab",
+      "line": 307,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setFilterSlot",
+      "line": 328,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setFilterSlot",
+      "line": 338,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onAction handleEquipOrUnequip",
+      "line": 353,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick handleBagTileClick",
+      "line": 372,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter setHoveredItemId",
+      "line": 373,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseLeave setHoveredItemId",
+      "line": 374,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus setHoveredItemId",
+      "line": 375,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setHoveredItemId",
+      "line": 376,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onAction",
+      "line": 597,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick open",
+      "line": 634,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick update",
+      "line": 653,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick update",
+      "line": 675,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit e.preventDefault",
+      "line": 696,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setName",
+      "line": 710,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleSound",
+      "line": 722,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setConfirm",
+      "line": 733,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setConfirm",
+      "line": 742,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick const",
+      "line": 747,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "equip-slot-",
+      "line": 149,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "slot-tooltip-",
+      "line": 170,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "character-page",
+      "line": 192,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "char-hp",
+      "line": 238,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "char-mp",
+      "line": 253,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "gear-bag-grid",
+      "line": 358,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "bag-item-",
+      "line": 368,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "item-tooltip-",
+      "line": 399,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "selected-item-bar",
+      "line": 562,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "open-chest-btn",
+      "line": 634,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "chest-reward-toast",
+      "line": 641,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "hero-name",
+      "line": 706,
+      "file": "src/components/CharacterPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/PlayerHud.tsx",
+      "file": "src/components/PlayerHud.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 92,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 127,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/rooms",
+      "line": 142,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/character",
+      "line": 156,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 210,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/character",
+      "line": 225,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/inventory",
+      "line": 244,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 73,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 95,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMini",
+      "line": 111,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 128,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 143,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 157,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 213,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 228,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 247,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleSound",
+      "line": 262,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "nav-",
+      "line": 69,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-level",
+      "line": 168,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-sync",
+      "line": 173,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-rank",
+      "line": 181,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-hp",
+      "line": 190,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-mp",
+      "line": 197,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-xp",
+      "line": 203,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-streak",
+      "line": 239,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-gems",
+      "line": 255,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ItemSprites.tsx",
+      "file": "src/components/ItemSprites.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/index.css",
+      "file": "src/index.css",
+      "line": 1
+    }
+  ]
+}

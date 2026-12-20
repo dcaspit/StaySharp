@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import type { FocusEvent, MouseEvent } from 'react'
 import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
 import { CAMPAIGN_TRACK as track, getAllBadges } from '../data/dungeons'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
@@ -39,6 +40,66 @@ const ATTRIBUTES = [
 ] as const
 
 const TABS = ['Gear', 'Attributes', 'Badges', 'Ranks'] as const
+
+const TOOLTIP_GAP = 10
+const VIEWPORT_MARGIN = 8
+
+function measure(tip: HTMLElement) {
+  tip.style.display = 'block'
+  const size = { width: tip.offsetWidth, height: tip.offsetHeight }
+  tip.style.display = ''
+  return size
+}
+
+/**
+ * Keep a gear tooltip inside the viewport: shift it sideways, prefer above, then below,
+ * then a compact card, and as a last resort clamp it over the tile (it ignores the pointer).
+ */
+function placeTooltip(wrap: HTMLElement) {
+  const tip = wrap.querySelector<HTMLElement>('.item-tooltip')
+  if (!tip) return
+  delete tip.dataset.dismissed
+  delete tip.dataset.compact
+  let { width, height } = measure(tip)
+  if (!width) return
+
+  const tile = wrap.getBoundingClientRect()
+  const left = Math.min(
+    Math.max(tile.left + tile.width / 2 - width / 2, VIEWPORT_MARGIN),
+    window.innerWidth - VIEWPORT_MARGIN - width,
+  )
+  tip.style.setProperty('--tip-left', `${Math.round(left - tile.left)}px`)
+
+  const nav = document.querySelector('.shell nav')?.getBoundingClientRect()
+  const topEdge = VIEWPORT_MARGIN
+  const bottomEdge =
+    (nav && nav.top > window.innerHeight / 2 ? nav.top : window.innerHeight) - VIEWPORT_MARGIN
+  const fitsAbove = () => tile.top - TOOLTIP_GAP - height >= topEdge
+  const fitsBelow = () => tile.bottom + TOOLTIP_GAP + height <= bottomEdge
+  if (!fitsAbove() && !fitsBelow()) {
+    tip.dataset.compact = 'true'
+    height = measure(tip).height
+  }
+  let top: number
+  if (fitsAbove()) top = tile.top - TOOLTIP_GAP - height
+  else if (fitsBelow()) top = tile.bottom + TOOLTIP_GAP
+  else top = Math.max(topEdge, Math.min(tile.top - TOOLTIP_GAP - height, bottomEdge - height))
+  tip.style.setProperty('--tip-top', `${Math.round(top - tile.top)}px`)
+  tip.dataset.placed = 'true'
+}
+
+const tooltipHandlers = {
+  onMouseEnter: (e: MouseEvent<HTMLElement>) => placeTooltip(e.currentTarget),
+  onFocus: (e: FocusEvent<HTMLElement>) => placeTooltip(e.currentTarget),
+}
+
+/** Escape hides whichever gear tooltip is showing, for hover and keyboard focus alike. */
+function dismissTooltipsOnEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  document
+    .querySelectorAll<HTMLElement>('.gear-tile-wrap:is(:hover, :focus-within) .item-tooltip')
+    .forEach((tip) => (tip.dataset.dismissed = 'true'))
+}
 
 function isItemUnlocked(item: EquipmentItem, save: PlayerSaveState): boolean {
   return item.unlockNodeId === null || save.completedNodeIds.includes(item.unlockNodeId)
@@ -81,6 +142,11 @@ export default function CharacterPage() {
     }
   }, [])
 
+  useEffect(() => {
+    window.addEventListener('keydown', dismissTooltipsOnEscape)
+    return () => window.removeEventListener('keydown', dismissTooltipsOnEscape)
+  }, [])
+
   if (route === 'settings') return <Settings />
   if (route === 'inventory') return <Inventory />
 
@@ -88,8 +154,13 @@ export default function CharacterPage() {
   const selectedItem = selectedItemId ? getEquipmentById(selectedItemId) : undefined
 
   // Live avatar & stat preview when hovering an unequipped item!
+  // Only unlocked gear can be equipped, so only unlocked gear previews a stat change.
   const previewItem =
-    hoveredItem && save.equippedGear[hoveredItem.slot] !== hoveredItem.id ? hoveredItem : undefined
+    hoveredItem &&
+    isItemUnlocked(hoveredItem, save) &&
+    save.equippedGear[hoveredItem.slot] !== hoveredItem.id
+      ? hoveredItem
+      : undefined
   const previewSave = previewItem
     ? equipItemInSlot(save, previewItem.slot, previewItem.id)
     : save
@@ -117,7 +188,9 @@ export default function CharacterPage() {
     setSelectedItemId((firstUnlocked ?? fallback)?.id ?? null)
   }
 
-  function handleBagTileClick(item: EquipmentItem) {
+  function handleBagTileClick(item: EquipmentItem, tile: HTMLElement) {
+    // Selecting can grow the details panel above the grid; keep the picked tile on screen.
+    requestAnimationFrame(() => tile.scrollIntoView({ block: 'nearest' }))
     const unlocked = isItemUnlocked(item, save)
     const equipped = save.equippedGear[item.slot] === item.id
     setSelectedItemId(item.id)
@@ -140,7 +213,7 @@ export default function CharacterPage() {
     const isActive = filterSlot === slot || (selectedItem?.slot === slot && Boolean(selectedItem))
 
     return (
-      <div className="gear-tile-wrap" key={slot}>
+      <div className="gear-tile-wrap" key={slot} {...tooltipHandlers}>
         <button
           type="button"
           className={`gear-tile paperdoll-tile ${item ? `rarity-${item.rarity}` : 'is-empty'} ${
@@ -318,7 +391,6 @@ export default function CharacterPage() {
               <h2>
                 Armory · {unlockedCount}/{EQUIPMENT_CATALOG.length}
               </h2>
-              <small>Hover any item to inspect stats · Click an item to equip</small>
             </div>
             <div className="slot-filters" role="group" aria-label="Filter by equipment slot">
               <button
@@ -344,7 +416,7 @@ export default function CharacterPage() {
           </div>
 
           {/* Selected Item Quick-Action Bar (Mobile-friendly & supports Equip / Unequip) */}
-          {selectedItem && (
+          {selectedItem ? (
             <SelectedItemBar
               item={selectedItem}
               save={save}
@@ -352,6 +424,10 @@ export default function CharacterPage() {
               stats={stats}
               onAction={() => handleEquipOrUnequip(selectedItem)}
             />
+          ) : (
+            <div className="selected-bar is-empty">
+              <p className="muted">Pick an item to see its stats. Unlocked gear equips when picked.</p>
+            </div>
           )}
 
           {/* Visual Item Tile Grid */}
@@ -362,14 +438,14 @@ export default function CharacterPage() {
               const selected = selectedItemId === item.id
 
               return (
-                <div className="gear-tile-wrap" key={item.id}>
+                <div className="gear-tile-wrap" key={item.id} {...tooltipHandlers}>
                   <button
                     type="button"
                     data-testid={'bag-item-' + item.id}
                     className={`gear-tile bag-tile rarity-${item.rarity} ${
                       unlocked ? 'is-unlocked' : 'is-locked'
                     } ${equipped ? 'is-equipped' : ''} ${selected ? 'is-selected' : ''}`}
-                    onClick={() => handleBagTileClick(item)}
+                    onClick={(e) => handleBagTileClick(item, e.currentTarget)}
                     onMouseEnter={() => setHoveredItemId(item.id)}
                     onMouseLeave={() => setHoveredItemId((curr) => (curr === item.id ? null : curr))}
                     onFocus={() => setHoveredItemId(item.id)}
@@ -454,9 +530,14 @@ export default function CharacterPage() {
       {tab === 'Ranks' && (
         <div className="panel pad stack">
           {RANKS.map((r) => (
-            <div className={'between ' + (p.level === r.level ? 'gold' : '')} key={r.level}>
+            <div
+              className={'between ' + (p.level === r.level ? 'gold rank-current' : '')}
+              key={r.level}
+              aria-current={p.level === r.level ? 'step' : undefined}
+            >
               <span>
                 {r.level}. {r.title}
+                {p.level === r.level && <b className="rank-badge">Current</b>}
               </span>
               <strong>{r.minXp} XP</strong>
             </div>
@@ -512,12 +593,15 @@ function ItemTooltipCard({
         ))}
       </ul>
 
-      {!equipped && (
-        <div className={`tooltip-diff ${powerDiff >= 0 ? 'good' : 'bad'}`}>
-          {powerDiff >= 0 ? '+' : ''}
-          {powerDiff} combat power if equipped
-        </div>
-      )}
+      {!equipped &&
+        (unlocked ? (
+          <div className={`tooltip-diff ${powerDiff >= 0 ? 'good' : 'bad'}`}>
+            {powerDiff >= 0 ? '+' : ''}
+            {powerDiff} combat power if equipped
+          </div>
+        ) : (
+          <div className="tooltip-diff muted">Unlock to compare power</div>
+        ))}
 
       <p className="tooltip-desc">{item.description}</p>
 

@@ -621,6 +621,13 @@ dialog::backdrop {
 .identity > span {
   min-width: 0;
 }
+.hud-inner > .identity {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.hud-actions {
+  flex: none;
+}
 .identity > svg {
   border: 1px solid #564e82;
   background: linear-gradient(140deg, #494577, #292747);
@@ -628,7 +635,12 @@ dialog::backdrop {
 }
 .identity strong {
   font: 600 19px var(--display);
-  overflow-wrap: anywhere;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 .identity small {
   font: 400 13px Silkscreen;
@@ -1119,6 +1131,7 @@ dialog::backdrop {
   font-size: 15px;
   font-weight: 600;
   color: var(--gold);
+  white-space: nowrap;
 }
 .power-pill svg {
   width: 15px;
@@ -1215,8 +1228,7 @@ dialog::backdrop {
   box-shadow: inset 0 2px 8px #060814b3;
 }
 .slot-ghost {
-  color: #566086;
-  opacity: 0.65;
+  color: #717aa3;
 }
 .gear-tile.rarity-common {
   --rarity-border: #48c99699;
@@ -1244,9 +1256,10 @@ dialog::backdrop {
   --rarity-glow: transparent;
   background: #111524;
 }
+/* Locked gear stays dim but keeps a readable pixel outline (3:1 or better). */
 .gear-tile.is-locked svg.pixel-crisp {
-  filter: grayscale(1) brightness(0.45);
-  opacity: 0.72;
+  filter: grayscale(1) brightness(0.55) drop-shadow(1px 0 0 #7d86ab) drop-shadow(-1px 0 0 #7d86ab)
+    drop-shadow(0 1px 0 #7d86ab) drop-shadow(0 -1px 0 #7d86ab);
 }
 .tile-pip {
   position: absolute;
@@ -1280,51 +1293,29 @@ dialog::backdrop {
   height: 11px;
 }
 /* Floating RPG hover/focus tooltip */
+/* Hidden tooltips take no space; placeTooltip() in CharacterPage keeps a shown one on screen. */
 .item-tooltip {
   position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  translate: -50% 6px;
+  bottom: calc(100% + 10px);
+  left: var(--tip-left, calc(50% - 132px));
   width: 264px;
+  max-width: calc(100vw - 16px);
   z-index: 40;
-  opacity: 0;
-  visibility: hidden;
+  display: none;
   pointer-events: none;
-  transition:
-    opacity 0.14s ease,
-    translate 0.14s ease,
-    visibility 0.14s ease;
+}
+.item-tooltip[data-placed] {
+  bottom: auto;
+  top: var(--tip-top);
+}
+.item-tooltip[data-compact] :is(.tooltip-desc, .tooltip-foot.muted) {
+  display: none;
 }
 .gear-tile-wrap:is(:hover, :focus-within) {
   z-index: 35;
 }
-.gear-tile-wrap:is(:hover, :focus-within) .item-tooltip {
-  opacity: 1;
-  visibility: visible;
-  translate: -50% 0;
-}
-.paperdoll-col:first-child .item-tooltip {
-  left: 0;
-  translate: 0 6px;
-}
-.paperdoll-col:first-child .gear-tile-wrap:is(:hover, :focus-within) .item-tooltip {
-  translate: 0 0;
-}
-.paperdoll-col:last-child .item-tooltip {
-  left: auto;
-  right: 0;
-  translate: 0 6px;
-}
-.paperdoll-col:last-child .gear-tile-wrap:is(:hover, :focus-within) .item-tooltip {
-  translate: 0 0;
-}
-.paperdoll-col .gear-tile-wrap:first-child .item-tooltip {
-  bottom: auto;
-  top: calc(100% + 10px);
-  translate: 0 -6px;
-}
-.paperdoll-col .gear-tile-wrap:first-child:is(:hover, :focus-within) .item-tooltip {
-  translate: 0 0;
+.gear-tile-wrap:is(:hover, :focus-within) .item-tooltip:not([data-dismissed]) {
+  display: block;
 }
 .tooltip-card,
 .tooltip-empty {
@@ -1440,12 +1431,21 @@ dialog::backdrop {
   border: 1px solid var(--edge);
   color: var(--muted);
 }
+@media (pointer: coarse) {
+  .filter-pill {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 .filter-pill[aria-pressed='true'] {
   background: #2b274b;
   border-color: var(--violet);
   color: #fff;
 }
 .selected-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1455,6 +1455,22 @@ dialog::backdrop {
   border-radius: 13px;
   background: #12172a;
   border: 1.5px solid var(--edge);
+}
+.selected-bar.is-empty {
+  position: static;
+  border-style: dashed;
+  min-height: 60px;
+}
+.gear-tile {
+  scroll-margin-block: 140px 16px;
+}
+.rank-badge {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #3a2e14;
+  border: 1px solid #7c6836;
+  font-size: 12px;
 }
 .selected-bar.rarity-common {
   border-color: #48c99677;
@@ -1499,8 +1515,9 @@ dialog::backdrop {
   gap: 12px;
 }
 @media (hover: none) {
+  /* Touch uses the selected-item panel instead of hover tooltips. */
   .item-tooltip {
-    display: none;
+    display: none !important;
   }
 }
 @media (max-width: 800px) {
@@ -1508,8 +1525,23 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
   .paperdoll-stage {
-    grid-template-columns: auto minmax(120px, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 10px;
+    width: 100%;
+    max-width: 440px;
+    margin-inline: auto;
+  }
+  .gear-tile {
+    scroll-margin-block: 240px calc(96px + env(safe-area-inset-bottom));
+  }
+  .hero-sheet .vitals-large {
+    gap: 12px;
+  }
+  .avatar > svg {
+    width: min(132px, 100%);
+  }
+  .avatar:before {
+    width: min(128px, 100%);
   }
   .gear-tile {
     width: 60px;
@@ -1519,6 +1551,8 @@ dialog::backdrop {
     width: 64px;
     height: 64px;
   }
+}
+@media (max-width: 359px) {
   .attr-strip {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1536,8 +1570,8 @@ dialog::backdrop {
   position: absolute;
   top: 0;
   border-radius: 50%;
-  width: 150px;
-  height: 150px;
+  width: min(150px, 100%);
+  aspect-ratio: 1;
   border: 3px dashed #af89ff70;
   box-shadow:
     0 0 0 9px #bb8bfc1f,
@@ -1545,7 +1579,9 @@ dialog::backdrop {
     0 0 32px #a876ff40;
   animation: spin 50s linear infinite;
 }
-.avatar svg {
+.avatar > svg {
+  width: min(156px, 100%);
+  height: auto;
   animation: float 3s infinite;
   filter: drop-shadow(0 6px 0 #171630);
 }
@@ -1861,7 +1897,17 @@ dialog::backdrop {
     padding: 20px;
   }
   .hero .vitals-large {
+    gap: 8px;
+  }
+  .hero-sheet {
+    padding: 16px;
+  }
+  .paperdoll-col {
     gap: 10px;
+  }
+  .paperdoll-tile {
+    width: 56px;
+    height: 56px;
   }
 }
 @media (max-width: 630px) {
@@ -1975,6 +2021,7 @@ dialog::backdrop {
   .char-tabs button {
     font-size: 13px;
     padding-inline: 6px;
+    min-width: 44px;
   }
   dialog {
     margin: auto auto 0;
@@ -1987,6 +2034,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 374px) {
+  .paperdoll-stage {
+    gap: 6px;
+  }
+  .paperdoll-tile {
+    width: 52px;
+    height: 52px;
+  }
   .enemy-tile,
   .rank,
   .playing .hud-actions > span {
