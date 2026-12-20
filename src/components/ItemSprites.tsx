@@ -558,6 +558,29 @@ export function ItemSprite({
   }
 }
 
+const pixels = (points: [number, number][], fill: string) =>
+  points.map(([x, y]) => (
+    <rect key={`${fill}-${x}-${y}`} x={x} y={y} width="1" height="1" fill={fill} />
+  ))
+
+/** Crossed pixel swords: the combat power mark on the character sheet. */
+export function PowerSprite({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" className="pixel-crisp" aria-hidden="true">
+      {pixels(
+        [
+          [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
+          [10, 1], [9, 2], [8, 3], [7, 4], [6, 5], [4, 6], [5, 5],
+        ],
+        '#e7ecff',
+      )}
+      {pixels([[8, 6], [6, 8], [3, 6], [5, 8], [4, 7], [7, 7]], '#ffcb60')}
+      {pixels([[8, 8], [9, 9], [3, 8], [2, 9]], '#b8651b')}
+      {pixels([[10, 10], [1, 10]], '#ffe79c')}
+    </svg>
+  )
+}
+
 /**
  * Subtle pixel silhouette displayed when an equipment slot is empty.
  */

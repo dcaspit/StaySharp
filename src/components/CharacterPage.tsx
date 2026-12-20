@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FocusEvent, MouseEvent } from 'react'
-import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
-import { CAMPAIGN_TRACK as track, getAllBadges } from '../data/dungeons'
+import { FlaskConical, Gem, Lock, PackageOpen, Trophy } from 'lucide-react'
+import { CAMPAIGN_TRACK as track, DUNGEONS, ROOM_META } from '../data/dungeons'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
 import { ACCOUNT_EVENT } from '../engine/account'
 import { CLOUD_EVENT } from '../engine/cloudAuth'
@@ -13,7 +13,7 @@ import { createInitialSaveState } from '../engine/storage'
 import type { CharacterSheetStats, EquipmentItem, EquipmentSlot, PlayerSaveState } from '../types/rpg'
 import { useGame } from '../game'
 import { Dialog, Meter } from './UI'
-import { EmptySlotSprite, ItemSprite } from './ItemSprites'
+import { EmptySlotSprite, ItemSprite, PowerSprite } from './ItemSprites'
 import { BadgeIcon, HeroSprite } from './Sprites'
 
 const CloudAccountPanel = lazy(() =>
@@ -290,7 +290,7 @@ export default function CharacterPage() {
           <div className="avatar">
             <HeroSprite size={156} level={p.level} equippedGear={previewSave.equippedGear} />
             <div className="power-pill">
-              <Sparkles />
+              <PowerSprite size={16} />
               <span>{previewStats.combatPower} power</span>
               {previewItem && powerDelta !== 0 && (
                 <em className={powerDelta > 0 ? 'good' : 'bad'}>
@@ -514,16 +514,48 @@ export default function CharacterPage() {
       )}
 
       {tab === 'Badges' && (
-        <div className="slots">
-          {getAllBadges().map((b) => (
-            <div className="panel pad" key={b.id}>
-              <BadgeIcon icon={b.icon} className={b.rarity} />
-              <div>
-                <strong>{b.name}</strong>
-                <small>{save.earnedBadgeIds.includes(b.id) ? b.description : 'Not yet earned'}</small>
-              </div>
-            </div>
-          ))}
+        <div className="badge-book">
+          <p className="muted">
+            {save.earnedBadgeIds.length} of {ROOM_META.length} badges earned. Clear a room to earn its
+            badge.
+          </p>
+          {DUNGEONS.map((dungeon) => {
+            const rooms = ROOM_META.filter((room) => room.dungeonIndex === dungeon.index)
+            const earnedCount = rooms.filter((room) =>
+              save.earnedBadgeIds.includes(room.badgeReward.id),
+            ).length
+            return (
+              <section className="badge-group" key={dungeon.id} aria-labelledby={'badges-' + dungeon.id}>
+                <h2 id={'badges-' + dungeon.id}>
+                  {dungeon.index}. {dungeon.name}
+                  <small>
+                    {earnedCount}/{rooms.length}
+                  </small>
+                </h2>
+                <ul className="badge-list">
+                  {rooms.map((room) => {
+                    const badge = room.badgeReward
+                    const earned = save.earnedBadgeIds.includes(badge.id)
+                    return (
+                      <li className={'badge-row ' + (earned ? 'is-earned' : 'is-locked')} key={badge.id}>
+                        <BadgeIcon icon={badge.icon} className={earned ? badge.rarity : ''} />
+                        <div>
+                          <strong>{badge.name}</strong>
+                          <small>{earned ? `Earned in ${room.title}` : `Clear ${room.title}`}</small>
+                        </div>
+                        {!earned && (
+                          <>
+                            <Lock className="badge-lock" aria-hidden="true" />
+                            <span className="sr-only">Not earned yet</span>
+                          </>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })}
         </div>
       )}
 
