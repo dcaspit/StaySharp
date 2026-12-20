@@ -95,7 +95,68 @@
 }
 .world.biome-world:not(.list) .node,
 .world.biome-world:not(.list) .marker {
+  --size: 44px;
   z-index: 2;
+  width: 44px;
+  height: 44px;
+}
+.world.biome-world:not(.list) .node {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-radius: 50%;
+}
+.world.biome-world:not(.list) .pin {
+  width: 28px;
+  height: 28px;
+  border-width: 2px;
+  background: color-mix(in srgb, #191f37 82%, transparent);
+  box-shadow:
+    0 0 0 1px #0d101dcc,
+    0 2px 5px #100c2c66;
+  scale: 1;
+}
+.world.biome-world:not(.list) .pin svg {
+  width: 54%;
+  height: 54%;
+  stroke-width: 2.4;
+}
+.world.biome-world:not(.list) .boss .pin {
+  width: 30px;
+  height: 30px;
+  scale: 1;
+  background: color-mix(in srgb, #441c43 84%, transparent);
+}
+.world.biome-world:not(.list) .node.Current .pin {
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(#ffe79c, #ffb22e);
+  color: #492515;
+  border-color: #fff2bf;
+  box-shadow:
+    0 0 0 2px #b8651b,
+    0 0 0 4px #ffdc744d,
+    0 0 10px 2px #ffaf3955;
+}
+.world.biome-world:not(.list) .node.Completed .pin {
+  background: color-mix(in srgb, #097463 88%, transparent);
+  border-color: #7bffcc;
+  color: white;
+}
+.world.biome-world:not(.list) .node.Full-Edition .pin {
+  background: color-mix(in srgb, #2a2118 84%, transparent);
+  border-color: #ffcb60;
+  color: #ffcb60;
+}
+.world.biome-world:not(.list) .node:hover .pin,
+.world.biome-world:not(.list) .node:focus-visible .pin {
+  scale: 1.08;
+}
+.world.biome-world:not(.list) .marker svg {
+  width: 118%;
+}
+.world.biome-world:not(.list) .map-tip {
+  top: 108%;
 }
 .biome-stage[data-dir='next'] {
   animation: biome-slide-next 0.38s ease;
@@ -124,10 +185,13 @@
   }
 }
 .biome-world .trail path {
-  stroke: #25193d77;
+  stroke: #120e22aa;
+  stroke-width: 3.5;
 }
 .biome-world .trail path + path {
   stroke: #ffedb5;
+  stroke-width: 2;
+  stroke-dasharray: 0.8 6.5;
 }
 .map-travel {
   display: grid;
@@ -288,6 +352,31 @@
   .world.biome-world:not(.list) .journey {
     aspect-ratio: 4 / 3;
     min-height: 0;
+  }
+  .world.biome-world:not(.list) .pin,
+  .world.biome-world:not(.list) .boss .pin,
+  .world.biome-world:not(.list) .node.Current .pin {
+    scale: 1;
+  }
+  .world.biome-world:not(.list) .pin {
+    width: 22px;
+    height: 22px;
+    border-width: 1.5px;
+  }
+  .world.biome-world:not(.list) .boss .pin,
+  .world.biome-world:not(.list) .node.Current .pin {
+    width: 24px;
+    height: 24px;
+  }
+  .world.biome-world:not(.list) .marker svg {
+    width: 92%;
+  }
+  .biome-world .trail path {
+    stroke-width: 3;
+  }
+  .biome-world .trail path + path {
+    stroke-width: 1.75;
+    stroke-dasharray: 0.7 5.5;
   }
   .map-travel {
     padding: 6px 10px 0;
