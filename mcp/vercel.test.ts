@@ -1,11 +1,18 @@
+import { execFileSync } from 'node:child_process'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { resolve } from 'node:path'
 import { RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { describe, expect, it } from 'vitest'
-import { DELETE, GET, OPTIONS, POST } from '../api/mcp.ts'
 import { ROOM_SOLUTIONS } from '../src/data/dungeons/solutions.ts'
 import { MCP_SERVER_NAME, MINIGAME_RESOURCE_URI } from './server.ts'
+import {
+  handleVercelDelete as DELETE,
+  handleVercelGet as GET,
+  handleVercelOptions as OPTIONS,
+  handleVercelPost as POST,
+} from './webHandler.ts'
 
 async function postJsonRpc(body: unknown, extraHeaders?: Record<string, string>) {
   const req = new Request('https://stay-sharp-one.vercel.app/api/mcp', {
@@ -220,5 +227,58 @@ describe('Vercel /api/mcp stateless Streamable HTTP handler', () => {
       await client.close().catch(() => {})
       await adapter.close()
     }
+  })
+
+  it('loads and executes api/mcp.js directly in native Node.js ESM without a bundler', () => {
+    const apiEntry = resolve(import.meta.dirname, '../api/mcp.js')
+    const script = `
+      import { GET, OPTIONS, POST, DELETE } from ${JSON.stringify(apiEntry)};
+      const opt = OPTIONS();
+      const get = GET(new Request('https://stay-sharp-one.vercel.app/api/mcp'));
+      const info = await get.json();
+      const del = DELETE();
+      const init = await POST(new Request('https://stay-sharp-one.vercel.app/api/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'resources/read',
+          params: { uri: ${JSON.stringify(MINIGAME_RESOURCE_URI)} },
+        }),
+      }));
+      const read = await init.json();
+      const html = read.result.contents[0].text;
+      console.log(JSON.stringify({
+        optStatus: opt.status,
+        getStatus: get.status,
+        delStatus: del.status,
+        rooms: info.rooms,
+        readStatus: init.status,
+        hasStyle: html.includes('<style'),
+      }));
+    `
+    const stdout = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+    })
+    const result = JSON.parse(stdout.trim()) as {
+      optStatus: number
+      getStatus: number
+      delStatus: number
+      rooms: number
+      readStatus: number
+      hasStyle: boolean
+    }
+    expect(result).toEqual({
+      optStatus: 204,
+      getStatus: 200,
+      delStatus: 405,
+      rooms: 21,
+      readStatus: 200,
+      hasStyle: true,
+    })
   })
 })

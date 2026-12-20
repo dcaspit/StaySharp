@@ -555,6 +555,14 @@ function parseCliArgs(argv: string[]) {
   return { mode, port, host }
 }
 
+export {
+  MCP_CORS_HEADERS,
+  handleVercelDelete,
+  handleVercelGet,
+  handleVercelOptions,
+  handleVercelPost,
+} from './webHandler.ts'
+
 const isEntrypoint = (() => {
   const entry = process.argv[1]
   if (!entry) return false

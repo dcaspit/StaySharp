@@ -1,11 +1,11 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { getFreeRooms } from '../mcp/rooms.ts'
+import { getFreeRooms } from './rooms.ts'
 import {
   MCP_SERVER_NAME,
   MCP_SERVER_VERSION,
   createStaySharpMcpServer,
   type StaySharpServerOptions,
-} from '../mcp/server.ts'
+} from './server.ts'
 
 export const MCP_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -51,17 +51,15 @@ function jsonRpcErrorResponse(
   )
 }
 
-export function OPTIONS(): Response {
+export function handleVercelOptions(): Response {
   return new Response(null, {
     status: 204,
     headers: MCP_CORS_HEADERS,
   })
 }
 
-export function GET(request: Request): Response {
+export function handleVercelGet(request: Request): Response {
   const accept = request.headers.get('accept') ?? ''
-  // Stateless MCP Streamable HTTP servers that do not expose a standalone GET SSE stream
-  // return 405 Method Not Allowed when a client requests text/event-stream.
   if (accept.includes('text/event-stream')) {
     return jsonRpcErrorResponse(
       405,
@@ -92,7 +90,7 @@ export function GET(request: Request): Response {
   )
 }
 
-export function DELETE(): Response {
+export function handleVercelDelete(): Response {
   return jsonRpcErrorResponse(
     405,
     -32000,
@@ -101,7 +99,7 @@ export function DELETE(): Response {
   )
 }
 
-export async function handleMcpPost(
+export async function handleVercelPost(
   request: Request,
   options?: StaySharpServerOptions,
 ): Promise<Response> {
@@ -122,8 +120,4 @@ export async function handleMcpPost(
     await transport.close().catch(() => {})
     await server.close().catch(() => {})
   }
-}
-
-export async function POST(request: Request): Promise<Response> {
-  return handleMcpPost(request)
 }
