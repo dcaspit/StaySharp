@@ -713,14 +713,12 @@ function Settings() {
           Save name
         </button>
       </form>
-      {isSupabaseConfigured() && (
-        <div className="panel pad stack">
-          <h2>Cloud account</h2>
-          <Suspense fallback={<p role="status">Loading account…</p>}>
-            <CloudAccountPanel compact />
-          </Suspense>
-        </div>
-      )}
+      <div className="panel pad stack">
+        <h2>{isSupabaseConfigured() ? 'Cloud account' : 'Local account'}</h2>
+        <Suspense fallback={<p role="status">Loading account…</p>}>
+          <CloudAccountPanel compact />
+        </Suspense>
+      </div>
       <button className="secondary" aria-pressed={sound} onClick={toggleSound}>
         Sound effects: {sound ? 'on' : 'off'}
       </button>
