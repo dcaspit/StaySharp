@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Backpack, Flame, Gem, House, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
 import { ACCOUNT_EVENT } from '../engine/account'
-import { CLOUD_EVENT } from '../engine/cloudAuth'
+import { CLOUD_EVENT, getCloudUiState } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
 import { requiresFullEdition } from '../engine/entitlement'
 import { preference, remember, useGame, type Page } from '../game'
+import { syncLabel, syncTone } from './cloudStatus'
 import { HeroSprite } from './Sprites'
 import { Meter } from './UI'
 
@@ -19,10 +20,16 @@ export function PlayerHud() {
   const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
   const [handle, setHandle] = useState(() => currentDisplayHandle())
+  const [cloud, setCloud] = useState(getCloudUiState)
   const roomId = route.startsWith('room/') ? route.slice(5) : ''
   const quest = Boolean(roomId && !requiresFullEdition(roomId))
+  const saveStatus = syncLabel(cloud.sync, cloud.configured)
+  const saveTone = syncTone(cloud.sync, cloud.configured)
   useEffect(() => {
-    const sync = () => setHandle(currentDisplayHandle())
+    const sync = () => {
+      setHandle(currentDisplayHandle())
+      setCloud(getCloudUiState())
+    }
     window.addEventListener(ACCOUNT_EVENT, sync)
     window.addEventListener(CLOUD_EVENT, sync)
     return () => {
@@ -119,6 +126,16 @@ export function PlayerHud() {
                 <small className="gold" data-testid="hud-level">
                   LV.{p.level}
                 </small>
+                <span
+                  className="hud-sync"
+                  data-testid="hud-sync"
+                  data-sync={saveTone}
+                  title={saveStatus}
+                  aria-label={'Save status: ' + saveStatus}
+                >
+                  <i aria-hidden="true" />
+                  <span className="hud-sync-label">{saveStatus}</span>
+                </span>
                 <span className="rank" data-testid="hud-rank">
                   {p.rank.title}
                 </span>

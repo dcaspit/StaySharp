@@ -149,7 +149,10 @@ export async function ensureGuestSession(client?: CloudClient | null) {
       kind,
       userId: existing.data.session.user.id,
       sync: 'ready',
-      message: kind === 'guest' ? 'Playing as a guest. Link Google or GitHub to keep this save.' : 'Signed in.',
+      message:
+        kind === 'guest'
+          ? 'Playing as a guest. Link GitHub to keep rooms, XP, and gear synced across devices.'
+          : 'Signed in.',
     })
     return { ok: true as const, session: existing.data.session, localOnly: false as const }
   }
@@ -171,7 +174,7 @@ export async function ensureGuestSession(client?: CloudClient | null) {
     kind: 'guest',
     userId: anonymous.data.session.user.id,
     sync: 'ready',
-    message: 'Playing as a guest. Link Google or GitHub to keep this save.',
+    message: 'Playing as a guest. Link GitHub to keep rooms, XP, and gear synced across devices.',
   })
   return { ok: true as const, session: anonymous.data.session, localOnly: false as const }
 }
@@ -246,7 +249,7 @@ export async function updateProfileHandle(handleInput: string, client?: CloudCli
   const handle = normalizeHandle(handleInput)
   const supabase = client ?? (await getCloudClient())
   const userId = uiState.userId
-  if (!supabase || !userId) return { ok: false as const, error: 'Sign in as a guest or with Google/GitHub first.' }
+  if (!supabase || !userId) return { ok: false as const, error: 'Start a guest session or link GitHub before saving a handle.' }
 
   const saved = await supabase.from('profiles').upsert({ id: userId, handle }, { onConflict: 'id' })
   if (saved.error) {
