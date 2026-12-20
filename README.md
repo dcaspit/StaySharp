@@ -4,13 +4,13 @@ DevRealm is an old-school RPG developer game: a Steam desktop coding roguelite. 
 
 **Steam (planned):** Windows, macOS, and Linux. One-time purchase **$19.99**, with optional **$14.99** paid DLC expansions. The shared TypeScript / React / Vite codebase is meant to ship through **Tauri** or **Electron**, with storage and platform hooks kept portable so web and desktop share one codebase.
 
-**Free browser demo:** [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/) — the 7-room TypeScript Dungeon. Play it in the browser, share it, and wishlist the Steam release. This demo also feeds organic traffic and Steam Next Fest.
+**Free browser demo:** [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/) — Dungeons 1–3 (21 rooms). Play it in the browser, share it, and wishlist the Steam release. Dungeons 4–10 are visible on the campaign maps and unlock in DevRealm Full Edition. This demo also feeds organic traffic and Steam Next Fest.
 
 This repository currently ships that web demo. Steam packaging is the product target; the playable slice in `main` is the dungeon campaign below.
 
 ## Current playable slice: TypeScript Dungeon
 
-`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10-dungeon campaign map, lesson list, and replays. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
+`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10 connected biome maps, lesson list, and replays. Dungeons 1–3 (21 rooms) are free. Dungeons 4–10 can be explored as maps and open an honest Full Edition panel instead of a fake checkout. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
 
 The campaign has **70 rooms across 10 dungeons**. Dungeon 1, in order:
 
@@ -66,11 +66,13 @@ The first two rooms teach calls, string and number arguments, and ordering. Late
 | `src/engine/progression.ts` | XP, ranks, streaks, chests, boss grades |
 | `src/engine/characterStats.ts` | HP / MP / attributes from level and gear |
 | `src/engine/storage.ts` | Dungeon save (`devrealm.dungeon.ts.v1`) |
+| `src/engine/entitlement.ts` | Free Dungeons 1–3 vs Full Edition Dungeons 4–10 |
 | `src/engine/account.ts` | Optional local landing handle (`devrealm.account.v1`) |
+| `src/data/biomes.ts` | Ten connected biome maps |
 | `src/components/LandingPage.tsx` | Landing, live demo host, local handle |
 | `src/components/QuestArena.tsx` | Room play: worker run, playback, rewards |
 | `src/components/DungeonBoard.tsx` | Pixel board, hero, feedback |
-| `src/components/WorldMap.tsx` | Room map and list |
+| `src/components/WorldMap.tsx` | Connected biome maps and list |
 | `src/components/CharacterPage.tsx` | Character, inventory, settings |
 | `e2e/` | Playwright specs and reference solutions |
 | `scripts/check-bundle.mjs` | 150 kB gzip entry budget |

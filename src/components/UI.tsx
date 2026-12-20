@@ -10,11 +10,13 @@ export function Dialog({
   close,
   children,
   testId,
+  className,
 }: {
   title: string
   close: () => void
   children: ReactNode
   testId?: string
+  className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -27,6 +29,7 @@ export function Dialog({
       ref={ref}
       aria-label={title}
       data-testid={testId}
+      className={className}
       onCancel={close}
       onClick={(e) => {
         if (e.target === e.currentTarget) close()

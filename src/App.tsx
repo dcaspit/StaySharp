@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { PlayerHud } from './components/PlayerHud'
 import { CAMPAIGN_TRACK, getRoomMeta, loadRoom } from './data/dungeons'
 import { computeCharacterStats } from './engine/characterStats'
+import { requiresFullEdition } from './engine/entitlement'
 import { activeStreak, getPlayerProgress } from './engine/progression'
 import { loadSaveState, persistSaveState } from './engine/storage'
 import { GameContext, chime, preference, remember, type Route } from './game'
@@ -42,7 +43,8 @@ export function App() {
   const mounted = useRef(false)
   const roomId = route.startsWith('room/') ? route.slice(5) : ''
   const meta = roomId ? getRoomMeta(roomId) : undefined
-  const unlocked = Boolean(meta && progress.unlockedNodeIds.has(meta.id))
+  const paywalled = Boolean(meta && requiresFullEdition(meta.id))
+  const unlocked = Boolean(meta && progress.unlockedNodeIds.has(meta.id) && !paywalled)
   const [node, setNode] = useState<QuestNode>()
   const home = route === 'home'
 
@@ -104,6 +106,12 @@ export function App() {
       if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
       return
     }
+    if (paywalled && route.startsWith('room/')) {
+      document.title = 'Full Edition · DevRealm'
+      window.scrollTo(0, 0)
+      if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
+      return
+    }
     if ((!meta || !unlocked) && (route.startsWith('room/') || (route === 'path' && location.pathname !== '/rooms'))) {
       queueMicrotask(() => go('path', true))
       return
@@ -113,7 +121,7 @@ export function App() {
       ' · DevRealm'
     window.scrollTo(0, 0)
     if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
-  }, [route, meta, unlocked, go, home])
+  }, [route, meta, unlocked, go, home, paywalled])
   function toggleSound() {
     remember('sound', !sound)
     setSound(!sound)
@@ -158,7 +166,7 @@ export function App() {
                 ) : (
                   <p role="status">Loading {meta.title}…</p>
                 )
-              ) : route === 'path' ? (
+              ) : paywalled || route === 'path' ? (
                 <WorldMap />
               ) : (
                 <CharacterPage key={route} />

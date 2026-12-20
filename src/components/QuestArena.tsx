@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Check, Lightbulb, Terminal, Trophy } from 'lucide-react'
-import { CAMPAIGN_TRACK, getRoomMeta } from '../data/dungeons'
+import { getBiome } from '../data/biomes'
+import { CAMPAIGN_TRACK, dungeonIndexForRoom, getRoomMeta } from '../data/dungeons'
+import { requiresFullEdition } from '../engine/entitlement'
+import { focusDungeonMap } from '../engine/mapFocus'
 import { useGame } from '../game'
 import { applyNodeCompletion, calculateBossGrade } from '../engine/progression'
 import { spawn, type Frame } from '../engine/dungeon'
@@ -9,6 +12,9 @@ import { DungeonBoard } from './DungeonBoard'
 import { Dialog } from './UI'
 
 const CodeEditorPanel = lazy(() => import('./CodeEditorPanel'))
+const FullEditionPaywall = lazy(() =>
+  import('./FullEditionPaywall').then((mod) => ({ default: mod.FullEditionPaywall })),
+)
 const commands = [
   [
     'move("right", 4);',
@@ -33,6 +39,8 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   const [help, setHelp] = useState<'commands' | 'hint' | 'lesson'>()
   const [reward, setReward] = useState<ReturnType<typeof applyNodeCompletion>>()
   const [grade, setGrade] = useState('')
+  const [paywall, setPaywall] = useState(false)
+  const biome = getBiome(dungeonIndexForRoom(node.id))
   const worker = useRef<Worker | null>(null)
   const timeout = useRef(0)
   const board = useRef<HTMLDivElement>(null)
@@ -163,11 +171,11 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   }
   const next = getRoomMeta(CAMPAIGN_TRACK.nodes[node.order]?.id ?? '')
   return (
-    <div className="dungeon">
+    <div className="dungeon" data-biome={biome.id}>
       <div className="between room-title">
         <div>
           <p className="eyebrow">
-            TypeScript <span>/</span> Room {String(node.order).padStart(2, '0')} of{' '}
+            TypeScript <span>/</span> {biome.name} <span>/</span> Room {String(node.order).padStart(2, '0')} of{' '}
             {String(progress.totalNodes).padStart(2, '0')}
           </p>
           <h1>
@@ -199,6 +207,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
             reset={rewind}
             fast={fast}
             toggleSpeed={() => setFast(!fast)}
+            biome={biome.id}
           />
         </div>
         <div className="workspace-stack">
@@ -268,7 +277,10 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                   </button>
                 )}
                 {next ? (
-                  <button className={boss ? 'secondary' : 'primary'} onClick={() => go(`room/${next.id}`)}>
+                  <button
+                    className={boss ? 'secondary' : 'primary'}
+                    onClick={() => (requiresFullEdition(next.id) ? setPaywall(true) : go(`room/${next.id}`))}
+                  >
                     Next room <ArrowRight />
                   </button>
                 ) : (
@@ -315,6 +327,23 @@ export default function QuestArena({ node }: { node: QuestNode }) {
             </>
           )}
         </Dialog>
+      )}
+      {paywall && (
+        <Suspense fallback={<p role="status">Opening the Frontier Gate…</p>}>
+          <FullEditionPaywall
+            close={() => setPaywall(false)}
+            backToDungeon3={() => {
+              setPaywall(false)
+              focusDungeonMap(3)
+              go('path')
+            }}
+            exploreMaps={() => {
+              setPaywall(false)
+              focusDungeonMap(4)
+              go('path')
+            }}
+          />
+        </Suspense>
       )}
     </div>
   )
