@@ -8,7 +8,6 @@ import type {
   PlayerProgressSummary,
   PlayerSaveState,
   RankDefinition,
-  Track,
 } from '../types/rpg.ts'
 import { autoEquipNewLoot, computeCharacterStats } from './characterStats.ts'
 
@@ -69,6 +68,78 @@ export const RANKS: RankDefinition[] = [
     gearLabel: 'Crown of 60 FPS',
     badgeColor: '#f5b700',
   },
+  {
+    level: 8,
+    title: 'Schema Adept',
+    shortTitle: 'Schema Adept',
+    minXp: 1900,
+    gearLabel: 'Interface Circlet',
+    badgeColor: '#38bdf8',
+  },
+  {
+    level: 9,
+    title: 'Union Seer',
+    shortTitle: 'Union Seer',
+    minXp: 2800,
+    gearLabel: 'Forked Lens',
+    badgeColor: '#22c55e',
+  },
+  {
+    level: 10,
+    title: 'Pipeline Knight',
+    shortTitle: 'Pipe Knight',
+    minXp: 3800,
+    gearLabel: 'Hydra Chainblade',
+    badgeColor: '#a855f7',
+  },
+  {
+    level: 11,
+    title: 'Closure Sage',
+    shortTitle: 'Closure Sage',
+    minXp: 4900,
+    gearLabel: 'Echo Staff',
+    badgeColor: '#f97316',
+  },
+  {
+    level: 12,
+    title: 'Generic Warden',
+    shortTitle: 'Generic Warden',
+    minXp: 6100,
+    gearLabel: 'Polymorph Aegis',
+    badgeColor: '#ec4899',
+  },
+  {
+    level: 13,
+    title: 'Automaton Binder',
+    shortTitle: 'Binder',
+    minXp: 7400,
+    gearLabel: 'Iron Core',
+    badgeColor: '#94a3b8',
+  },
+  {
+    level: 14,
+    title: 'Archive Keeper',
+    shortTitle: 'Archivist',
+    minXp: 8800,
+    gearLabel: 'Record Codex',
+    badgeColor: '#38bdf8',
+  },
+  {
+    level: 15,
+    title: 'Nullbreaker',
+    shortTitle: 'Nullbreaker',
+    minXp: 10300,
+    gearLabel: 'Guard Lantern',
+    badgeColor: '#22c55e',
+  },
+  {
+    level: 16,
+    title: 'TypeScript Grandmaster',
+    shortTitle: 'Grandmaster',
+    minXp: 12000,
+    gearLabel: 'Crown of Inference',
+    badgeColor: '#f5b700',
+  },
 ]
 
 export function getRankForXp(xp: number): {
@@ -91,7 +162,10 @@ export function getRankForXp(xp: number): {
   return { rank: current, nextRank: next }
 }
 
-export function getUnlockedNodeIds(track: Track, completedNodeIds: string[]): Set<string> {
+export function getUnlockedNodeIds(
+  track: { nodes: { id: string; order: number }[] },
+  completedNodeIds: string[],
+): Set<string> {
   const completed = new Set(completedNodeIds)
   const unlocked = new Set<string>()
   const sorted = [...track.nodes].sort((a, b) => a.order - b.order)
@@ -111,7 +185,10 @@ export function getUnlockedNodeIds(track: Track, completedNodeIds: string[]): Se
   return unlocked
 }
 
-export function getPlayerProgress(save: PlayerSaveState, track: Track): PlayerProgressSummary {
+export function getPlayerProgress(
+  save: PlayerSaveState,
+  track: { nodes: { id: string; order: number; kind: 'room' | 'boss' }[] },
+): PlayerProgressSummary {
   const { rank, nextRank } = getRankForXp(save.xp)
   const xpIntoLevel = nextRank ? Math.max(0, save.xp - rank.minXp) : rank.minXp
   const xpRequiredForLevel = nextRank ? Math.max(1, nextRank.minXp - rank.minXp) : rank.minXp
@@ -127,8 +204,8 @@ export function getPlayerProgress(save: PlayerSaveState, track: Track): PlayerPr
   const nextUnfinished = sortedNodes.find((n) => unlockedNodeIds.has(n.id) && !completedSet.has(n.id))
   const currentNodeId = nextUnfinished?.id ?? sortedNodes[sortedNodes.length - 1]?.id ?? null
 
-  const bossNode = sortedNodes.find((n) => n.kind === 'boss')
-  const bossDefeated = Boolean(bossNode && completedSet.has(bossNode.id))
+  const lastNode = sortedNodes[sortedNodes.length - 1]
+  const bossDefeated = Boolean(lastNode && lastNode.kind === 'boss' && completedSet.has(lastNode.id))
 
   return {
     level: rank.level,

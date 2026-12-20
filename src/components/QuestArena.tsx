@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Check, Lightbulb, Terminal, Trophy } from 'lucide-react'
-import { DEFAULT_TRACK } from '../data/tracks'
+import { CAMPAIGN_TRACK, getRoomMeta } from '../data/dungeons'
 import { useGame } from '../game'
 import { applyNodeCompletion, calculateBossGrade } from '../engine/progression'
 import { spawn, type Frame } from '../engine/dungeon'
@@ -114,12 +114,13 @@ export default function QuestArena({ node }: { node: QuestNode }) {
       const { mistakes, hintsUsed } = attempt
       const result = calculateBossGrade(mistakes, hintsUsed)
       setGrade(result)
-      const best = save.bossVictories[DEFAULT_TRACK.id]
+      const victoryKey = node.id === 'warden' ? CAMPAIGN_TRACK.id : node.id
+      const best = save.bossVictories[victoryKey]
       if (!best || 'SABC'.indexOf(result) <= 'SABC'.indexOf(best.grade)) {
         outcome.nextSave.bossVictories = {
           ...save.bossVictories,
-          [DEFAULT_TRACK.id]: {
-            trackId: DEFAULT_TRACK.id,
+          [victoryKey]: {
+            trackId: victoryKey,
             grade: result,
             mistakes,
             hintsUsed,
@@ -160,13 +161,14 @@ export default function QuestArena({ node }: { node: QuestNode }) {
     }
     setHelp('hint')
   }
-  const next = DEFAULT_TRACK.nodes[node.order]
+  const next = getRoomMeta(CAMPAIGN_TRACK.nodes[node.order]?.id ?? '')
   return (
     <div className="dungeon">
       <div className="between room-title">
         <div>
           <p className="eyebrow">
-            TypeScript <span>/</span> Room 0{node.order} of 0{progress.totalNodes}
+            TypeScript <span>/</span> Room {String(node.order).padStart(2, '0')} of{' '}
+            {String(progress.totalNodes).padStart(2, '0')}
           </p>
           <h1>
             {node.title} {cleared && <Check className="good" aria-label="Cleared" />}
@@ -260,14 +262,21 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                   : 'Replay complete · Rewards already collected'}
               </small>
               <div className="row wrap">
-                {next ? (
-                  <button className="primary" onClick={() => go(`room/${next.id}`)}>
-                    Next room <ArrowRight />
-                  </button>
-                ) : (
+                {boss && (
                   <button className="primary" onClick={showVictory}>
                     Victory card
                   </button>
+                )}
+                {next ? (
+                  <button className={boss ? 'secondary' : 'primary'} onClick={() => go(`room/${next.id}`)}>
+                    Next room <ArrowRight />
+                  </button>
+                ) : (
+                  !boss && (
+                    <button className="primary" onClick={showVictory}>
+                      Victory card
+                    </button>
+                  )
                 )}
                 <button className="flat" onClick={() => go('character')}>
                   Inspect gear
@@ -291,8 +300,8 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                 </div>
               ))}
               <small>
-                You start facing right. This guided TypeScript subset supports variables, arithmetic,
-                conditions, for loops, arrays and simple functions. It does not run arbitrary JavaScript.
+                You start facing right. This guided TypeScript subset supports variables, objects, unions,
+                arrays, functions, classes, and safe error handling. It does not run arbitrary JavaScript.
               </small>
             </>
           ) : help === 'hint' ? (
@@ -301,7 +310,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
             <>
               <p>{node.tip}</p>
               <pre>
-                <code>{examples[node.lesson]}</code>
+                <code>{examples[node.lesson] ?? node.tip}</code>
               </pre>
             </>
           )}
@@ -311,7 +320,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   )
 }
 
-const examples = {
+const examples: Record<string, string> = {
   calls: 'move("up", 2);\nopenDoor();',
   sequence: 'move("right", 1);\njump();\nattack();',
   types: 'const distance: number = 2;\nmove("left", distance);',

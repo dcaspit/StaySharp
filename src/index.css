@@ -488,6 +488,59 @@ dialog::backdrop {
 .path-head h1 span {
   color: var(--text);
 }
+.dungeon-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dungeon-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #171b2e;
+}
+.dungeon-card.is-active {
+  border-color: #f5b700;
+  box-shadow: 0 0 0 1px #f5b70055;
+}
+.dungeon-card.is-locked {
+  opacity: 0.62;
+}
+.dungeon-card strong,
+.dungeon-card small {
+  display: block;
+}
+.dungeon-card small {
+  color: var(--muted);
+  margin-top: 2px;
+}
+.dungeon-num {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #30294d;
+  color: #f5b700;
+  font-weight: 800;
+}
+.dungeon-card svg {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  color: #f5b700;
+}
+@media (min-width: 900px) {
+  .dungeon-picker {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 .world {
   overflow: hidden;
   border-color: #414260;

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { solutions } from './solutions'
 
-test('escape all seven TypeScript rooms, keep rewards, visit character and replay', async ({ page }) => {
+test('escape the first TypeScript dungeon, keep rewards, visit character and replay', async ({ page }) => {
   test.setTimeout(60000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -33,7 +33,8 @@ test('escape all seven TypeScript rooms, keep rewards, visit character and repla
   await page.getByTestId('open-chest-btn').click()
   await expect(page.getByTestId('chest-reward-toast')).toContainText('+35 Gems')
   await page.getByTestId('nav-track-btn').click()
-  await expect(page.getByTestId('hud-quests')).toContainText('ROOMS 7/7')
+  await expect(page.getByTestId('hud-quests')).toContainText('ROOMS 7/70')
+  await page.getByRole('button', { name: /Foundations of the Keep/ }).click()
   await page.getByRole('button', { name: /Room 1:/ }).click()
   await page.getByRole('button', { name: 'Replay' }).click()
   await page.getByTestId('run-code-btn').click()

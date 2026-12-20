@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { Trophy } from 'lucide-react'
-import { DEFAULT_TRACK } from '../data/tracks'
+import { CAMPAIGN_TRACK } from '../data/dungeons'
 import { useGame } from '../game'
 import { Dialog } from './UI'
 import { HeroSprite } from './Sprites'
 
 export default function BossVictoryCard({ close }: { close: () => void }) {
   const { save, progress, go } = useGame()
-  const victory = save.bossVictories[DEFAULT_TRACK.id]
+  const victory =
+    save.bossVictories.grandmaster ??
+    save.bossVictories[CAMPAIGN_TRACK.id] ??
+    Object.values(save.bossVictories).at(-1)
   const [message, setMessage] = useState('')
   const text = `${save.heroName} escaped the TypeScript dungeon · Grade ${victory?.grade} · ${save.xp} XP · DevRealm ${location.origin}`
   async function share() {

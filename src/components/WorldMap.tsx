@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   Check,
@@ -13,11 +13,16 @@ import {
   Skull,
   Swords,
 } from 'lucide-react'
-import { DEFAULT_TRACK as track } from '../data/tracks'
+import {
+  CAMPAIGN_TRACK,
+  DUNGEONS,
+  dungeonIndexForRoom,
+  roomsForDungeon,
+  type RoomMeta,
+} from '../data/dungeons'
 import { getEquipmentUnlockedByNode } from '../data/equipment'
 import { getLocalDateKey, questGems } from '../engine/progression'
 import { preference, remember, useGame } from '../game'
-import type { QuestNode } from '../types/rpg'
 import { Dialog } from './UI'
 import { HeroSprite, MonsterSprite } from './Sprites'
 
@@ -30,7 +35,6 @@ const compact = [
   [39, 29],
   [13, 44],
 ]
-const points = track.nodes.map(({ mapPosition: { x, y } }) => [x, y])
 function trail(coords: number[][]) {
   return coords
     .map(([x, y], i) => {
@@ -41,25 +45,28 @@ function trail(coords: number[][]) {
     .join(' ')
 }
 
-// Remember the last map position, not intermediate quest screens. The marker
-// travels only on return after progress, never when switching to list view.
 let lastIsland = 0
-function PlayerMarker({ order }: { order: number }) {
+function PlayerMarker({ order, rooms }: { order: number; rooms: RoomMeta[] }) {
   const { progress, save } = useGame()
   const marker = useRef<HTMLDivElement>(null)
-  const index = order - 1
-  const [x, y] = points[index]
-  const [cx, cy] = compact[index] ?? points[index]
+  const index = rooms.findIndex((room) => room.order === order)
+  const points = rooms.map(({ mapPosition: { x, y } }) => [x, y])
+  const [x, y] = points[index] ?? points[0]
+  const [cx, cy] = compact[index] ?? points[index] ?? points[0]
   useLayoutEffect(() => {
     const previous = lastIsland
     lastIsland = order
     if (!previous || previous >= order || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const positions = matchMedia('(max-width:630px)').matches ? compact : points
+    const from = rooms.findIndex((room) => room.order === previous)
+    const to = rooms.findIndex((room) => room.order === order)
+    if (from < 0 || to < 0) return
     marker.current?.animate(
-      positions.slice(previous - 1, order).map(([px, py]) => ({ left: px + '%', top: py + '%' })),
+      positions.slice(from, to + 1).map(([px, py]) => ({ left: px + '%', top: py + '%' })),
       { duration: Math.min(1600, 550 * (order - previous)), easing: 'ease-in-out' },
     )
-  }, [order])
+  }, [order, rooms, points])
+  if (index < 0) return null
   return (
     <div
       className="marker"
@@ -74,17 +81,24 @@ function PlayerMarker({ order }: { order: number }) {
 export function WorldMap() {
   const { save, progress: p, go, showVictory } = useGame()
   const [list, setList] = useState(() => preference('list'))
-  const [preview, setPreview] = useState<QuestNode>()
-  const current = track.nodes.find((n) => n.id === p.currentNodeId)!
+  const [preview, setPreview] = useState<RoomMeta>()
+  const current = CAMPAIGN_TRACK.nodes.find((n) => n.id === p.currentNodeId)!
+  const [dungeon, setDungeon] = useState(() => dungeonIndexForRoom(current.id))
+  const rooms = useMemo(() => roomsForDungeon(dungeon), [dungeon])
+  const points = rooms.map(({ mapPosition: { x, y } }) => [x, y])
   const today = save.lastActiveDate === getLocalDateKey()
-  const xp = (node: QuestNode) => node.xpReward * (save.activeXpBoost ? 2 : 1)
-  function state(node: QuestNode) {
-    return save.completedNodeIds.includes(node.id) ? 'Completed' : node === current ? 'Current' : 'Locked'
+  const xp = (node: RoomMeta) => node.xpReward * (save.activeXpBoost ? 2 : 1)
+  function state(node: RoomMeta) {
+    if (save.completedNodeIds.includes(node.id)) return 'Completed'
+    if (p.unlockedNodeIds.has(node.id)) return node.id === current.id ? 'Current' : 'Open'
+    return 'Locked'
   }
-  function start(node: QuestNode) {
+  function start(node: RoomMeta) {
     go(`room/${node.id}`)
   }
   const resume = current.kind === 'boss' ? save.bossAttempt : save.codeDrafts[current.id]
+  const campaignDone = p.completedCount === p.totalNodes
+  const info = DUNGEONS[dungeon - 1]
   return (
     <div className="stack path">
       <div className="between path-head">
@@ -92,7 +106,7 @@ export function WorldMap() {
           <p className="eyebrow">
             TypeScript <span>/</span> Dungeon
           </p>
-          <h1>Escape route</h1>
+          <h1>Campaign map</h1>
         </div>
         <div className="toggle" role="group" aria-label="Room view">
           {(
@@ -116,6 +130,34 @@ export function WorldMap() {
           ))}
         </div>
       </div>
+      <div className="dungeon-picker" aria-label="Ten TypeScript dungeons">
+        {DUNGEONS.map((item) => {
+          const halls = roomsForDungeon(item.index)
+          const cleared = halls.filter((room) => save.completedNodeIds.includes(room.id)).length
+          const unlocked = halls.some((room) => p.unlockedNodeIds.has(room.id))
+          const bossDown = halls.some((room) => room.kind === 'boss' && save.completedNodeIds.includes(room.id))
+          return (
+            <button
+              key={item.id}
+              className={'dungeon-card' + (dungeon === item.index ? ' is-active' : '') + (unlocked ? '' : ' is-locked')}
+              aria-pressed={dungeon === item.index}
+              aria-label={`${item.name}, ${cleared} of 7 cleared`}
+              onClick={() => setDungeon(item.index)}
+            >
+              <span className="dungeon-num">{item.index}</span>
+              <span>
+                <strong>{item.name}</strong>
+                <small>
+                  {item.topic} · {cleared}/7
+                  {bossDown ? ' · Boss down' : ''}
+                  {!unlocked ? ' · Locked' : ''}
+                </small>
+              </span>
+              {item.index === 10 || halls[6]?.kind === 'boss' ? <Skull aria-hidden="true" /> : null}
+            </button>
+          )
+        })}
+      </div>
       <section className={'panel world' + (list ? ' list' : '')} aria-label="Dungeon rooms">
         <div className="journey">
           <div className="counter" data-testid="hud-quests">
@@ -131,14 +173,14 @@ export function WorldMap() {
               ))}
             </svg>
           )}
-          {track.nodes.map((node, i) => {
+          {rooms.map((node, i) => {
             const status = state(node)
             const Icon =
               status === 'Completed'
                 ? Check
                 : node.kind === 'boss'
                   ? Skull
-                  : status === 'Current'
+                  : status === 'Current' || status === 'Open'
                     ? Swords
                     : LockKeyhole
             const [x, y] = points[i],
@@ -151,7 +193,7 @@ export function WorldMap() {
                 style={
                   { '--x': x + '%', '--y': y + '%', '--cx': cx + '%', '--cy': cy + '%' } as CSSProperties
                 }
-                aria-label={list ? undefined : `Room ${i + 1}: ${node.title}, ${status}`}
+                aria-label={list ? undefined : `Room ${node.order}: ${node.title}, ${status}`}
               >
                 <span className="pin">
                   <Icon />
@@ -177,7 +219,7 @@ export function WorldMap() {
               </button>
             )
           })}
-          {!list && <PlayerMarker order={current.order} />}
+          {!list && current.dungeonIndex === dungeon && <PlayerMarker order={current.order} rooms={rooms} />}
         </div>
         <div className="next-quest">
           <div className="enemy-tile">
@@ -185,20 +227,24 @@ export function WorldMap() {
           </div>
           <div>
             <p className="eyebrow gold">
-              {p.bossDefeated ? 'Dungeon complete' : `Room 0${current.order} · ${current.concept}`}
-              {!p.bossDefeated && <span className="xp-tag">+{xp(current)} XP</span>}
+              {campaignDone
+                ? 'Campaign complete'
+                : `Dungeon ${current.dungeonIndex} · Room ${current.order} · ${current.concept}`}
+              {!campaignDone && <span className="xp-tag">+{xp(current)} XP</span>}
             </p>
-            <h2>{p.bossDefeated ? 'The last gate is open' : current.title}</h2>
+            <h2>{campaignDone ? 'The Grandmaster has fallen' : current.title}</h2>
             <p className="muted">
-              {p.bossDefeated ? 'Replay any room or challenge your best grade.' : current.subtitle}
+              {campaignDone
+                ? 'Replay any room or challenge your best grade.'
+                : `${info.name}: ${current.subtitle}`}
             </p>
           </div>
           <button
             className="primary"
             data-testid="continue-quest-btn"
-            onClick={() => (p.bossDefeated ? showVictory() : start(current))}
+            onClick={() => (campaignDone ? showVictory() : start(current))}
           >
-            {p.bossDefeated
+            {campaignDone
               ? 'Victory card'
               : resume
                 ? 'Resume room'
@@ -248,8 +294,8 @@ export function WorldMap() {
             <div>
               {preview.concept}
               <p className="muted">
-                {preview.kind === 'boss' ? 'Final battle' : 'TypeScript'} ·{' '}
-                {preview.order < 3 ? 'Beginner' : preview.kind === 'boss' ? 'Advanced' : 'Intermediate'}
+                {preview.kind === 'boss' ? 'Dungeon boss' : 'TypeScript'} · Dungeon {preview.dungeonIndex} ·{' '}
+                {preview.order < 8 ? 'Beginner' : preview.kind === 'boss' ? 'Advanced' : 'Intermediate'}
               </p>
             </div>
           </div>
@@ -263,10 +309,12 @@ export function WorldMap() {
             Equipment:{' '}
             {getEquipmentUnlockedByNode(preview.id)
               .map((item) => item.name)
-              .join(', ')}
+              .join(', ') || 'None this room'}
           </p>
           {state(preview) === 'Locked' ? (
-            <p className="muted">Finish {track.nodes[preview.order - 2].title} to unlock.</p>
+            <p className="muted">
+              Finish {CAMPAIGN_TRACK.nodes[preview.order - 2]?.title ?? 'the previous room'} to unlock.
+            </p>
           ) : (
             <button className="primary" onClick={() => start(preview)}>
               {state(preview) === 'Completed' ? 'Replay' : 'Enter room'} <ArrowRight />

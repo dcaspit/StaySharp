@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
-import { DEFAULT_TRACK as track, getAllBadges } from '../data/tracks'
+import { CAMPAIGN_TRACK as track, getAllBadges } from '../data/dungeons'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
 import { ACCOUNT_EVENT, currentAccount } from '../engine/account'
 import { computeCharacterStats, equipItemInSlot } from '../engine/characterStats'
