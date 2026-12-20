@@ -106,7 +106,8 @@ html {
 .landing-handle {
   font: 600 14px var(--display);
   color: var(--gold);
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 9px;
   background: #ffcb6014;
   border: 1px solid #ffcb603b;
@@ -1686,6 +1687,16 @@ html {
   font-weight: 700;
   margin-bottom: 4px;
 }
+.auth-status-pill[data-kind='guest'] {
+  background: #2a3150;
+  border-color: #ffcb6038;
+  color: var(--gold);
+}
+.auth-status-pill[data-kind='local'] {
+  background: #241f3d;
+  border-color: #6b5ba888;
+  color: var(--violet);
+}
 .auth-success h3 {
   font-size: 24px;
   margin: 0 0 2px;
@@ -1725,6 +1736,29 @@ html {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.cloud-account {
+  margin-top: 16px;
+}
+.auth-card .cloud-account {
+  margin-top: 4px;
+}
+.auth-card .cloud-account .auth-status-pill {
+  display: none;
+}
+.cloud-oauth-row {
+  display: grid;
+  gap: 10px;
+}
+.cloud-account input,
+.cloud-account button,
+.cloud-oauth-row button,
+.cloud-github-btn {
+  min-height: 44px;
+  font-size: 16px;
+}
+.auth-card .cloud-account-status {
+  margin-bottom: 2px;
 }
 .landing-foot {
   display: flex;

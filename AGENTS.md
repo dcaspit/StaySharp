@@ -30,7 +30,7 @@ The current `main` slice is the 70-room / 10-biome campaign. Dungeons 1–3 stay
 The live product is the browser app. A later desktop shell can share one codebase.
 
 - Keep core game logic in `src/engine/` and `src/data/`, independent of storefront chrome.
-- Keep persistence behind `src/engine/storage.ts` and `src/engine/account.ts`. Do not scatter new `localStorage` keys through UI components.
+- Keep persistence behind `src/engine/storage.ts` and `src/engine/account.ts`. Do not scatter new `localStorage` keys through UI components. Optional Supabase guest auth and cloud save sync live in `src/engine/cloud*.ts` and `src/engine/supabase*.ts`; the local save remains the instant cache.
 - Keep platform-ish hooks (audio, preferences) in `src/game.ts`.
 - Player programs run only through `src/engine/codeRunner.ts` inside `src/engine/runner.worker.ts`.
 - Lazy-load heavy views so the web entry stays inside the bundle budget (see below). A desktop shell can reuse the same split.
@@ -53,8 +53,11 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/engine/progression.ts` | Ranks, unlocks, streaks, chests, potions, boss grades S/A/B/C |
 | `src/engine/characterStats.ts` | Combat stats from level, streak, and equipped gear |
 | `src/engine/storage.ts` | Dungeon save load / persist / clear |
+| `src/engine/cloudAuth.ts` / `cloudSession.ts` / `cloudSave.ts` | Optional guest Supabase session, GitHub upgrade, save sync |
+| `src/engine/supabaseConfig.ts` / `supabaseClient.ts` | Browser Supabase config; unset env keeps local-only play |
 | `src/engine/entitlement.ts` | Free vs Guild Pass boundary (`FREE_DUNGEON_COUNT = 3`) |
 | `src/engine/account.ts` | Optional local landing handle and plan preference |
+| `src/components/CloudAccountPanel.tsx` | Guest / GitHub account panel on landing and settings |
 | `src/data/biomes.ts` | Ten connected dungeon biome maps |
 | `src/types/rpg.ts` | Shared save, room, gear, and rank types |
 | `src/components/LandingPage.tsx` | `/` landing, section nav, local handle |

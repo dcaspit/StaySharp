@@ -25,6 +25,11 @@ import {
   validatePassword,
   type PlanId,
 } from '../engine/account'
+import { CLOUD_EVENT } from '../engine/cloudAuth'
+import { currentDisplayHandle } from '../engine/displayHandle'
+import { isSupabaseConfigured } from '../engine/supabaseConfig'
+import { kindLabel } from './cloudStatus'
+import { useCloudUiState } from './useCloudUiState'
 import { useGame } from '../game'
 import {
   scrollToId,
@@ -38,6 +43,9 @@ import { HeroDiorama } from './HeroDiorama'
 import { HeroSprite } from './Sprites'
 
 const LandingDemo = lazy(() => import('./LandingDemo'))
+const CloudAccountPanel = lazy(() =>
+  import('./CloudAccountPanel').then((mod) => ({ default: mod.CloudAccountPanel })),
+)
 const sections = ['demo', 'dungeon', 'pricing', 'auth']
 const rooms = DEFAULT_TRACK.nodes
 
@@ -118,6 +126,8 @@ export default function LandingPage() {
   const [plan, setPlan] = useState<PlanId>('adventurer')
   const [tab, setTab] = useState<'in' | 'up'>('up')
   const [account, setAccount] = useState(() => currentAccount())
+  const [displayHandle, setDisplayHandle] = useState(() => currentDisplayHandle())
+  const cloudEnabled = isSupabaseConfigured()
   const started =
     save.completedNodeIds.length > 0 || save.xp > 0 || Object.keys(save.codeDrafts).length > 0
   const currentRoom = rooms.find((room) => room.id === progress.currentNodeId) ?? rooms[0]
@@ -125,9 +135,16 @@ export default function LandingPage() {
   const playHref = started ? `/room/${currentRoom.id}` : '/room/first-gate'
 
   useEffect(() => {
-    const sync = () => setAccount(currentAccount())
+    const sync = () => {
+      setAccount(currentAccount())
+      setDisplayHandle(currentDisplayHandle())
+    }
     window.addEventListener(ACCOUNT_EVENT, sync)
-    return () => window.removeEventListener(ACCOUNT_EVENT, sync)
+    window.addEventListener(CLOUD_EVENT, sync)
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, sync)
+      window.removeEventListener(CLOUD_EVENT, sync)
+    }
   }, [])
 
   useEffect(() => {
@@ -195,14 +212,14 @@ export default function LandingPage() {
           />
         </nav>
         <div className="landing-bar-actions">
-          {account && (
+          {(displayHandle || account) && (
             <button
               type="button"
               className="landing-handle"
               data-testid="landing-handle"
               onClick={() => scrollToId('auth')}
             >
-              {account.handle}
+              {displayHandle || account?.handle}
             </button>
           )}
           <button
@@ -341,23 +358,40 @@ export default function LandingPage() {
           </p>
         </section>
 
-        <AuthSection
-          tab={tab}
-          setTab={setTab}
-          plan={plan}
-          setPlan={setPlan}
-          account={account}
-          level={progress.level}
-          xp={save.xp}
-          clearedCount={save.completedNodeIds.length}
-          equippedGear={save.equippedGear}
-          onPlay={play}
-          onCharacter={() => go('character')}
-          playLabel={playLabel}
-        />
+        {cloudEnabled ? (
+          <CloudAuthSection
+            displayHandle={displayHandle}
+            level={progress.level}
+            xp={save.xp}
+            clearedCount={save.completedNodeIds.length}
+            equippedGear={save.equippedGear}
+            onPlay={play}
+            onCharacter={() => go('character')}
+            playLabel={playLabel}
+          />
+        ) : (
+          <AuthSection
+            tab={tab}
+            setTab={setTab}
+            plan={plan}
+            setPlan={setPlan}
+            account={account}
+            level={progress.level}
+            xp={save.xp}
+            clearedCount={save.completedNodeIds.length}
+            equippedGear={save.equippedGear}
+            onPlay={play}
+            onCharacter={() => go('character')}
+            playLabel={playLabel}
+          />
+        )}
       </main>
       <footer className="landing-foot">
-        <p>DevRealm: old-school RPG coding gym. Progress stays in this browser.</p>
+        <p>
+          {cloudEnabled
+            ? 'DevRealm: old-school RPG coding gym. Progress is cached here and synced when a cloud session is active.'
+            : 'DevRealm: old-school RPG coding gym. Progress stays in this browser.'}
+        </p>
         <a
           href="/rooms"
           onClick={(event) => {
@@ -381,6 +415,106 @@ function passwordStrength(value: string): { level: 0 | 1 | 2 | 3; label: string 
     return { level: 3, label: 'Strong adventurer key' }
   }
   return { level: 2, label: 'Good, ready to save' }
+}
+
+function CloudAuthSection({
+  displayHandle,
+  level,
+  xp,
+  clearedCount,
+  equippedGear,
+  onPlay,
+  onCharacter,
+  playLabel,
+}: {
+  displayHandle: string
+  level: number
+  xp: number
+  clearedCount: number
+  equippedGear: Partial<Record<'headgear' | 'weapon' | 'armor' | 'accessory' | 'artifact' | 'cloak', string>>
+  onPlay: () => void
+  onCharacter: () => void
+  playLabel: string
+}) {
+  const cloud = useCloudUiState()
+  const linked = cloud.kind === 'github' || cloud.kind === 'google' || cloud.kind === 'account'
+  return (
+    <section id="auth" className="landing-section auth-section" data-reveal>
+      <div className="auth-layout">
+        <div className="auth-pitch">
+          <div className="section-head">
+            <h2>{displayHandle ? `Playing as ${displayHandle}` : 'Play as a guest'}</h2>
+            <p>
+              Start immediately as a guest. Link GitHub later to keep rooms, XP, and gear synced across
+              devices. No password is stored on a DevRealm server.
+            </p>
+          </div>
+          <ul className="auth-perks">
+            <li>
+              <User aria-hidden="true" />
+              <span>Guest play first, account optional</span>
+            </li>
+            <li>
+              <Lock aria-hidden="true" />
+              <span>GitHub upgrade when you want this save to travel</span>
+            </li>
+            <li>
+              <HardDrive aria-hidden="true" />
+              <span>Local cache keeps the dungeon playable offline</span>
+            </li>
+          </ul>
+          <div className="auth-side-cta">
+            <button type="button" className="secondary" onClick={onPlay}>
+              Skip account and play
+            </button>
+          </div>
+        </div>
+        <div className="auth-card panel" data-testid="auth-signed-in">
+          <div className="auth-profile-head">
+            <div className="auth-avatar-ring">
+              <HeroSprite size={62} level={level} equippedGear={equippedGear} />
+            </div>
+            <div>
+              <span className="auth-status-pill" data-kind={cloud.kind}>
+                {kindLabel(cloud.kind)}
+              </span>
+              <h3>{displayHandle || (linked ? 'Linked adventurer' : 'Guest adventurer')}</h3>
+              <p className="muted">
+                {linked
+                  ? 'Rooms, XP, and gear stay synced across devices.'
+                  : 'Guest progress is cached in this browser until you link GitHub.'}
+              </p>
+            </div>
+          </div>
+          <div className="auth-stat-row">
+            <div>
+              <small>Level</small>
+              <strong>LV.{level}</strong>
+            </div>
+            <div>
+              <small>Rooms</small>
+              <strong>{clearedCount} / 70</strong>
+            </div>
+            <div>
+              <small>XP</small>
+              <strong>{xp}</strong>
+            </div>
+          </div>
+          <Suspense fallback={<p role="status">Loading account…</p>}>
+            <CloudAccountPanel />
+          </Suspense>
+          <div className="auth-success-actions">
+            <button className="primary" type="button" onClick={onPlay}>
+              {playLabel}
+            </button>
+            <button className="secondary" type="button" onClick={onCharacter}>
+              <Shield /> Character
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 function AuthSection({

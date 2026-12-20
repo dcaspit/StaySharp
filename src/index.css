@@ -36,6 +36,7 @@ p {
 }
 body {
   min-height: 100dvh;
+  overflow-x: clip;
   background: radial-gradient(ellipse at 55% 0, #1c1c39, transparent 65%);
 }
 body:has(dialog[open]),
@@ -292,6 +293,193 @@ dialog {
 .dialog-body {
   gap: 16px;
 }
+.cloud-account {
+  gap: 14px;
+}
+.cloud-account-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cloud-account .auth-status-pill,
+.cloud-sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  width: fit-content;
+  max-width: 100%;
+}
+.cloud-account .auth-status-pill {
+  background: #2a3150;
+  color: var(--gold);
+  border: 1px solid #ffcb6038;
+}
+.cloud-account .auth-status-pill[data-kind='github'],
+.cloud-account .auth-status-pill[data-kind='google'],
+.cloud-account .auth-status-pill[data-kind='account'] {
+  background: #13352f;
+  border-color: #2b7567;
+  color: var(--green);
+}
+.cloud-account .auth-status-pill[data-kind='local'] {
+  background: #241f3d;
+  border-color: #6b5ba888;
+  color: var(--violet);
+}
+.cloud-sync-chip {
+  background: #12182b;
+  border: 1px solid #343c5c;
+  color: var(--muted);
+}
+.cloud-sync-chip i,
+.hud-sync i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.cloud-sync-chip[data-sync='synced'] {
+  color: var(--green);
+  border-color: #2b7567;
+  background: #10261f;
+}
+.cloud-sync-chip[data-sync='syncing'] {
+  color: var(--gold);
+  border-color: #7c6836;
+  background: #2a2414;
+}
+.cloud-sync-chip[data-sync='offline'] {
+  color: #ffd0a8;
+  border-color: #8a5a32;
+  background: #2a1c14;
+}
+.cloud-sync-chip[data-sync='local'] {
+  color: var(--violet);
+  border-color: #6b5ba888;
+  background: #1c1833;
+}
+.cloud-account-lead,
+.cloud-linked-note,
+.cloud-upgrade p {
+  color: #dce3fc;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.cloud-account-detail {
+  font-size: 14px;
+}
+.cloud-upgrade {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #12182b;
+  border: 1px solid #343c5c;
+}
+.cloud-account.is-compact .cloud-upgrade {
+  padding: 12px;
+}
+.cloud-github-btn,
+.cloud-account button,
+.cloud-account .auth-input-wrap {
+  min-height: 44px;
+}
+.cloud-github-btn {
+  width: 100%;
+  font-size: 16px;
+}
+.cloud-provider-soon {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-handle-form {
+  display: grid;
+  gap: 8px;
+}
+.cloud-handle-form .primary,
+.cloud-handle-form .secondary {
+  width: 100%;
+  font-size: 16px;
+}
+.cloud-handle-form,
+.cloud-account .auth-field-error {
+  scroll-margin-bottom: 112px;
+}
+.cloud-local-link {
+  width: fit-content;
+  min-height: 44px;
+}
+.cloud-account .auth-input-wrap input,
+.cloud-account input {
+  font-size: 16px;
+}
+.cloud-handle-hint {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-local-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #0e1323;
+  border: 1px solid #29304d;
+}
+.cloud-local-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cloud-local-handle {
+  font: 600 20px var(--display);
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+.cloud-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  font-weight: 700;
+}
+.cloud-saved svg {
+  width: 16px;
+  height: 16px;
+}
+.hud-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hud-sync[data-sync='synced'] {
+  color: var(--green);
+}
+.hud-sync[data-sync='syncing'] {
+  color: var(--gold);
+}
+.hud-sync[data-sync='offline'] {
+  color: #ffd0a8;
+}
+.hud-sync[data-sync='local'] {
+  color: var(--violet);
+}
+.identity .hud-sync {
+  display: inline-flex;
+}
 dialog {
   width: min(94vw, 490px);
   padding: 0;
@@ -424,6 +612,9 @@ dialog::backdrop {
   text-align: left;
   gap: 12px;
   max-width: 290px;
+}
+.identity > span {
+  min-width: 0;
 }
 .identity svg {
   border: 1px solid #564e82;
@@ -1556,6 +1747,15 @@ dialog::backdrop {
   .identity small,
   .rank {
     font-size: 12px;
+  }
+  .hud-sync-label {
+    display: none;
+  }
+  .hud-sync {
+    display: inline-flex;
+    margin-top: 0;
+    margin-left: 6px;
+    vertical-align: middle;
   }
   .identity svg {
     width: 38px;

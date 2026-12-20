@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { FlaskConical, Gem, Lock, PackageOpen, Sparkles, Trophy } from 'lucide-react'
 import { CAMPAIGN_TRACK as track, getAllBadges } from '../data/dungeons'
 import { EQUIPMENT_CATALOG, EQUIPMENT_SLOTS, getEquipmentById } from '../data/equipment'
-import { ACCOUNT_EVENT, currentAccount } from '../engine/account'
+import { ACCOUNT_EVENT } from '../engine/account'
+import { CLOUD_EVENT } from '../engine/cloudAuth'
+import { currentDisplayHandle } from '../engine/displayHandle'
+import { isSupabaseConfigured } from '../engine/supabaseConfig'
 import { computeCharacterStats, equipItemInSlot } from '../engine/characterStats'
 import { activateXpPotion, RANKS, openNextChest, questGems } from '../engine/progression'
 import { createInitialSaveState } from '../engine/storage'
@@ -11,6 +14,10 @@ import { useGame } from '../game'
 import { Dialog, Meter } from './UI'
 import { EmptySlotSprite, ItemSprite } from './ItemSprites'
 import { BadgeIcon, HeroSprite } from './Sprites'
+
+const CloudAccountPanel = lazy(() =>
+  import('./CloudAccountPanel').then((mod) => ({ default: mod.CloudAccountPanel })),
+)
 
 const LEFT_SLOTS: EquipmentSlot[] = ['head', 'armor', 'cape']
 const RIGHT_SLOTS: EquipmentSlot[] = ['weapon', 'accessory', 'artifact']
@@ -62,12 +69,16 @@ export default function CharacterPage() {
   const [filterSlot, setFilterSlot] = useState<EquipmentSlot | 'all'>('all')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null)
-  const [handle, setHandle] = useState(() => currentAccount()?.handle ?? '')
+  const [handle, setHandle] = useState(() => currentDisplayHandle())
 
   useEffect(() => {
-    const sync = () => setHandle(currentAccount()?.handle ?? '')
+    const sync = () => setHandle(currentDisplayHandle())
     window.addEventListener(ACCOUNT_EVENT, sync)
-    return () => window.removeEventListener(ACCOUNT_EVENT, sync)
+    window.addEventListener(CLOUD_EVENT, sync)
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, sync)
+      window.removeEventListener(CLOUD_EVENT, sync)
+    }
   }, [])
 
   if (route === 'settings') return <Settings />
@@ -702,12 +713,20 @@ function Settings() {
           Save name
         </button>
       </form>
+      <div className="panel pad stack">
+        <h2>{isSupabaseConfigured() ? 'Cloud account' : 'Local account'}</h2>
+        <Suspense fallback={<p role="status">Loading account…</p>}>
+          <CloudAccountPanel compact />
+        </Suspense>
+      </div>
       <button className="secondary" aria-pressed={sound} onClick={toggleSound}>
         Sound effects: {sound ? 'on' : 'off'}
       </button>
       <p className="muted">
         {saved
-          ? 'Progress, equipment and drafts are stored in this browser only.'
+          ? isSupabaseConfigured()
+            ? 'Progress is cached in this browser and synced when a cloud session is active.'
+            : 'Progress, equipment and drafts are stored in this browser only.'
           : 'Browser storage is unavailable.'}{' '}
         Motion follows your device settings.
       </p>
@@ -717,7 +736,8 @@ function Settings() {
       {confirm && (
         <Dialog title="Reset all progress?" close={() => setConfirm(false)}>
           <p>
-            This permanently deletes your hero, completed rooms, code drafts and rewards from this browser.
+            This permanently deletes your hero, completed rooms, code drafts and rewards from this browser
+            {isSupabaseConfigured() ? ' and from the signed-in cloud save' : ''}.
           </p>
           <button className="secondary" onClick={() => setConfirm(false)}>
             Keep playing
@@ -725,7 +745,9 @@ function Settings() {
           <button
             className="flat bad"
             onClick={() => {
-              update(createInitialSaveState())
+              const next = createInitialSaveState()
+              update(next)
+              void import('../engine/cloudSession.ts').then((mod) => mod.flushCloudSave(next))
               go('path', true)
             }}
           >
