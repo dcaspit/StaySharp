@@ -1711,6 +1711,19 @@ html {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.cloud-account {
+  margin-top: 16px;
+}
+.cloud-oauth-row {
+  display: grid;
+  gap: 10px;
+}
+.cloud-account input,
+.cloud-account button,
+.cloud-oauth-row button {
+  min-height: 44px;
+  font-size: 16px;
+}
 .landing-foot {
   display: flex;
   justify-content: space-between;

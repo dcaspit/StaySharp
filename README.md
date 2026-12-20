@@ -68,6 +68,8 @@ The first two rooms teach calls, string and number arguments, and ordering. Late
 | `src/engine/storage.ts` | Dungeon save (`devrealm.dungeon.ts.v1`) |
 | `src/engine/entitlement.ts` | Free Dungeons 1–3 vs Full Edition Dungeons 4–10 |
 | `src/engine/account.ts` | Optional local landing handle (`devrealm.account.v1`) |
+| `src/engine/cloudAuth.ts` | Guest session, Google/GitHub upgrade, profile handles |
+| `src/engine/cloudSave.ts` | Cloud save fetch, upsert, and local/cloud reconcile |
 | `src/data/biomes.ts` | Ten connected biome maps |
 | `src/components/LandingPage.tsx` | Landing, live demo host, local handle |
 | `src/components/QuestArena.tsx` | Room play: worker run, playback, rewards |
@@ -92,6 +94,7 @@ Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite bro
 | `npm run build` | TypeScript checks and production build |
 | `npm run check` | Check entry JavaScript against a 150 kB gzip budget (excludes lazy chunks) |
 | `npm run preview` | Serve the production build |
+| Cloud env | Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to enable guest auth and save sync |
 | `npm run e2e` | Chromium desktop and phone playthroughs; install with `npx playwright install chromium` |
 
 ## Implementation
@@ -100,3 +103,4 @@ Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite bro
 - `src/engine/codeRunner.ts` parses TypeScript with Babel and interprets a bounded subset in a disposable Web Worker (`src/engine/runner.worker.ts`). This is a safe interpreter, not a full compiler or static type checker, and not `eval` / `new Function`. Only the implemented expressions, statements, annotations and game commands are supported. Player code never runs as JavaScript. Runs are limited to 10,000 source characters, 2,000 interpreter steps, eight nested calls, 100 board actions and a five-second worker timeout.
 - `src/engine/dungeon.ts` simulates movement, collisions and interactions. The UI plays back immutable board snapshots independent of simulation speed. A program must open the door and meet the room’s learning objective; it does not need to match a hard-coded answer.
 - Saves and draft code stay on this device under `devrealm.dungeon.ts.v1`. The previous campaign’s `devrealm.save.v1` data is left untouched. Optional landing-page handles live under `devrealm.account.v1` and do not replace the dungeon save. Settings lets you rename your hero, toggle audio or reset the dungeon.
+- When `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, the app starts a guest Supabase session, can upgrade that guest to Google or GitHub, and syncs `PlayerSaveState` to `public.player_saves`. The local save remains the instant cache. See [`supabase/README.md`](supabase/README.md).
