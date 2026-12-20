@@ -259,6 +259,8 @@
 .paywall-dialog .dialog-body {
   max-height: min(92dvh, 860px);
   overflow: auto;
+  padding-bottom: 8px;
+  scroll-padding-bottom: 132px;
 }
 .paywall-kicker {
   display: flex;
@@ -301,8 +303,9 @@
   position: sticky;
   bottom: 0;
   margin-top: 4px;
-  padding-top: 10px;
+  padding: 12px 0 6px;
   background: var(--panel);
+  box-shadow: 0 -16px 18px var(--panel);
 }
 @media (min-width: 901px) {
   .path {
@@ -401,6 +404,11 @@
   }
   .paywall-topics {
     grid-template-columns: 1fr;
+  }
+  .paywall-actions {
+    position: static;
+    box-shadow: none;
+    padding-top: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
