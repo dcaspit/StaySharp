@@ -149,7 +149,8 @@ html {
 }
 .hero-line {
   display: block;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
   animation: rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .hero-line:nth-child(2) {
@@ -648,10 +649,13 @@ html {
   background: var(--canvas);
 }
 #pricing {
+  min-height: 0;
+  justify-content: flex-start;
   background: #101423;
 }
 #auth {
-  min-height: calc(100dvh - var(--bar-h) - 82px);
+  min-height: 0;
+  justify-content: flex-start;
   background: var(--canvas);
 }
 .section-head {
@@ -1255,9 +1259,20 @@ html {
   pointer-events: none;
   transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.billing-annual {
+  margin: 0 auto 22px;
+  width: fit-content;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: #111525;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
 .price-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .price-card {
@@ -1419,7 +1434,7 @@ html {
 }
 .auth-plan-pills {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 .auth-plan-pill {

@@ -4,31 +4,33 @@ Authoritative guide for any coding or design agent working in `dcaspit/StaySharp
 
 ## Product vision
 
-**DevRealm** is an old-school RPG developer game shipped as a **Steam desktop coding roguelite**.
+**DevRealm** is **the old-school RPG coding gym for real developers who vibe-code all day**, shipped **web-first**.
 
-- Players write real TypeScript to clear dungeons, defeat bosses, level up, and collect loot and gear.
-- After 1.0, free-roam a larger overworld map.
+- Players write real TypeScript by hand (no AI autocomplete) to clear old-school roguelite dungeons, defeat bosses, level up, and collect loot and gear.
+- After the web loop is proven, free-roam a larger overworld map.
 - Target feel: classic 16-bit / old-school RPG charm (SNES, GBA, MapleStory, classic dungeon crawler warmth), crisp pixel / retro-modern UI, juicy level-ups and loot drops.
-- Steam: Windows, macOS, Linux. **$19.99** one-time purchase, optional **$14.99** paid DLC expansions.
-- Package the shared TypeScript / React / Vite app with **Tauri** or **Electron**.
-- Free playable browser demo: Dungeons 1–3 (21 rooms) at [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/). Use it to drive Steam wishlists, organic sharing, and Steam Next Fest traffic.
+- Live web app: [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/). Free play covers **Dungeons 1–3 (21 rooms, zero login wall)**.
+- Planned membership: **Guild Pass, $79/yr**, unlocking **Dungeons 4–10 (49 more rooms)** plus ongoing dungeon drops, roguelite runs, Daily Dungeon archive, and future language realms. Goal: **$250K clean net profit**. Checkout is not wired; keep copy honest (planned status, no fake billing or waitlist).
+- Steam desktop packaging is **paused as an optional Phase 2**. Keep the shared TypeScript / React / Vite codebase portable for a later Tauri or Electron shell.
 
-The current `main` slice is the 70-room campaign. Dungeons 1–3 stay free in the browser; Dungeons 4–10 sit behind the Full Edition paywall until a Steam / desktop license check is plugged in. Steam packaging is the destination; keep the web demo shippable.
+The current `main` slice is the 70-room / 10-biome campaign. Dungeons 1–3 stay free in the browser; Dungeons 4–10 sit behind the Guild Pass gate (`FREE_DUNGEON_COUNT = 3`) until a real web membership check is plugged in. Keep the 70-room campaign, all 10 painted biome maps, and that free/paid boundary intact.
 
 ## Non-goals
 
 - Mobile Dev / React Native / Expo course framing, including “Master of Mobile Development”.
-- SaaS subscription, annual membership, or Boot.dev-style course / tier positioning.
+- Steam-launch storefront framing, $19.99 one-time purchase copy, or treating the browser app as a demo whose only job is Steam wishlists.
+- Boot.dev-style course catalog, 40-hour video lectures, or SaaS dashboard positioning.
 - Dark-pattern fake billing, fake waitlists, or copy that implies a charge or server signup that does not exist.
+- AI autocomplete or other assisted typing in the player editor. The gym is handwritten code.
 - Arbitrary `eval` / `new Function` (or any other host-JS execution) of player code.
-- Treating the landing page as a SaaS dashboard or course catalog. It is the free dungeon demo’s front door.
+- Treating the landing page as a course catalog. It is the free campaign’s front door, with an honest planned Guild Pass card.
 
-## Desktop portability
+## Web portability
 
-Web demo and future Tauri / Electron builds share one codebase.
+The live product is the browser app. A later desktop shell can share one codebase.
 
 - Keep core game logic in `src/engine/` and `src/data/`, independent of storefront chrome.
-- Keep persistence behind `src/engine/storage.ts` and `src/engine/account.ts`. Do not scatter new `localStorage` keys through UI components.
+- Keep persistence behind `src/engine/storage.ts` and `src/engine/account.ts`. Do not scatter new `localStorage` keys through UI components. Optional Supabase guest auth and cloud save sync live in `src/engine/cloud*.ts` and `src/engine/supabase*.ts`; the local save remains the instant cache.
 - Keep platform-ish hooks (audio, preferences) in `src/game.ts`.
 - Player programs run only through `src/engine/codeRunner.ts` inside `src/engine/runner.worker.ts`.
 - Lazy-load heavy views so the web entry stays inside the bundle budget (see below). A desktop shell can reuse the same split.
@@ -51,8 +53,11 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/engine/progression.ts` | Ranks, unlocks, streaks, chests, potions, boss grades S/A/B/C |
 | `src/engine/characterStats.ts` | Combat stats from level, streak, and equipped gear |
 | `src/engine/storage.ts` | Dungeon save load / persist / clear |
-| `src/engine/entitlement.ts` | Free vs Full Edition boundary (`FREE_DUNGEON_COUNT = 3`) |
+| `src/engine/cloudAuth.ts` / `cloudSession.ts` / `cloudSave.ts` | Optional guest Supabase session, GitHub upgrade, save sync |
+| `src/engine/supabaseConfig.ts` / `supabaseClient.ts` | Browser Supabase config; unset env keeps local-only play |
+| `src/engine/entitlement.ts` | Free vs Guild Pass boundary (`FREE_DUNGEON_COUNT = 3`) |
 | `src/engine/account.ts` | Optional local landing handle and plan preference |
+| `src/components/CloudAccountPanel.tsx` | Guest / GitHub account panel on landing and settings |
 | `src/data/biomes.ts` | Ten connected dungeon biome maps |
 | `src/types/rpg.ts` | Shared save, room, gear, and rank types |
 | `src/components/LandingPage.tsx` | `/` landing, section nav, local handle |
@@ -65,7 +70,7 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/components/CodeEditorPanel.tsx` | CodeMirror editor, drafts, Run / Step (lazy from arena) |
 | `src/components/DungeonBoard.tsx` | Tile board, `data-testid="hero"`, feedback line |
 | `src/components/WorldMap.tsx` | `/rooms` connected biome maps and list |
-| `src/components/FullEditionPaywall.tsx` | Honest Full Edition gate for Dungeons 4–10 |
+| `src/components/FullEditionPaywall.tsx` | Honest Guild Pass gate for Dungeons 4–10 |
 | `src/components/CharacterPage.tsx` | Character sheet, inventory, settings |
 | `src/components/BossVictoryCard.tsx` | Boss grade card |
 | `e2e/solutions.ts` | Reference clears for tests only — not the grader |
@@ -120,7 +125,7 @@ Preserve attributes relied on by [`e2e/landing.spec.ts`](e2e/landing.spec.ts), [
 
 **Full clear** (`e2e/rpg-mvp.spec.ts`): `run-code-btn`, `code-editor`, `quest-victory-banner`, `boss-grade`, `hud-level`, `hud-xp`, `equip-slot-head`, `nav-inventory-btn`, `open-chest-btn`, `chest-reward-toast`, `nav-track-btn`, `hud-quests`.
 
-If you change a testid, update the spec in the same PR. Landing e2e currently expects the hero heading to contain `Learn to code`, **Play now** on `landing-enter`, and Guild price text `$9` / `$7`. Those are live contracts until a dedicated UI PR changes both copy and tests.
+If you change a testid, update the spec in the same PR. Landing e2e currently expects the hero heading to contain `Stay sharp`, **Play now** on `landing-enter`, and Guild Pass price text `$79`. Those are live contracts until a dedicated UI PR changes both copy and tests.
 
 ### Accessibility and polish bar
 

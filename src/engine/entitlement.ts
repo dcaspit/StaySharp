@@ -1,9 +1,13 @@
 import { getRoomMeta } from '../data/dungeons/manifest.ts'
 
-/** Dungeons 1–3 (rooms 1–21) ship in the free browser demo. */
+/** Dungeons 1–3 (rooms 1–21) ship free in the browser, with no login wall. */
 export const FREE_DUNGEON_COUNT = 3
 
-export const FULL_EDITION_PRICE = '$19.99'
+/** Planned web membership. Checkout is not live. */
+export const GUILD_PASS_PRICE = '$79/yr'
+
+/** @deprecated Use GUILD_PASS_PRICE. Kept for older imports. */
+export const FULL_EDITION_PRICE = GUILD_PASS_PRICE
 
 export const LOCKED_DUNGEON_TOPICS = [
   { dungeon: 4, title: 'Array & Functional Mastery' },
@@ -15,7 +19,7 @@ export const LOCKED_DUNGEON_TOPICS = [
   { dungeon: 10, title: 'Grandmaster Trials' },
 ] as const
 
-export type FullEditionLicenseSource = 'browser-demo' | 'steam' | 'desktop'
+export type FullEditionLicenseSource = 'browser-demo' | 'guild-pass' | 'steam' | 'desktop'
 
 type LicenseCheck = () => boolean
 
@@ -23,8 +27,8 @@ let readLicense: LicenseCheck = () => false
 let licenseSource: FullEditionLicenseSource = 'browser-demo'
 
 /**
- * Desktop shells can plug in a Steamworks / store license check here
- * without changing UI, dungeon data, or the interpreter.
+ * A later Guild Pass billing check (or optional Phase 2 desktop license)
+ * can plug in here without changing UI, dungeon data, or the interpreter.
  */
 export function setFullEditionLicenseCheck(
   check: LicenseCheck,
@@ -47,7 +51,7 @@ export function hasFullEdition() {
   return readLicense()
 }
 
-/** True when the dungeon sits behind the Full Edition boundary, regardless of license. */
+/** True when the dungeon sits behind the Guild Pass boundary, regardless of license. */
 export function isDungeonPaywalled(dungeonNumber: number) {
   return dungeonNumber > FREE_DUNGEON_COUNT
 }

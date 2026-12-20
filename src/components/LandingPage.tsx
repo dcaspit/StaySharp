@@ -52,48 +52,51 @@ const rooms = DEFAULT_TRACK.nodes
 const plans: {
   id: PlanId
   name: string
-  monthly: string
-  yearly: string
+  price: string
+  period?: string
   tag?: string
   cta: string
   features: string[]
 }[] = [
   {
     id: 'adventurer',
-    name: 'Adventurer',
-    monthly: 'Free',
-    yearly: 'Free',
+    name: 'Free Starter Campaign',
+    price: 'Free',
     cta: 'Play now',
-    features: ['All 7 rooms', 'Gear & paperdoll', 'Local saves'],
+    features: [
+      'Dungeons 1–3 · 21 rooms',
+      'Zero login wall',
+      'Gear, loot, and local saves',
+    ],
   },
   {
     id: 'guild',
-    name: 'Guild Pro',
-    monthly: '$9',
-    yearly: '$7',
+    name: 'Guild Pass',
+    price: '$79',
+    period: '/yr',
     tag: 'Planned',
-    cta: 'Save tier locally',
-    features: ['More tracks', 'Cloud sync', 'Boss run feedback'],
-  },
-  {
-    id: 'team',
-    name: 'Team',
-    monthly: 'Custom',
-    yearly: 'Custom',
-    tag: 'Planned',
-    cta: 'Save tier locally',
-    features: ['Shared rooms', 'Class view', 'Group setup'],
+    cta: 'Save interest locally',
+    features: [
+      'Dungeons 4–10 · all 70 rooms',
+      'Ongoing dungeon drops',
+      'Roguelite runs',
+      'Daily Dungeon archive',
+      'Future language realms',
+    ],
   },
 ]
 
-const guildPlan = plans.find((item) => item.id === 'guild')
-const annualSavingsPct = guildPlan
-  ? Math.round(
-      ((Number(guildPlan.monthly.replace(/\D/g, '')) - Number(guildPlan.yearly.replace(/\D/g, ''))) /
-        Number(guildPlan.monthly.replace(/\D/g, ''))) *
-        100,
-    )
-  : 0
+function planLabel(id: PlanId) {
+  if (id === 'guild') return 'Guild Pass'
+  if (id === 'team') return 'Team Pack'
+  return 'Free Starter Campaign'
+}
+
+function sectionLabel(id: string) {
+  if (id === 'auth') return 'Sign in'
+  if (id === 'pricing') return 'Editions'
+  return id[0].toUpperCase() + id.slice(1)
+}
 
 function Brand({ onClick }: { onClick: () => void }) {
   return (
@@ -120,7 +123,6 @@ export default function LandingPage() {
   const scroll = useScrollProgress()
   const active = useActiveSection(sections)
   const [menu, setMenu] = useState(false)
-  const [yearly, setYearly] = useState(false)
   const [plan, setPlan] = useState<PlanId>('adventurer')
   const [tab, setTab] = useState<'in' | 'up'>('up')
   const [account, setAccount] = useState(() => currentAccount())
@@ -197,7 +199,7 @@ export default function LandingPage() {
                 scrollToId(id)
               }}
             >
-              {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
+              {sectionLabel(id)}
             </a>
           ))}
           <i
@@ -253,7 +255,7 @@ export default function LandingPage() {
                 requestAnimationFrame(() => scrollToId(id))
               }}
             >
-              {id === 'auth' ? 'Sign in' : id[0].toUpperCase() + id.slice(1)}
+              {sectionLabel(id)}
             </a>
           ))}
         </div>
@@ -262,14 +264,15 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1}>
         <section className="landing-hero" data-testid="landing-hero">
           <div className="hero-copy">
-            <p className="landing-kicker">TypeScript Dungeon</p>
+            <p className="landing-kicker">Old-school RPG coding gym</p>
             <h1>
-              <span className="hero-line">Learn to code</span>
-              <span className="hero-line">Escape the Dungeon</span>
+              <span className="hero-line">Stay sharp</span>
+              <span className="hero-line">when you vibe-code all day</span>
             </h1>
             <p className="hero-lead">
-              Write TypeScript to move, jump, fight guards, and escape seven dungeon rooms in your
-              browser. Free to play, with no account needed.
+              Write real TypeScript by hand — no AI autocomplete — to keep your coding reflexes sharp
+              while you clear old-school roguelite dungeons, level up, and collect loot. Dungeons 1–3
+              (21 rooms) are free in the browser, with no login wall.
             </p>
             <div className="hero-actions">
               <a
@@ -300,75 +303,58 @@ export default function LandingPage() {
 
         <section id="dungeon" className="landing-section" data-reveal>
           <div className="section-head dungeon-head">
-            <p className="landing-kicker">7 rooms to escape</p>
-            <h2>Seven rooms, six gear slots</h2>
+            <p className="landing-kicker">Dungeon 1 · then nine more biomes</p>
+            <h2>Seventy rooms, ten painted maps</h2>
           </div>
           <DungeonTrackPreview onPlay={play} onCharacter={() => go('character')} />
         </section>
 
         <section id="pricing" className="landing-section" data-reveal>
           <div className="section-head pricing-head">
-            <h2>Play all seven rooms free</h2>
+            <h2>Play Dungeons 1–3 free</h2>
+            <p>
+              Free play covers the first 21 rooms. Guild Pass is a planned $79/yr web membership for
+              the rest of the campaign and later dungeon drops.
+            </p>
           </div>
-          <div className="billing" role="group" aria-label="Billing period">
-            <button type="button" aria-pressed={!yearly} onClick={() => setYearly(false)}>
-              Monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={yearly}
-              data-testid="pricing-annual"
-              onClick={() => setYearly(true)}
-            >
-              Annual {annualSavingsPct > 0 && <b className="save-tag">-{annualSavingsPct}%</b>}
-            </button>
-            <i
-              className="billing-thumb"
-              aria-hidden="true"
-              style={{ transform: `translate3d(${yearly ? 100 : 0}%, 0, 0)` }}
-            />
-          </div>
+          <p className="billing-annual" data-testid="pricing-annual">
+            Annual membership · planned
+          </p>
           <div className="price-grid">
-            {plans.map((item, i) => {
-              const price = yearly ? item.yearly : item.monthly
-              const paid = item.id === 'guild'
-              return (
-                <article
-                  key={item.id}
-                  className={'price-card panel' + (item.id === 'adventurer' ? ' is-featured' : '')}
-                  style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
+            {plans.map((item, i) => (
+              <article
+                key={item.id}
+                className={'price-card panel' + (item.id === 'adventurer' ? ' is-featured' : '')}
+                style={{ '--stagger': `${i * 70}ms` } as CSSProperties}
+              >
+                <div className="price-card-top">
+                  <h3 className="price-name">{item.name}</h3>
+                  {item.tag && <span className="price-tag">{item.tag}</span>}
+                </div>
+                <p className="price" data-testid={'price-' + item.id}>
+                  <span className="price-value">{item.price}</span>
+                  {item.period && <small>{item.period}</small>}
+                </p>
+                <ul>
+                  {item.features.map((feature, fi) => (
+                    <li key={feature} style={{ transitionDelay: `${80 + fi * 50}ms` }}>
+                      <Check /> {feature}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  className={item.id === 'adventurer' ? 'primary' : 'secondary'}
+                  type="button"
+                  onClick={() => pickPlan(item.id)}
                 >
-                  <div className="price-card-top">
-                    <h3 className="price-name">{item.name}</h3>
-                    {item.tag && <span className="price-tag">{item.tag}</span>}
-                  </div>
-                  <p className="price" data-testid={'price-' + item.id}>
-                    <span key={price + String(yearly)} className="price-value">
-                      {price}
-                    </span>
-                    {paid && <small>{yearly ? '/mo yearly' : '/mo'}</small>}
-                  </p>
-                  <ul>
-                    {item.features.map((feature, fi) => (
-                      <li key={feature} style={{ transitionDelay: `${80 + fi * 50}ms` }}>
-                        <Check /> {feature}
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    className={item.id === 'adventurer' ? 'primary' : 'secondary'}
-                    type="button"
-                    onClick={() => pickPlan(item.id)}
-                  >
-                    {item.cta}
-                  </button>
-                </article>
-              )
-            })}
+                  {item.cta}
+                </button>
+              </article>
+            ))}
           </div>
           <p className="pricing-note">
-            All seven rooms are free now. Guild Pro and Team are planned; choosing either tier saves
-            your preference in this browser only, with no billing or server waitlist active yet.
+            Dungeons 1–3 are free now. Guild Pass ($79/yr) is planned; saving interest stores a local
+            preference in this browser only. There is no checkout, charge, or server waitlist yet.
           </p>
         </section>
 
@@ -403,8 +389,8 @@ export default function LandingPage() {
       <footer className="landing-foot">
         <p>
           {cloudEnabled
-            ? 'DevRealm: TypeScript Dungeon. Progress is cached here and synced when a cloud session is active.'
-            : 'DevRealm: TypeScript Dungeon. Progress stays in this browser.'}
+            ? 'DevRealm: old-school RPG coding gym. Progress is cached here and synced when a cloud session is active.'
+            : 'DevRealm: old-school RPG coding gym. Progress stays in this browser.'}
         </p>
         <a
           href="/rooms"
@@ -507,7 +493,7 @@ function CloudAuthSection({
             </div>
             <div>
               <small>Rooms</small>
-              <strong>{clearedCount} / 7</strong>
+              <strong>{clearedCount} / 70</strong>
             </div>
             <div>
               <small>XP</small>
@@ -618,7 +604,7 @@ function AuthSection({
           <div className="section-head">
             <h2>{account ? `Signed in as ${account.handle}` : 'Save a local handle'}</h2>
             <p>
-              Optional browser profile that labels your HUD and remembers your tier interest on this
+              Optional browser profile that labels your HUD and remembers Guild Pass interest on this
               device. Nothing is sent to a server.
             </p>
           </div>
@@ -633,7 +619,7 @@ function AuthSection({
             </li>
             <li>
               <HardDrive aria-hidden="true" />
-              <span>Optional to play all seven rooms</span>
+              <span>Optional to play Dungeons 1–3</span>
             </li>
           </ul>
           {!account && (
@@ -656,9 +642,7 @@ function AuthSection({
                   <span className="auth-status-pill">Saved locally</span>
                   <h3>{account.handle}</h3>
                   <p className="muted">
-                    <strong className="gold">
-                      {plans.find((item) => item.id === account.plan)?.name ?? 'Adventurer'}
-                    </strong>
+                    <strong className="gold">{planLabel(account.plan)}</strong>
                     {account.plan === 'adventurer' ? ' (Free)' : ' (Planned, saved locally)'}
                   </p>
                 </div>
@@ -670,7 +654,7 @@ function AuthSection({
                 </div>
                 <div>
                   <small>Rooms</small>
-                  <strong>{clearedCount} / 7</strong>
+                  <strong>{clearedCount} / 70</strong>
                 </div>
                 <div>
                   <small>XP</small>
@@ -745,7 +729,7 @@ function AuthSection({
                           aria-pressed={plan === item.id}
                           onClick={() => setPlan(item.id)}
                         >
-                          {item.id === 'team' ? 'Team' : item.name}
+                          {item.id === 'guild' ? 'Guild Pass' : 'Free'}
                         </button>
                       ))}
                     </div>

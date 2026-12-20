@@ -110,7 +110,7 @@ export function WorldMap() {
   const today = save.lastActiveDate === getLocalDateKey()
   const xp = (node: RoomMeta) => node.xpReward * (save.activeXpBoost ? 2 : 1)
   function state(node: RoomMeta) {
-    if (requiresFullEdition(node.id)) return 'Full Edition'
+    if (requiresFullEdition(node.id)) return 'Guild Pass'
     if (save.completedNodeIds.includes(node.id)) return 'Completed'
     if (p.unlockedNodeIds.has(node.id)) return node.id === current.id ? 'Current' : 'Open'
     return 'Locked'
@@ -228,7 +228,7 @@ export function WorldMap() {
                 (paid ? ' is-paid' : '')
               }
               aria-pressed={dungeon === item.dungeonIndex}
-              aria-label={`${meta.name}, ${cleared} of 7 cleared${paid ? ', Full Edition' : ''}`}
+              aria-label={`${meta.name}, ${cleared} of 7 cleared${paid ? ', Guild Pass' : ''}`}
               data-testid={`journey-dungeon-${item.dungeonIndex}`}
               style={{ '--biome-accent': item.palette.accent } as CSSProperties}
               onClick={() => travel(item.dungeonIndex)}
@@ -289,7 +289,7 @@ export function WorldMap() {
             const Icon =
               status === 'Completed'
                 ? Check
-                : status === 'Full Edition'
+                : status === 'Guild Pass'
                   ? LockKeyhole
                   : node.kind === 'boss'
                     ? Skull
@@ -360,7 +360,7 @@ export function WorldMap() {
               </span>
               <small>
                 {info.topic}
-                {isDungeonPaywalled(dungeon) ? ' · Full Edition' : ' · Free demo'}
+                {isDungeonPaywalled(dungeon) ? ' · Guild Pass (planned)' : ' · Free campaign'}
               </small>
             </p>
             {biome.east && nextBiome ? (
@@ -397,7 +397,7 @@ export function WorldMap() {
               {campaignDone
                 ? 'Replay any room or challenge your best grade.'
                 : currentPaywalled
-                  ? 'The Frontier Gate is sealed. Dungeons 4–10 unlock in DevRealm Full Edition.'
+                  ? 'The Frontier Gate is sealed. Dungeons 4–10 unlock with Guild Pass ($79/yr, planned), along with upcoming Daily Dungeon rooms and new dungeon drops.'
                   : `${info.name}: ${current.subtitle}`}
             </p>
           </div>
@@ -415,7 +415,7 @@ export function WorldMap() {
             {campaignDone
               ? 'Victory card'
               : currentPaywalled
-                ? 'Full Edition'
+                ? 'Guild Pass'
                 : resume
                   ? 'Resume room'
                   : !p.completedCount

@@ -127,7 +127,7 @@ export function App() {
       return
     }
     if (paywalled && route.startsWith('room/')) {
-      document.title = 'Full Edition · DevRealm'
+      document.title = 'Guild Pass · DevRealm'
       window.scrollTo(0, 0)
       if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
       return
