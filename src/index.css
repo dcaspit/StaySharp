@@ -140,11 +140,9 @@ small,
 }
 .eyebrow {
   font:
-    700 12px/1.55 Figtree,
+    600 13px/1.4 Figtree,
     sans-serif;
   color: var(--violet);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   margin-bottom: 6px;
 }
 .eyebrow span {
@@ -337,8 +335,7 @@ dialog {
   border: 1px solid #343c5c;
   color: var(--muted);
 }
-.cloud-sync-chip i,
-.hud-sync i {
+.cloud-sync-chip i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -459,11 +456,18 @@ dialog {
 .hud-sync {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 3px;
+  gap: 5px;
+  margin-top: 2px;
+  margin-left: 8px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
+  vertical-align: middle;
+}
+.hud-sync-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 .hud-sync[data-sync='synced'] {
   color: var(--green);
@@ -572,15 +576,16 @@ dialog::backdrop {
 }
 .shell nav a[aria-current] {
   color: #f3efff;
-  background: linear-gradient(100deg, #483774, #302954);
-  box-shadow: inset 0 0 0 1px #605199;
+  background: #262340;
+  box-shadow: inset 0 0 0 1px #5c518f;
 }
 .shell nav a[aria-current] svg {
   color: #d3beff;
 }
 .shell nav a:hover,
 .collapse:hover,
-.hud-actions button:hover {
+.hud-actions button:hover,
+.hud-actions a:hover {
   background-color: #282c43;
   color: white;
 }
@@ -631,7 +636,7 @@ dialog::backdrop {
 .identity > span {
   min-width: 0;
 }
-.identity svg {
+.identity > svg {
   border: 1px solid #564e82;
   background: linear-gradient(140deg, #494577, #292747);
   border-radius: 13px;
@@ -669,10 +674,12 @@ dialog::backdrop {
 }
 .meter span {
   display: block;
+  width: 100%;
   height: 100%;
   background: var(--bar, #fa797f);
   border-radius: inherit;
-  transition: width 0.45s ease;
+  transform-origin: 0 50%;
+  transition: transform 0.45s ease;
 }
 .mp {
   --bar: #5ccffa;
@@ -931,12 +938,62 @@ dialog::backdrop {
   font-size: 15px;
 }
 .eyebrow .xp-tag {
+  display: inline-block;
+  white-space: nowrap;
   color: var(--green);
   background: #203b3b;
   border-radius: 6px;
-  padding: 3px 7px;
-  letter-spacing: 0.025em;
-  margin-left: 12px;
+  padding: 2px 7px;
+  margin-left: 10px;
+}
+.status-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  gap: 0;
+}
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  text-align: left;
+}
+.status-item + .status-item {
+  border-left: 1px solid var(--edge);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.status-item:hover {
+  background: var(--raised);
+}
+.status-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.status-item strong {
+  font-family: var(--display);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.status-item small {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .status-strip {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .status-item + .status-item {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+    border-radius: 10px;
+  }
 }
 .quick-grid,
 .slots {
@@ -982,7 +1039,7 @@ dialog::backdrop {
 }
 .list {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
 }
 .list .counter {
   position: static;
@@ -1006,6 +1063,10 @@ dialog::backdrop {
   height: 36px;
   flex: none;
   border-width: 2px;
+  box-shadow: none;
+}
+.list .node.Current .pin {
+  box-shadow: 0 0 0 2px #b8651b;
 }
 .list .node > svg {
   margin-left: auto;
@@ -1512,7 +1573,8 @@ dialog::backdrop {
 .victory {
   padding: 22px 10px;
   border-radius: 12px;
-  background: radial-gradient(ellipse at center, #453374, #201c43);
+  background: var(--raised);
+  border: 1px solid #4d4578;
   animation: enter 0.3s;
 }
 .victory > svg:first-child {
@@ -1616,6 +1678,7 @@ dialog::backdrop {
   }
   .shell.mini nav a,
   .shell.mini nav .collapse,
+  .shell.mini nav .brand,
   .shell.mini nav a.brand {
     padding: 0;
     gap: 0;
@@ -1679,6 +1742,7 @@ dialog::backdrop {
     display: none;
   }
   .shell nav a,
+  .shell nav .brand,
   .shell nav a.brand {
     padding: 0;
     gap: 0;
@@ -1772,7 +1836,7 @@ dialog::backdrop {
     margin-left: 6px;
     vertical-align: middle;
   }
-  .identity svg {
+  .identity > svg {
     width: 38px;
     height: 38px;
   }
@@ -1814,8 +1878,7 @@ dialog::backdrop {
     --gap: 16px;
   }
   .eyebrow {
-    font-size: 11px;
-    letter-spacing: 0.085em;
+    font-size: 12px;
   }
   .path-head h1 {
     font-size: 24px;
@@ -1824,10 +1887,10 @@ dialog::backdrop {
     flex: none;
   }
   .path-head .eyebrow {
-    font-size: 10px;
+    font-size: 12px;
   }
   .path-head .eyebrow span {
-    margin-inline: 2px;
+    margin-inline: 4px;
   }
   .world:not(.list) .journey {
     aspect-ratio: 288/222;
@@ -1865,8 +1928,9 @@ dialog::backdrop {
     font-size: 11px;
   }
   .next-quest {
+    align-items: start;
     gap: 12px;
-    padding: 16px 14px 19px;
+    padding: 14px 14px 16px;
   }
   .next-quest h2 {
     font-size: 21px;
@@ -1876,7 +1940,7 @@ dialog::backdrop {
     font-size: 14px;
   }
   .next-quest .eyebrow {
-    font-size: 10px;
+    font-size: 12px;
   }
   .eyebrow .xp-tag {
     margin-left: 5px;
@@ -2051,6 +2115,29 @@ dialog::backdrop {
   }
   .hud-inner .rank {
     display: none;
+  }
+}
+@media (max-width: 850px) {
+  .playing .guest-banner.is-compact {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+  .playing .guest-banner.is-compact p {
+    flex: 1 1 auto;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .playing .guest-banner.is-compact .guest-signup-btn {
+    width: auto;
+    flex: none;
+    max-width: 7.8rem;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.2;
   }
 }
 @media (prefers-reduced-motion: reduce) {

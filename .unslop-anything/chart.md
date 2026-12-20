@@ -20,7 +20,8 @@ Learners and developers practicing TypeScript basics in a browser at a desk with
 ## Accepted
 - Dark-only theme (`color-scheme: dark`): deliberate dungeon RPG aesthetic across landing and app, 2026-12-19.
 - `--violet` (`#b9a6ff`) rarity and interactive focus/tab accents: matches the dungeon crystal artwork, 2026-12-19.
+- Dungeon board torchlight/crystal/sprite glows (`src/dungeon.css`) and active map pin glow (`src/map.css`): game-world visual effects over pixel-art tiles and painted biome maps, 2026-12-20.
 
 ## Off limits
 - Business logic and storage schemas (`devrealm.dungeon.ts.v1`, `devrealm.account.v1`, `devrealm.save.v1`).
-- Existing E2E `data-testid` contracts in `e2e/landing.spec.ts`.
+- Existing E2E `data-testid` contracts in `e2e/landing.spec.ts`, `e2e/workspace.spec.ts`, `e2e/campaign-map.spec.ts`, and `e2e/rpg-mvp.spec.ts`.

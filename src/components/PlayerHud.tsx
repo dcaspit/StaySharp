@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Backpack, Flame, Gem, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
+import {
+  Backpack,
+  CloudCheck,
+  CloudOff,
+  Flame,
+  Gem,
+  HardDrive,
+  Map,
+  PanelLeft,
+  RefreshCw,
+  Settings,
+  Shield,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { ACCOUNT_EVENT } from '../engine/account'
 import { CLOUD_EVENT, getCloudUiState } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
@@ -26,6 +40,14 @@ export function PlayerHud() {
   const quest = Boolean(roomId && !requiresFullEdition(roomId))
   const saveStatus = syncLabel(cloud.sync, cloud.configured)
   const saveTone = syncTone(cloud.sync, cloud.configured)
+  const SyncIcon =
+    saveTone === 'synced'
+      ? CloudCheck
+      : saveTone === 'syncing'
+        ? RefreshCw
+        : saveTone === 'offline'
+          ? CloudOff
+          : HardDrive
   useEffect(() => {
     const sync = () => {
       setHandle(currentDisplayHandle())
@@ -103,12 +125,31 @@ export function PlayerHud() {
                   Dev<span>Realm</span>
                 </span>
               </div>
-              <button className="flat" onClick={() => go('path')}>
+              <a
+                className="flat"
+                href="/rooms"
+                onClick={(e) => {
+                  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                    e.preventDefault()
+                    go('path')
+                  }
+                }}
+              >
                 <Map /> Rooms
-              </button>
+              </a>
             </div>
           ) : (
-            <button className="identity" onClick={() => go('character')} title="View character">
+            <a
+              className="identity"
+              href="/character"
+              onClick={(e) => {
+                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                  e.preventDefault()
+                  go('character')
+                }
+              }}
+              title="View character"
+            >
               <HeroSprite size={44} level={p.level} equippedGear={save.equippedGear} />
               <span>
                 <strong>{handle || save.heroName}</strong>{' '}
@@ -122,14 +163,14 @@ export function PlayerHud() {
                   title={saveStatus}
                   aria-label={'Save status: ' + saveStatus}
                 >
-                  <i aria-hidden="true" />
+                  <SyncIcon className="hud-sync-icon" aria-hidden="true" />
                   <span className="hud-sync-label">{saveStatus}</span>
                 </span>
                 <span className="rank" data-testid="hud-rank">
                   {p.rank.title}
                 </span>
               </span>
-            </button>
+            </a>
           )}
           <div className="vitals row">
             <div className="hp">
@@ -161,27 +202,40 @@ export function PlayerHud() {
               Landing page
             </button>
             {quest && (
-              <button
+              <a
                 className="icon"
+                href="/character"
                 title="Character"
-                aria-label={`Character Lv.${p.level}`}
-                onClick={() => go('character')}
+                aria-label={`Character LV.${p.level}`}
+                onClick={(e) => {
+                  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                    e.preventDefault()
+                    go('character')
+                  }
+                }}
               >
-                <HeroSprite size={34} level={p.level} equippedGear={save.equippedGear} /> Lv.{p.level}
-              </button>
+                <HeroSprite size={34} level={p.level} equippedGear={save.equippedGear} />{' '}
+                <small className="gold">LV.{p.level}</small>
+              </a>
             )}
             <span title="Daily streak" data-testid="hud-streak">
               <Flame className="fire" />
               {save.streakDays}d
             </span>
-            <button
-              title="Gems · Open inventory"
+            <a
+              href="/inventory"
+              title="Gems, open inventory"
               aria-label={save.gems + ' gems, open inventory'}
-              onClick={() => go('inventory')}
+              onClick={(e) => {
+                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                  e.preventDefault()
+                  go('inventory')
+                }
+              }}
             >
               <Gem className="cyan" />
               <span data-testid="hud-gems">{save.gems}</span>
-            </button>
+            </a>
             <button
               className="icon"
               title={sound ? 'Mute effects' : 'Enable sound effects'}

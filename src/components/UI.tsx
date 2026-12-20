@@ -49,6 +49,7 @@ export function Dialog({
 }
 
 export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
   return (
     <div
       className="meter"
@@ -58,7 +59,7 @@ export function Meter({ value, max, label }: { value: number; max: number; label
       aria-valuemin={0}
       aria-valuemax={max}
     >
-      <span style={{ width: Math.min(100, (100 * value) / max) + '%' }} />
+      <span style={{ transform: `scaleX(${ratio})` }} />
     </div>
   )
 }

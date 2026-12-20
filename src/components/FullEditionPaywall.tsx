@@ -53,11 +53,11 @@ export function FullEditionPaywall({
   return (
     <Dialog title="Guild Pass" close={close} testId="full-edition-paywall" className="paywall-dialog">
       <p className="paywall-kicker">
-        <LockKeyhole aria-hidden="true" /> Unlock the sealed frontier
+        <LockKeyhole aria-hidden="true" /> Sealed Frontier Gate
       </p>
       <p className="paywall-price">
         Guild Pass <strong>{GUILD_PASS_PRICE}</strong>
-        <span>Planned · early access</span>
+        <span>Planned, early access</span>
       </p>
       <p>
         <strong>
@@ -67,11 +67,13 @@ export function FullEditionPaywall({
         <strong>
           Dungeons {FREE_DUNGEON_COUNT + 1}–10 ({lockedRooms} TypeScript rooms)
         </strong>{' '}
-        unlock with Guild Pass, along with the rest of the campaign.
+        unlock with <strong>Guild Pass</strong> ({GUILD_PASS_PRICE}, planned), along with ongoing dungeon
+        drops, roguelite runs, the Daily Dungeon archive, and future language realms. Billing is not live
+        yet. You can still inspect every biome map beyond the gate.
       </p>
       <ul className="paywall-perks">
         <li>
-          <Check aria-hidden="true" /> Dungeons 4–10 · 49 TypeScript rooms
+          <Check aria-hidden="true" /> Dungeons 4–10, 49 TypeScript rooms
         </li>
         <li>
           <Check aria-hidden="true" /> Ongoing dungeon drops
@@ -94,7 +96,7 @@ export function FullEditionPaywall({
             )
           }
         >
-          Guild Pass {GUILD_PASS_PRICE} — planned
+          Guild Pass {GUILD_PASS_PRICE}, planned
         </button>
         <p className="muted">
           Checkout is not live yet. There is no card form, charge, or waitlist. Save progress with GitHub
