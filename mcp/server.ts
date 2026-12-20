@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,11 +40,15 @@ export interface StaySharpServerOptions {
 
 export function resolveWidgetHtmlPath(customPath?: string): string {
   if (customPath) return resolve(customPath)
-  // Works both when running from `mcp/server.ts` (dev/tsx) and `dist-mcp/server.mjs` (built).
-  if (HERE.endsWith('dist-mcp')) {
-    return resolve(HERE, 'widget/index.html')
+  // Works when running from `dist-mcp/server.mjs` (built), `mcp/server.ts` (dev/tsx),
+  // or a bundled Vercel Function where `dist-mcp/widget/index.html` is relative to `process.cwd()`.
+  const candidates = HERE.endsWith('dist-mcp')
+    ? [resolve(HERE, 'widget/index.html'), resolve(process.cwd(), 'dist-mcp/widget/index.html')]
+    : [resolve(HERE, '../dist-mcp/widget/index.html'), resolve(process.cwd(), 'dist-mcp/widget/index.html')]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
   }
-  return resolve(HERE, '../dist-mcp/widget/index.html')
+  return candidates[0]
 }
 
 export function loadWidgetHtml(options?: StaySharpServerOptions): string {
@@ -352,8 +356,11 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 function setCorsHeaders(res: ServerResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Mcp-Session-Id, Last-Event-ID')
-  res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id')
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, Authorization',
+  )
+  res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, MCP-Protocol-Version')
 }
 
 export interface HttpServerHandle {
