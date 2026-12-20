@@ -9,6 +9,7 @@ import { applyNodeCompletion, calculateBossGrade } from '../engine/progression'
 import { spawn, type Frame } from '../engine/dungeon'
 import type { QuestNode } from '../types/rpg'
 import { DungeonBoard } from './DungeonBoard'
+import { GuestProgressBanner } from './GuestProgressBanner'
 import { Dialog } from './UI'
 
 const CodeEditorPanel = lazy(() => import('./CodeEditorPanel'))
@@ -270,6 +271,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                   ? `+${reward.xpGained} XP · +${reward.gemsGained} gems · ${reward.unlockedEquipment.map((item) => item.name).join(', ')}`
                   : 'Replay complete · Rewards already collected'}
               </small>
+              <GuestProgressBanner />
               <div className="row wrap">
                 {boss && (
                   <button className="primary" onClick={showVictory}>

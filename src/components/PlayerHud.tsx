@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Backpack, Flame, Gem, House, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
+import { Backpack, Flame, Gem, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
 import { ACCOUNT_EVENT } from '../engine/account'
 import { CLOUD_EVENT, getCloudUiState } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
 import { requiresFullEdition } from '../engine/entitlement'
 import { preference, remember, useGame, type Page } from '../game'
+import { GuestProgressBanner } from './GuestProgressBanner'
 import { syncLabel, syncTone } from './cloudStatus'
 import { HeroSprite } from './Sprites'
 import { Meter } from './UI'
@@ -17,7 +18,7 @@ const links = [
 ] as const
 
 export function PlayerHud() {
-  const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
+  const { save, progress: p, stats, route, go, sound, toggleSound, requestLanding } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
   const [handle, setHandle] = useState(() => currentDisplayHandle())
   const [cloud, setCloud] = useState(getCloudUiState)
@@ -64,24 +65,21 @@ export function PlayerHud() {
     <header className={'shell' + (mini ? ' mini' : '') + (quest ? ' playing' : '')}>
       {!quest && (
         <nav aria-label="Main">
-          <a
-            className="brand"
-            href="/"
-            title="DevRealm · Home"
-            aria-label="DevRealm · Home"
-            onClick={(e) => {
-              if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                e.preventDefault()
-                go('home')
-              }
-            }}
-          >
+          <div className="brand" aria-label="DevRealm">
             <img alt="" width="32" height="32" src="/favicon.svg" />
             <span>
               Dev<span>Realm</span>
             </span>
-          </a>
+          </div>
           {links.map(([page]) => link(page))}
+          <button
+            type="button"
+            className="landing-exit"
+            data-testid="exit-landing-btn"
+            onClick={requestLanding}
+          >
+            Landing page
+          </button>
           <button
             className="collapse"
             aria-label={mini ? 'Expand navigation' : 'Collapse navigation'}
@@ -99,21 +97,12 @@ export function PlayerHud() {
         <div className="hud-inner between">
           {quest ? (
             <div className="game-links row">
-              <a
-                className="brand"
-                href="/"
-                onClick={(e) => {
-                  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                    e.preventDefault()
-                    go('home')
-                  }
-                }}
-              >
+              <div className="brand" aria-label="DevRealm">
                 <img width="30" height="30" src="/favicon.svg" alt="" />
                 <span>
                   Dev<span>Realm</span>
                 </span>
-              </a>
+              </div>
               <button className="flat" onClick={() => go('path')}>
                 <Map /> Rooms
               </button>
@@ -163,8 +152,13 @@ export function PlayerHud() {
             </div>
           </div>
           <div className="hud-actions row">
-            <button className="icon" title="Landing page" aria-label="Back to landing page" onClick={() => go('home')}>
-              <House />
+            <button
+              type="button"
+              className="landing-exit hud-landing-exit"
+              data-testid={quest ? 'exit-landing-btn' : 'hud-exit-landing-btn'}
+              onClick={requestLanding}
+            >
+              Landing page
             </button>
             {quest && (
               <button
@@ -200,6 +194,7 @@ export function PlayerHud() {
           </div>
         </div>
       </div>
+      <GuestProgressBanner compact />
     </header>
   )
 }

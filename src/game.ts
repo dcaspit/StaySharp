@@ -15,6 +15,7 @@ export interface Game {
   play: (effect: 'hit' | 'win' | 'loot' | 'miss') => void
   showVictory: () => void
   saved: boolean
+  requestLanding: () => void
 }
 export const GameContext = createContext<Game | null>(null)
 export function useGame() {

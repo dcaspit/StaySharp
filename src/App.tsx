@@ -1,8 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { GuestExitDialog } from './components/GuestExitDialog'
 import { PlayerHud } from './components/PlayerHud'
 import { CAMPAIGN_TRACK, getRoomMeta, loadRoom } from './data/dungeons'
 import { computeCharacterStats } from './engine/characterStats'
+import { getCloudUiState } from './engine/cloudAuth'
 import { requiresFullEdition } from './engine/entitlement'
+import { isGuestPlayer, shouldWarnGuestLeave, startGuestPlay } from './engine/guestIdentity'
 import { activeStreak, getPlayerProgress } from './engine/progression'
 import { loadSaveState, persistSaveState } from './engine/storage'
 import { GameContext, chime, preference, remember, type Route } from './game'
@@ -40,6 +43,7 @@ export function App() {
   const progress = useMemo(() => getPlayerProgress(save, CAMPAIGN_TRACK), [save])
   const stats = useMemo(() => computeCharacterStats(save, progress.level), [save, progress.level])
   const [route, setRoute] = useState(currentRoute)
+  const [guestExit, setGuestExit] = useState(false)
   const mounted = useRef(false)
   const saveRef = useRef(save)
   const roomId = route.startsWith('room/') ? route.slice(5) : ''
@@ -78,6 +82,20 @@ export function App() {
       live = false
     }
   }, [])
+  useEffect(() => {
+    if (home) return
+    void startGuestPlay()
+  }, [home])
+  useEffect(() => {
+    if (home) return
+    function onLeave(event: BeforeUnloadEvent) {
+      if (!shouldWarnGuestLeave(getCloudUiState().kind, saveRef.current)) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [home])
   useEffect(() => {
     void import('./engine/cloudSession.ts').then((mod) => {
       if (!mod.isApplyingRemoteSave()) mod.queueCloudSave(save)
@@ -147,6 +165,13 @@ export function App() {
     setSound(!sound)
     if (!sound) chime('hit')
   }
+  const requestLanding = useCallback(() => {
+    if (isGuestPlayer(getCloudUiState().kind)) {
+      setGuestExit(true)
+      return
+    }
+    go('home')
+  }, [go])
   return (
     <GameContext.Provider
       value={{
@@ -163,6 +188,7 @@ export function App() {
           if (sound) chime(effect)
         },
         showVictory: () => setVictory(true),
+        requestLanding,
       }}
     >
       <a href="#main" className="skip">
@@ -198,6 +224,15 @@ export function App() {
               </Suspense>
             )}
           </main>
+          {guestExit && (
+            <GuestExitDialog
+              close={() => setGuestExit(false)}
+              leave={() => {
+                setGuestExit(false)
+                go('home')
+              }}
+            />
+          )}
         </>
       )}
     </GameContext.Provider>

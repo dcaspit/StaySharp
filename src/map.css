@@ -269,6 +269,46 @@
   color: var(--gold);
   font-weight: 700;
 }
+.paywall-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  font: 600 28px var(--display);
+}
+.paywall-price strong {
+  color: var(--gold);
+}
+.paywall-price span {
+  font: 700 13px Figtree, sans-serif;
+  color: var(--muted);
+}
+.paywall-perks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.paywall-perks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paywall-perks svg {
+  width: 16px;
+  height: 16px;
+  color: var(--green);
+  flex: none;
+}
+.paywall-convert {
+  display: grid;
+  gap: 10px;
+}
+.paywall-convert .primary,
+.paywall-convert .cloud-github-btn {
+  width: 100%;
+}
 .paywall-topics {
   margin: 0;
   padding: 0;
@@ -307,12 +347,22 @@
   background: var(--panel);
   box-shadow: 0 -16px 18px var(--panel);
 }
+.paywall-convert .muted {
+  font-size: 14px;
+}
+@media (max-width: 630px) {
+  .paywall-convert .cloud-github-btn {
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+}
 @media (min-width: 901px) {
   .path {
     gap: 14px;
   }
   .world.biome-world:not(.list) .journey {
-    width: min(100%, calc((100dvh - 248px) * 16 / 9));
+    width: min(100%, calc((100dvh - 292px) * 16 / 9));
     margin-inline: auto;
   }
 }

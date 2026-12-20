@@ -125,7 +125,7 @@ Preserve attributes relied on by [`e2e/landing.spec.ts`](e2e/landing.spec.ts), [
 
 **Full clear** (`e2e/rpg-mvp.spec.ts`): `run-code-btn`, `code-editor`, `quest-victory-banner`, `boss-grade`, `hud-level`, `hud-xp`, `equip-slot-head`, `nav-inventory-btn`, `open-chest-btn`, `chest-reward-toast`, `nav-track-btn`, `hud-quests`.
 
-If you change a testid, update the spec in the same PR. Landing e2e currently expects the hero heading to contain `Stay sharp`, **Play now** on `landing-enter`, and Guild Pass price text `$79`. Those are live contracts until a dedicated UI PR changes both copy and tests.
+If you change a testid, update the spec in the same PR. Landing e2e currently expects the hero heading to contain `Stay sharp`, **Start as Guest** on `landing-enter`, **Sign in with GitHub** on `landing-github`, and Guild Pass price text `$79`. Those are live contracts until a dedicated UI PR changes both copy and tests.
 
 ### Accessibility and polish bar
 

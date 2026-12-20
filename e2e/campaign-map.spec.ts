@@ -17,6 +17,8 @@ test('moving between maps updates each biome from the keep to the frontier', asy
   await expect(page.getByTestId('map-portal-east')).toContainText('Frontier Gate')
 
   await page.getByTestId('map-portal-east').click()
+  await expect(page.getByTestId('full-edition-paywall')).toBeVisible()
+  await page.getByRole('button', { name: 'Keep exploring maps' }).click()
   await expect(page.getByTestId('biome-map')).toHaveAttribute('data-dungeon', '4')
   await expect(page.getByTestId('biome-map')).toHaveAttribute('data-biome', 'foundry-aqueducts')
 
@@ -35,11 +37,13 @@ test('dungeons 1–3 stay playable while dungeon 4–10 rooms open the Full Edit
 
   await page.goto('/rooms')
   await page.getByTestId('journey-dungeon-4').click()
-  await page.getByRole('button', { name: /Room 22:/ }).click()
   const paywall = page.getByTestId('full-edition-paywall')
   await expect(paywall).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /Room 22:/ }).click()
+  await expect(paywall).toBeVisible()
   await expect(paywall).toContainText('Dungeons 1–3 (21 rooms)')
-  await expect(paywall).toContainText('Dungeons 4–10 (49 more rooms')
+  await expect(paywall).toContainText('Dungeons 4–10 (49 TypeScript rooms)')
   await expect(paywall).toContainText('$79/yr')
   await expect(paywall).toContainText('Guild Pass')
   await expect(paywall).not.toContainText('Steam')

@@ -11,6 +11,7 @@ import { activateXpPotion, RANKS, openNextChest, questGems } from '../engine/pro
 import { createInitialSaveState } from '../engine/storage'
 import type { CharacterSheetStats, EquipmentItem, EquipmentSlot, PlayerSaveState } from '../types/rpg'
 import { useGame } from '../game'
+import { GuestProgressBanner } from './GuestProgressBanner'
 import { Dialog, Meter } from './UI'
 import { EmptySlotSprite, ItemSprite } from './ItemSprites'
 import { BadgeIcon, HeroSprite } from './Sprites'
@@ -685,12 +686,13 @@ function Inventory() {
 }
 
 function Settings() {
-  const { save, update, sound, toggleSound, go, saved } = useGame()
+  const { save, update, sound, toggleSound, go, saved, requestLanding } = useGame()
   const [name, setName] = useState(save.heroName)
   const [confirm, setConfirm] = useState(false)
   return (
     <div className="stack">
       <h1>Settings</h1>
+      <GuestProgressBanner />
       <form
         className="panel pad stack"
         onSubmit={(e) => {
@@ -721,6 +723,14 @@ function Settings() {
       </div>
       <button className="secondary" aria-pressed={sound} onClick={toggleSound}>
         Sound effects: {sound ? 'on' : 'off'}
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        data-testid="settings-exit-landing-btn"
+        onClick={requestLanding}
+      >
+        Exit to landing page
       </button>
       <p className="muted">
         {saved

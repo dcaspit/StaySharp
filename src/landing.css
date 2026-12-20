@@ -190,6 +190,16 @@ html {
 .demo-run:active:not(:disabled) {
   transform: translateY(1px) scale(0.98);
 }
+.landing-github {
+  min-height: 48px;
+  padding: 11px 18px;
+}
+.hero-guest-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
 /* Live Looping Interpreter Showcase (zero hover tilt/movement) */
 .diorama {
   position: relative;
@@ -1927,10 +1937,15 @@ html {
     justify-content: center;
     margin-top: 18px;
   }
-  .hero-actions .primary {
+  .hero-actions .primary,
+  .hero-actions .landing-github {
     width: min(100%, 300px);
     min-height: 50px;
     font-size: 17px;
+  }
+  .hero-guest-note {
+    margin-inline: auto;
+    max-width: 22rem;
   }
   .diorama-code {
     font-size: 11px;

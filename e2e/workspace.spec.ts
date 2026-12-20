@@ -37,7 +37,7 @@ test('step, resume, debug, save a draft and rerun with the keyboard', async ({ p
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Continue as Guest')
 })
 
 test('equipment, potion and old campaign isolation', async ({ page }) => {
@@ -68,7 +68,7 @@ test('character page shows visual item tiles with hover stat tooltips and live p
 
   if (!isMobile) {
     // Sidebar DevRealm brand renders on a single line and collapses cleanly into the mini rail
-    const brandText = page.locator('.shell nav a.brand > span')
+    const brandText = page.locator('.shell nav .brand > span')
     await expect(brandText).toBeVisible()
     const brandBox = await brandText.boundingBox()
     expect(brandBox).not.toBeNull()
@@ -100,4 +100,40 @@ test('character page shows visual item tiles with hover stat tooltips and live p
     await expect(page.getByTestId('selected-item-bar')).toContainText('Crown of Escape')
     await expect(page.getByTestId('selected-item-bar')).toContainText('+80 HP')
   }
+})
+
+test('guest warning stays visible and brand click does not leave the game', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/rooms')
+  await expect(page.getByTestId('guest-progress-warning')).toBeVisible()
+  await expect(page.getByTestId('guest-progress-warning')).toContainText('lost')
+  await expect(page.getByTestId('guest-signup-btn')).toHaveText('Sign up to save progress')
+  expect((await page.context().cookies()).some((cookie) => cookie.name === 'devrealm_guest_id')).toBe(true)
+  if (!isMobile) {
+    await page.locator('.shell nav .brand').click()
+    await expect(page).toHaveURL(/\/rooms$/)
+  }
+  await page.getByTestId('guest-signup-btn').click()
+  await expect(page.getByTestId('guest-progress-warning')).toContainText('cloud configuration')
+  await page.goto('/settings')
+  await expect(page.getByTestId('guest-progress-warning').first()).toBeVisible()
+  await expect(page.getByTestId('settings-exit-landing-btn')).toHaveText('Exit to landing page')
+})
+
+test('locked dungeon tracks open the Guild Pass conversion popup immediately', async ({ page }) => {
+  await page.goto('/rooms')
+  await page.getByTestId('journey-dungeon-4').click()
+  const paywall = page.getByTestId('full-edition-paywall')
+  await expect(paywall).toBeVisible()
+  await expect(paywall).toContainText('Guild Pass')
+  await expect(paywall).toContainText('$79/yr')
+  await expect(paywall.getByTestId('paywall-upgrade-btn')).toBeVisible()
+  await expect(paywall.getByTestId('paywall-github-btn')).toBeVisible()
+  await expect(page.locator('input[type="password"], input[autocomplete="cc-number"]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(paywall).toHaveCount(0)
+  await page.getByTestId('map-portal-east').click()
+  await expect(page.getByTestId('full-edition-paywall')).toBeVisible()
 })
