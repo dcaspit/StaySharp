@@ -12,7 +12,7 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
     save.bossVictories[CAMPAIGN_TRACK.id] ??
     Object.values(save.bossVictories).at(-1)
   const [message, setMessage] = useState('')
-  const text = `${save.heroName} escaped the TypeScript dungeon · Grade ${victory?.grade} · ${save.xp} XP · DevRealm ${location.origin}`
+  const text = `${save.heroName} escaped the TypeScript dungeon, Grade ${victory?.grade}, ${save.xp} XP, DevRealm ${location.origin}`
   async function share() {
     try {
       if (navigator.share) await navigator.share({ text })
@@ -31,17 +31,17 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
         <h2>Dungeon escaped!</h2>
         <HeroSprite level={progress.level} equippedGear={save.equippedGear} size={120} />
         <h3>
-          {save.heroName} · {progress.rank.title}
+          {save.heroName}, {progress.rank.title}
         </h3>
         <p>
           Best grade{' '}
           <strong className="gold" data-testid="boss-grade">
             {victory?.grade}
-          </strong>{' '}
-          · {save.xp} XP
+          </strong>
+          , {save.xp} XP
         </p>
         <small>
-          {victory?.mistakes} mistakes · {victory?.hintsUsed} unprotected hints
+          {victory?.mistakes} mistakes, {victory?.hintsUsed} unprotected hints
         </small>
       </div>
       <p className="muted">

@@ -207,11 +207,25 @@ export default function CodeEditorPanel({
         </div>
       </div>
       <div className="source" ref={mount} />
-      <div className="shortcuts">
-        {['(', ')', '"', ',', ';', '{', '}', ':', '='].map((key) => (
+      <div className="shortcuts" role="group" aria-label="Insert code symbols">
+        {(
+          [
+            ['(', 'Insert opening parenthesis'],
+            [')', 'Insert closing parenthesis'],
+            ['"', 'Insert double quote'],
+            [',', 'Insert comma'],
+            [';', 'Insert semicolon'],
+            ['{', 'Insert opening brace'],
+            ['}', 'Insert closing brace'],
+            [':', 'Insert colon'],
+            ['=', 'Insert equals sign'],
+          ] as const
+        ).map(([key, label]) => (
           <button
+            type="button"
             disabled={busy}
             key={key}
+            aria-label={label}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               const v = view.current!

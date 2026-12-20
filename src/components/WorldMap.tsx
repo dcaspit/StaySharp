@@ -141,6 +141,7 @@ export function WorldMap() {
   const campaignDone = p.completedCount === p.totalNodes
   const currentPaywalled = requiresFullEdition(current.id)
   const info = DUNGEONS[dungeon - 1]
+  const currentDungeonInfo = DUNGEONS[current.dungeonIndex - 1]
   const prevBiome = dungeon > 1 ? getBiome(dungeon - 1) : undefined
   const nextBiome = dungeon < 10 ? getBiome(dungeon + 1) : undefined
   useEffect(() => {
@@ -151,7 +152,11 @@ export function WorldMap() {
     function onKey(event: KeyboardEvent) {
       if (preview || paywall) return
       const target = event.target
-      if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, [contenteditable="true"], .toggle, .journey-bar')
+      )
+        return
       if (event.key === 'ArrowRight' && dungeon < 10) {
         event.preventDefault()
         setSlide('next')
@@ -179,6 +184,51 @@ export function WorldMap() {
     setDungeon(3)
     if (route.startsWith('room/')) go('path')
   }
+
+  const nextQuestCard = (
+    <div className="next-quest">
+      <div className="enemy-tile">
+        <MonsterSprite sprite={current.kind === 'boss' ? 'lord-jank' : 'flex-slime'} size={68} />
+      </div>
+      <div>
+        <p className="eyebrow gold">
+          {campaignDone
+            ? 'Campaign complete'
+            : `Dungeon ${current.dungeonIndex}, Room ${current.order}: ${current.concept}`}
+          {!campaignDone && <span className="xp-tag">+{xp(current)} XP</span>}
+        </p>
+        <h2>{campaignDone ? 'The Grandmaster has fallen' : current.title}</h2>
+        <p className="muted">
+          {campaignDone
+            ? 'Replay any room or challenge your best grade.'
+            : currentPaywalled
+              ? 'The Frontier Gate is sealed. Dungeons 4–10 unlock with Guild Pass ($79/yr, planned), along with upcoming Daily Dungeon rooms and new dungeon drops.'
+              : `${currentDungeonInfo.name}: ${current.subtitle}`}
+        </p>
+      </div>
+      <button
+        className="primary"
+        data-testid="continue-quest-btn"
+        onClick={() => {
+          if (campaignDone) showVictory()
+          else if (currentPaywalled) {
+            setPaywallDismissed(false)
+            setPaywallOpen(true)
+          } else start(current)
+        }}
+      >
+        {campaignDone
+          ? 'Victory card'
+          : currentPaywalled
+            ? 'Guild Pass'
+            : resume
+              ? 'Resume room'
+              : !p.completedCount
+                ? 'Start room'
+                : 'Continue room'}
+      </button>
+    </div>
+  )
 
   return (
     <div className="stack path">
@@ -237,7 +287,7 @@ export function WorldMap() {
               <span className="journey-copy">
                 <strong>{meta.name}</strong>
                 <small>
-                  {item.name} · {cleared}/7
+                  {item.name} ({cleared}/7)
                 </small>
               </span>
               {paid ? <LockKeyhole aria-hidden="true" /> : item.dungeonIndex === 10 ? <Skull aria-hidden="true" /> : null}
@@ -262,6 +312,7 @@ export function WorldMap() {
           } as CSSProperties
         }
       >
+        {list && nextQuestCard}
         <div
           className="journey biome-stage"
           data-testid="biome-map"
@@ -323,7 +374,7 @@ export function WorldMap() {
                         Room {node.order}: {node.title}
                       </strong>
                       <small>
-                        {node.concept} · {status}
+                        {node.concept} ({status})
                       </small>
                     </span>
                     <ChevronRight />
@@ -356,11 +407,11 @@ export function WorldMap() {
             )}
             <p className="biome-heading">
               <span>
-                Dungeon {dungeon} · {biome.name}
+                Dungeon {dungeon}: {biome.name}
               </span>
               <small>
                 {info.topic}
-                {isDungeonPaywalled(dungeon) ? ' · Guild Pass (planned)' : ' · Free campaign'}
+                {isDungeonPaywalled(dungeon) ? ', Guild Pass (planned)' : ', Free campaign'}
               </small>
             </p>
             {biome.east && nextBiome ? (
@@ -381,80 +432,35 @@ export function WorldMap() {
             )}
           </div>
         )}
-        <div className="next-quest">
-          <div className="enemy-tile">
-            <MonsterSprite sprite={current.kind === 'boss' ? 'lord-jank' : 'flex-slime'} size={68} />
-          </div>
-          <div>
-            <p className="eyebrow gold">
-              {campaignDone
-                ? 'Campaign complete'
-                : `Dungeon ${current.dungeonIndex} · Room ${current.order} · ${current.concept}`}
-              {!campaignDone && <span className="xp-tag">+{xp(current)} XP</span>}
-            </p>
-            <h2>{campaignDone ? 'The Grandmaster has fallen' : current.title}</h2>
-            <p className="muted">
-              {campaignDone
-                ? 'Replay any room or challenge your best grade.'
-                : currentPaywalled
-                  ? 'The Frontier Gate is sealed. Dungeons 4–10 unlock with Guild Pass ($79/yr, planned), along with upcoming Daily Dungeon rooms and new dungeon drops.'
-                  : `${info.name}: ${current.subtitle}`}
-            </p>
-          </div>
-          <button
-            className="primary"
-            data-testid="continue-quest-btn"
-            onClick={() => {
-              if (campaignDone) showVictory()
-              else if (currentPaywalled) {
-                setPaywallDismissed(false)
-                setPaywallOpen(true)
-              } else start(current)
-            }}
-          >
-            {campaignDone
-              ? 'Victory card'
-              : currentPaywalled
-                ? 'Guild Pass'
-                : resume
-                  ? 'Resume room'
-                  : !p.completedCount
-                    ? 'Start room'
-                    : 'Continue room'}{' '}
-            <ArrowRight />
-          </button>
-        </div>
+        {!list && nextQuestCard}
       </section>
-      <div className="quick-grid">
-        <button className="panel" onClick={() => go('inventory')}>
-          <Flame className="fire" />
-          <span>
-            <strong>{save.streakDays ? `${save.streakDays}-day streak` : 'Daily streak'}</strong>
-            <small>{today ? 'Room cleared today' : 'Clear a room today'}</small>
-          </span>
-          <ChevronRight />
+      <div className="status-strip panel" aria-label="Progress and inventory shortcuts">
+        <button
+          className="status-item"
+          onClick={() => {
+            if (!today && !currentPaywalled && !campaignDone) start(current)
+            else go('character')
+          }}
+        >
+          <Flame className="fire" aria-hidden="true" />
+          <strong>{save.streakDays ? `${save.streakDays}-day streak` : 'Daily streak'}</strong>
+          <small>{today ? 'Cleared today' : 'Clear a room today'}</small>
         </button>
-        <button className="panel" onClick={() => go('inventory')}>
-          <PackageOpen className="gold" />
-          <span>
-            <strong>Loot chests</strong>
-            <small>
-              {save.pendingChests.length
-                ? `${save.pendingChests.length} ready to open`
-                : 'Earn one per new room'}
-            </small>
-          </span>
-          <ChevronRight />
+        <button className="status-item" onClick={() => go('inventory')}>
+          <PackageOpen className="gold" aria-hidden="true" />
+          <strong>Loot chests</strong>
+          <small>
+            {save.pendingChests.length
+              ? `${save.pendingChests.length} ready`
+              : '1 per new room'}
+          </small>
         </button>
-        <button className="panel" onClick={() => go('inventory')}>
-          <FlaskConical className="purple" />
-          <span>
-            <strong>XP potion</strong>
-            <small>
-              {save.activeXpBoost ? 'Double XP active' : `${save.inventory.xpPotions} in inventory`}
-            </small>
-          </span>
-          <ChevronRight />
+        <button className="status-item" onClick={() => go('inventory')}>
+          <FlaskConical className="purple" aria-hidden="true" />
+          <strong>XP potion</strong>
+          <small>
+            {save.activeXpBoost ? 'Double XP active' : `${save.inventory.xpPotions} in bag`}
+          </small>
         </button>
       </div>
       {preview && (
@@ -464,7 +470,7 @@ export function WorldMap() {
             <div>
               {preview.concept}
               <p className="muted">
-                {preview.kind === 'boss' ? 'Dungeon boss' : 'TypeScript'} · Dungeon {preview.dungeonIndex} ·{' '}
+                {preview.kind === 'boss' ? 'Dungeon boss' : 'TypeScript'}, Dungeon {preview.dungeonIndex},{' '}
                 {preview.order < 8 ? 'Beginner' : preview.kind === 'boss' ? 'Advanced' : 'Intermediate'}
               </p>
             </div>
@@ -473,7 +479,7 @@ export function WorldMap() {
           <p className="gold">
             {state(preview) === 'Completed'
               ? 'Rewards collected'
-              : `+${xp(preview)} XP · +${questGems(save)} gems · Loot chest`}
+              : `+${xp(preview)} XP, +${questGems(save)} gems, Loot chest`}
           </p>
           <p>
             Equipment:{' '}
@@ -487,7 +493,7 @@ export function WorldMap() {
             </p>
           ) : (
             <button className="primary" onClick={() => start(preview)}>
-              {state(preview) === 'Completed' ? 'Replay' : 'Enter room'} <ArrowRight />
+              {state(preview) === 'Completed' ? 'Replay' : 'Enter room'}
             </button>
           )}
         </Dialog>
