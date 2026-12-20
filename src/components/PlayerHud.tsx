@@ -6,7 +6,6 @@ import {
   Flame,
   Gem,
   HardDrive,
-  House,
   Map,
   PanelLeft,
   RefreshCw,
@@ -20,6 +19,7 @@ import { CLOUD_EVENT, getCloudUiState } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
 import { requiresFullEdition } from '../engine/entitlement'
 import { preference, remember, useGame, type Page } from '../game'
+import { GuestProgressBanner } from './GuestProgressBanner'
 import { syncLabel, syncTone } from './cloudStatus'
 import { HeroSprite } from './Sprites'
 import { Meter } from './UI'
@@ -32,7 +32,7 @@ const links = [
 ] as const
 
 export function PlayerHud() {
-  const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
+  const { save, progress: p, stats, route, go, sound, toggleSound, requestLanding } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
   const [handle, setHandle] = useState(() => currentDisplayHandle())
   const [cloud, setCloud] = useState(getCloudUiState)
@@ -87,24 +87,21 @@ export function PlayerHud() {
     <header className={'shell' + (mini ? ' mini' : '') + (quest ? ' playing' : '')}>
       {!quest && (
         <nav aria-label="Main">
-          <a
-            className="brand"
-            href="/"
-            title="DevRealm · Home"
-            aria-label="DevRealm · Home"
-            onClick={(e) => {
-              if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                e.preventDefault()
-                go('home')
-              }
-            }}
-          >
+          <div className="brand" aria-label="DevRealm">
             <img alt="" width="32" height="32" src="/favicon.svg" />
             <span>
               Dev<span>Realm</span>
             </span>
-          </a>
+          </div>
           {links.map(([page]) => link(page))}
+          <button
+            type="button"
+            className="landing-exit"
+            data-testid="exit-landing-btn"
+            onClick={requestLanding}
+          >
+            Landing page
+          </button>
           <button
             className="collapse"
             aria-label={mini ? 'Expand navigation' : 'Collapse navigation'}
@@ -122,21 +119,12 @@ export function PlayerHud() {
         <div className="hud-inner between">
           {quest ? (
             <div className="game-links row">
-              <a
-                className="brand"
-                href="/"
-                onClick={(e) => {
-                  if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                    e.preventDefault()
-                    go('home')
-                  }
-                }}
-              >
+              <div className="brand" aria-label="DevRealm">
                 <img width="30" height="30" src="/favicon.svg" alt="" />
                 <span>
                   Dev<span>Realm</span>
                 </span>
-              </a>
+              </div>
               <a
                 className="flat"
                 href="/rooms"
@@ -205,26 +193,20 @@ export function PlayerHud() {
             </div>
           </div>
           <div className="hud-actions row">
-            <a
-              className="icon hud-home"
-              href="/"
-              title="Landing page"
-              aria-label="Back to landing page"
-              onClick={(e) => {
-                if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                  e.preventDefault()
-                  go('home')
-                }
-              }}
+            <button
+              type="button"
+              className="landing-exit hud-landing-exit"
+              data-testid={quest ? 'exit-landing-btn' : 'hud-exit-landing-btn'}
+              onClick={requestLanding}
             >
-              <House />
-            </a>
+              Landing page
+            </button>
             {quest && (
               <a
                 className="icon"
                 href="/character"
                 title="Character"
-                aria-label={`Character Lv.${p.level}`}
+                aria-label={`Character LV.${p.level}`}
                 onClick={(e) => {
                   if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
                     e.preventDefault()
@@ -266,6 +248,7 @@ export function PlayerHud() {
           </div>
         </div>
       </div>
+      <GuestProgressBanner compact />
     </header>
   )
 }

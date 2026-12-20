@@ -3,6 +3,7 @@ import { Trophy } from 'lucide-react'
 import { CAMPAIGN_TRACK } from '../data/dungeons'
 import { useGame } from '../game'
 import { Dialog } from './UI'
+import { GuestProgressBanner } from './GuestProgressBanner'
 import { HeroSprite } from './Sprites'
 
 export default function BossVictoryCard({ close }: { close: () => void }) {
@@ -48,6 +49,7 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
         Dungeons 1–3 stay free. Guild Pass ($79/yr, planned) unlocks Dungeons 4–10, upcoming Daily
         Dungeon rooms, and new dungeon drops. Billing is not live yet.
       </p>
+      <GuestProgressBanner />
       <p role="status">{message}</p>
       <button
         className="primary"

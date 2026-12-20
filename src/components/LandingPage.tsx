@@ -25,8 +25,15 @@ import {
   validatePassword,
   type PlanId,
 } from '../engine/account'
-import { CLOUD_EVENT } from '../engine/cloudAuth'
+import { CLOUD_EVENT, continueWithProvider } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
+import {
+  GUEST_EVENT,
+  isPermanentAccount,
+  isReturningGuest,
+  landingEnterLabel,
+  startGuestPlay,
+} from '../engine/guestIdentity'
 import { isSupabaseConfigured } from '../engine/supabaseConfig'
 import { kindLabel } from './cloudStatus'
 import { useCloudUiState } from './useCloudUiState'
@@ -98,6 +105,17 @@ function sectionLabel(id: string) {
   return id[0].toUpperCase() + id.slice(1)
 }
 
+function GitHubMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+      />
+    </svg>
+  )
+}
+
 function Brand({ onClick }: { onClick: () => void }) {
   return (
     <a
@@ -128,11 +146,17 @@ export default function LandingPage() {
   const [account, setAccount] = useState(() => currentAccount())
   const [displayHandle, setDisplayHandle] = useState(() => currentDisplayHandle())
   const cloudEnabled = isSupabaseConfigured()
+  const cloud = useCloudUiState()
+  const [guestTick, setGuestTick] = useState(0)
+  const [githubNote, setGithubNote] = useState('')
+  const [githubBusy, setGithubBusy] = useState(false)
   const started =
     save.completedNodeIds.length > 0 || save.xp > 0 || Object.keys(save.codeDrafts).length > 0
   const currentRoom = rooms.find((room) => room.id === progress.currentNodeId) ?? rooms[0]
-  const playLabel = 'Play now'
-  const playHref = started ? `/room/${currentRoom.id}` : '/room/first-gate'
+  const permanent = isPermanentAccount(cloud.kind)
+  const returning = guestTick >= 0 && isReturningGuest({ save, kind: cloud.kind, userId: cloud.userId })
+  const playLabel = landingEnterLabel({ permanent, returning })
+  const playHref = '/rooms'
 
   useEffect(() => {
     const sync = () => {
@@ -141,10 +165,18 @@ export default function LandingPage() {
     }
     window.addEventListener(ACCOUNT_EVENT, sync)
     window.addEventListener(CLOUD_EVENT, sync)
+    window.addEventListener(GUEST_EVENT, sync)
     return () => {
       window.removeEventListener(ACCOUNT_EVENT, sync)
       window.removeEventListener(CLOUD_EVENT, sync)
+      window.removeEventListener(GUEST_EVENT, sync)
     }
+  }, [])
+
+  useEffect(() => {
+    const bump = () => setGuestTick((value) => value + 1)
+    window.addEventListener(GUEST_EVENT, bump)
+    return () => window.removeEventListener(GUEST_EVENT, bump)
   }, [])
 
   useEffect(() => {
@@ -156,8 +188,27 @@ export default function LandingPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [menu])
 
+  async function enterGame() {
+    await startGuestPlay()
+    go('path')
+  }
+
   function play() {
-    go(started ? (`room/${currentRoom.id}` as const) : 'room/first-gate')
+    void enterGame()
+  }
+
+  async function signInWithGitHub() {
+    if (!cloudEnabled) {
+      setGithubNote(
+        'GitHub sign-in needs cloud configuration. Start as Guest to play now; progress stays in this browser.',
+      )
+      return
+    }
+    setGithubBusy(true)
+    setGithubNote('')
+    const result = await continueWithProvider('github')
+    setGithubBusy(false)
+    if (!result.ok) setGithubNote(result.error)
   }
 
   function pickPlan(next: PlanId) {
@@ -228,7 +279,7 @@ export default function LandingPage() {
             data-testid="landing-play-now"
             onClick={play}
           >
-            Play now
+            {playLabel}
           </button>
           <button
             className="icon landing-menu"
@@ -287,7 +338,25 @@ export default function LandingPage() {
               >
                 {playLabel}
               </a>
+              <button
+                type="button"
+                className="secondary landing-github"
+                data-testid="landing-github"
+                disabled={githubBusy}
+                onClick={() => void signInWithGitHub()}
+              >
+                <GitHubMark />
+                Sign in with GitHub
+              </button>
             </div>
+            <p className="hero-guest-note">
+              Guest play starts immediately. Sign in with GitHub to save progress across devices.
+            </p>
+            {githubNote && (
+              <p className="hero-guest-note" role="status" data-testid="landing-github-note">
+                {githubNote}
+              </p>
+            )}
           </div>
           <HeroDiorama />
         </section>
@@ -306,7 +375,10 @@ export default function LandingPage() {
             <p className="landing-kicker">Dungeon 1 · then nine more biomes</p>
             <h2>Seventy rooms, ten painted maps</h2>
           </div>
-          <DungeonTrackPreview onPlay={play} onCharacter={() => go('character')} />
+          <DungeonTrackPreview
+            onPlay={() => go(started ? (`room/${currentRoom.id}` as const) : 'room/first-gate')}
+            onCharacter={() => go('character')}
+          />
         </section>
 
         <section id="pricing" className="landing-section" data-reveal>
@@ -397,7 +469,7 @@ export default function LandingPage() {
           onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             event.preventDefault()
-            go('path')
+            play()
           }}
         >
           Open the room map

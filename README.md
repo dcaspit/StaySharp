@@ -10,7 +10,7 @@ This repository currently ships that web campaign. Keep the web app shippable.
 
 ## Current playable slice: TypeScript Dungeon
 
-`/` is the landing page: a live demo of the first room, Dungeon 1’s seven-room gear preview, honest Free / Guild Pass cards, and guest or local account play. **Play now** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10 connected biome maps, lesson list, and replays. Dungeons 1–3 (21 rooms) are free. Dungeons 4–10 can be explored as maps and open an honest Guild Pass panel instead of a fake checkout. The HUD logo returns to the landing page. Progress stays on this device as a local cache; when Supabase env vars are set, a guest session can sync that save and later upgrade to GitHub.
+`/` is the landing page: a live demo of the first room, Dungeon 1’s seven-room gear preview, honest Free / Guild Pass cards, and guest or local account play. **Start as Guest** creates a browser guest identity and opens the campaign map. **Sign in with GitHub** saves progress across devices when cloud auth is configured. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10 connected biome maps, lesson list, and replays. Dungeons 1–3 (21 rooms) are free. Dungeons 4–10 open an honest Guild Pass conversion popup instead of a fake checkout. Returning to the landing page uses a labeled **Landing page** control; guests are warned that progress can be lost. Progress stays on this device as a local cache; when Supabase env vars are set, a guest session can sync that save and later upgrade to GitHub.
 
 The campaign has **70 rooms across 10 dungeons**. Dungeon 1, in order:
 

@@ -1,5 +1,7 @@
 /* Dungeon workspace */
 .game-links .brand {
+  display: flex;
+  align-items: center;
   margin: 0;
   height: auto;
   padding: 0 18px 0 0;
@@ -545,7 +547,7 @@ dialog pre {
   }
   .console .source {
     min-height: 0;
-    height: clamp(98px, 13dvh, 144px);
+    height: clamp(88px, 11dvh, 128px);
     flex: none;
   }
   .console.fullscreen .source {

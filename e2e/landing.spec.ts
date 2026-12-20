@@ -10,7 +10,8 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Stay sharp')
-  await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Start as Guest')
+  await expect(page.getByTestId('landing-github')).toHaveText('Sign in with GitHub')
 
   await openSection(page, 'Demo')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
@@ -46,8 +47,31 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
 
   expect(await page.evaluate(() => localStorage.getItem('devrealm.save.v1'))).toBeNull()
   await page.getByTestId('landing-enter').click()
-  await expect(page).toHaveURL(/room\/first-gate$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The First Gate')
+  await expect(page).toHaveURL(/\/rooms$/)
+  await expect(page.getByRole('heading', { name: 'Campaign map' })).toBeVisible()
+  const guestCookies = await page.context().cookies()
+  expect(guestCookies.some((cookie) => cookie.name === 'devrealm_guest_id' && cookie.value)).toBe(true)
+})
+
+test('start as guest sets identity, continue as guest returns, and github cta stays honest', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByTestId('landing-enter')).toHaveText('Start as Guest')
+  await page.getByTestId('landing-github').click()
+  await expect(page.getByTestId('landing-github-note')).toContainText('cloud configuration')
+  await page.getByTestId('landing-enter').click()
+  await expect(page).toHaveURL(/\/rooms$/)
+  expect((await page.context().cookies()).some((cookie) => cookie.name === 'devrealm_guest_id')).toBe(true)
+  await page.goto('/settings')
+  await page.getByTestId('settings-exit-landing-btn').click()
+  await expect(page.getByTestId('guest-exit-confirm')).toBeVisible()
+  await page.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await page.getByTestId('settings-exit-landing-btn').click()
+  await page.getByTestId('guest-exit-confirm-leave').click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('landing-enter')).toHaveText('Continue as Guest')
 })
 
 test('landing layout integrity: full-height sections, no demo control overlap, and auth reveal', async ({

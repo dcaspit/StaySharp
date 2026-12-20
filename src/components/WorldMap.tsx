@@ -115,24 +115,28 @@ export function WorldMap() {
     if (p.unlockedNodeIds.has(node.id)) return node.id === current.id ? 'Current' : 'Open'
     return 'Locked'
   }
+  function openPaywall() {
+    setPreview(undefined)
+    setPaywallDismissed(false)
+    setPaywallOpen(true)
+  }
   function travel(next: number) {
-    if (next < 1 || next > 10 || next === dungeon) return
+    if (next < 1 || next > 10) return
+    if (requiresFullEdition(next)) openPaywall()
+    if (next === dungeon) return
     setSlide(next > dungeon ? 'next' : 'prev')
     setDungeon(next)
   }
   function start(node: RoomMeta) {
     if (requiresFullEdition(node.id)) {
-      setPreview(undefined)
-      setPaywallDismissed(false)
-      setPaywallOpen(true)
+      openPaywall()
       return
     }
     go(`room/${node.id}`)
   }
   function inspect(node: RoomMeta) {
     if (requiresFullEdition(node.id)) {
-      setPaywallDismissed(false)
-      setPaywallOpen(true)
+      openPaywall()
       return
     }
     setPreview(node)
@@ -159,13 +163,25 @@ export function WorldMap() {
         return
       if (event.key === 'ArrowRight' && dungeon < 10) {
         event.preventDefault()
+        const next = dungeon + 1
+        if (requiresFullEdition(next)) {
+          setPreview(undefined)
+          setPaywallDismissed(false)
+          setPaywallOpen(true)
+        }
         setSlide('next')
-        setDungeon(dungeon + 1)
+        setDungeon(next)
       }
       if (event.key === 'ArrowLeft' && dungeon > 1) {
         event.preventDefault()
+        const next = dungeon - 1
+        if (requiresFullEdition(next)) {
+          setPreview(undefined)
+          setPaywallDismissed(false)
+          setPaywallOpen(true)
+        }
         setSlide('prev')
-        setDungeon(dungeon - 1)
+        setDungeon(next)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -212,8 +228,7 @@ export function WorldMap() {
         onClick={() => {
           if (campaignDone) showVictory()
           else if (currentPaywalled) {
-            setPaywallDismissed(false)
-            setPaywallOpen(true)
+            openPaywall()
           } else start(current)
         }}
       >
@@ -281,7 +296,10 @@ export function WorldMap() {
               aria-label={`${meta.name}, ${cleared} of 7 cleared${paid ? ', Guild Pass' : ''}`}
               data-testid={`journey-dungeon-${item.dungeonIndex}`}
               style={{ '--biome-accent': item.palette.accent } as CSSProperties}
-              onClick={() => travel(item.dungeonIndex)}
+              onClick={() => {
+                if (requiresFullEdition(item.dungeonIndex)) openPaywall()
+                travel(item.dungeonIndex)
+              }}
             >
               <span className="dungeon-num">{item.dungeonIndex}</span>
               <span className="journey-copy">
@@ -438,7 +456,8 @@ export function WorldMap() {
         <button
           className="status-item"
           onClick={() => {
-            if (!today && !currentPaywalled && !campaignDone) start(current)
+            if (!today && currentPaywalled) openPaywall()
+            else if (!today && !campaignDone) start(current)
             else go('character')
           }}
         >
