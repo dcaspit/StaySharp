@@ -28,6 +28,8 @@ import {
 import { CLOUD_EVENT } from '../engine/cloudAuth'
 import { currentDisplayHandle } from '../engine/displayHandle'
 import { isSupabaseConfigured } from '../engine/supabaseConfig'
+import { kindLabel } from './cloudStatus'
+import { useCloudUiState } from './useCloudUiState'
 import { useGame } from '../game'
 import {
   scrollToId,
@@ -448,6 +450,8 @@ function CloudAuthSection({
   onCharacter: () => void
   playLabel: string
 }) {
+  const cloud = useCloudUiState()
+  const linked = cloud.kind === 'github' || cloud.kind === 'google' || cloud.kind === 'account'
   return (
     <section id="auth" className="landing-section auth-section" data-reveal>
       <div className="auth-layout">
@@ -455,7 +459,7 @@ function CloudAuthSection({
           <div className="section-head">
             <h2>{displayHandle ? `Playing as ${displayHandle}` : 'Play as a guest'}</h2>
             <p>
-              Start immediately as a guest. Link Google or GitHub later to keep this dungeon save across
+              Start immediately as a guest. Link GitHub later to keep rooms, XP, and gear synced across
               devices. No password is stored on a DevRealm server.
             </p>
           </div>
@@ -466,7 +470,7 @@ function CloudAuthSection({
             </li>
             <li>
               <Lock aria-hidden="true" />
-              <span>Google or GitHub upgrade when you want it</span>
+              <span>GitHub upgrade when you want this save to travel</span>
             </li>
             <li>
               <HardDrive aria-hidden="true" />
@@ -485,9 +489,15 @@ function CloudAuthSection({
               <HeroSprite size={62} level={level} equippedGear={equippedGear} />
             </div>
             <div>
-              <span className="auth-status-pill">Cloud session</span>
-              <h3>{displayHandle || 'Guest adventurer'}</h3>
-              <p className="muted">Link an account whenever you want this save to travel with you.</p>
+              <span className="auth-status-pill" data-kind={cloud.kind}>
+                {kindLabel(cloud.kind)}
+              </span>
+              <h3>{displayHandle || (linked ? 'Linked adventurer' : 'Guest adventurer')}</h3>
+              <p className="muted">
+                {linked
+                  ? 'Rooms, XP, and gear stay synced across devices.'
+                  : 'Guest progress is cached in this browser until you link GitHub.'}
+              </p>
             </div>
           </div>
           <div className="auth-stat-row">
