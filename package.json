@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build && npm run mcp:build:widget",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build && npm run mcp:build",
     "check": "node scripts/check-bundle.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",

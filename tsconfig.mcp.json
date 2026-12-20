@@ -17,5 +17,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["api", "mcp", "vite.mcp-widget.config.ts", "vite.mcp-server.config.ts", "vitest.mcp.config.ts"]
+  "include": ["mcp", "vite.mcp-widget.config.ts", "vite.mcp-server.config.ts", "vitest.mcp.config.ts"]
 }
