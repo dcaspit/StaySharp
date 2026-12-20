@@ -152,7 +152,7 @@ export function PlayerHud() {
             >
               <HeroSprite size={44} level={p.level} equippedGear={save.equippedGear} />
               <span>
-                <strong>{handle || save.heroName}</strong>{' '}
+                <strong title={handle || save.heroName}>{handle || save.heroName}</strong>{' '}
                 <small className="gold" data-testid="hud-level">
                   LV.{p.level}
                 </small>
