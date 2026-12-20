@@ -1,3 +1,19 @@
 {
-  "rewrites": [{ "source": "/((?!assets/|.*\\..*).*)", "destination": "/index.html" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "functions": {
+    "api/mcp.ts": {
+      "includeFiles": "dist-mcp/widget/index.html"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/((?!api(?:/|$)|assets/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
+  ]
 }
