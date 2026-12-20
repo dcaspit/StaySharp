@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Backpack, Flame, Gem, House, Map, PanelLeft, Settings, Shield, Volume2, VolumeX } from 'lucide-react'
-import { ACCOUNT_EVENT, currentAccount } from '../engine/account'
+import { ACCOUNT_EVENT } from '../engine/account'
+import { CLOUD_EVENT } from '../engine/cloudAuth'
+import { currentDisplayHandle } from '../engine/displayHandle'
 import { requiresFullEdition } from '../engine/entitlement'
 import { preference, remember, useGame, type Page } from '../game'
 import { HeroSprite } from './Sprites'
@@ -16,13 +18,17 @@ const links = [
 export function PlayerHud() {
   const { save, progress: p, stats, route, go, sound, toggleSound } = useGame()
   const [mini, setMini] = useState(() => preference('mini'))
-  const [handle, setHandle] = useState(() => currentAccount()?.handle ?? '')
+  const [handle, setHandle] = useState(() => currentDisplayHandle())
   const roomId = route.startsWith('room/') ? route.slice(5) : ''
   const quest = Boolean(roomId && !requiresFullEdition(roomId))
   useEffect(() => {
-    const sync = () => setHandle(currentAccount()?.handle ?? '')
+    const sync = () => setHandle(currentDisplayHandle())
     window.addEventListener(ACCOUNT_EVENT, sync)
-    return () => window.removeEventListener(ACCOUNT_EVENT, sync)
+    window.addEventListener(CLOUD_EVENT, sync)
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, sync)
+      window.removeEventListener(CLOUD_EVENT, sync)
+    }
   }, [])
   function link(page: Page) {
     const [, label, Icon] = links.find((l) => l[0] === page)!

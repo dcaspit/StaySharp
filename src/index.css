@@ -292,6 +292,26 @@ dialog {
 .dialog-body {
   gap: 16px;
 }
+.cloud-account input,
+.cloud-account button {
+  min-height: 44px;
+  font-size: 16px;
+}
+.cloud-oauth-row {
+  display: grid;
+  gap: 10px;
+}
+.cloud-account .auth-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #2a3150;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
 dialog {
   width: min(94vw, 490px);
   padding: 0;

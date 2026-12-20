@@ -41,6 +41,7 @@ export function App() {
   const stats = useMemo(() => computeCharacterStats(save, progress.level), [save, progress.level])
   const [route, setRoute] = useState(currentRoute)
   const mounted = useRef(false)
+  const saveRef = useRef(save)
   const roomId = route.startsWith('room/') ? route.slice(5) : ''
   const meta = roomId ? getRoomMeta(roomId) : undefined
   const paywalled = Boolean(meta && requiresFullEdition(meta.id))
@@ -60,9 +61,28 @@ export function App() {
   }, [unlocked, meta])
 
   useLayoutEffect(() => {
+    saveRef.current = save
     const success = persistSaveState(save)
     if (success !== saved) queueMicrotask(() => setSaved(success))
   }, [save, saved])
+  useEffect(() => {
+    let live = true
+    void import('./engine/cloudSession.ts').then((mod) => {
+      if (!live) return
+      void mod.startCloudSession({
+        readSave: () => saveRef.current,
+        writeSave: (next) => update(next),
+      })
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+  useEffect(() => {
+    void import('./engine/cloudSession.ts').then((mod) => {
+      if (!mod.isApplyingRemoteSave()) mod.queueCloudSave(save)
+    })
+  }, [save])
   const go = useCallback(
     (next: Route, replace = false) => {
       if (next !== route || replace) {
