@@ -57,7 +57,7 @@ function buildStages(): StageSnapshot[] {
       }
       equipped = next
     }
-    const level = Math.min(RANKS.length, s + 1)
+    const level = Math.min(7, s + 1)
     const rank = RANKS[level - 1]?.title ?? 'Apprentice'
     const stats = computeCharacterStats({ ...base, equippedGear: equipped, xp }, level)
     stages.push({

@@ -26,7 +26,77 @@ export interface RankDefinition {
   badgeColor: string
 }
 
-export type Lesson = 'calls' | 'sequence' | 'types' | 'loop' | 'condition' | 'function' | 'array'
+export type Lesson =
+  | 'calls'
+  | 'sequence'
+  | 'types'
+  | 'loop'
+  | 'condition'
+  | 'function'
+  | 'array'
+  | 'object'
+  | 'interface'
+  | 'typealias'
+  | 'optional'
+  | 'nested'
+  | 'destructure'
+  | 'plan'
+  | 'union'
+  | 'typeof'
+  | 'discriminant'
+  | 'switch'
+  | 'tuple'
+  | 'narrow'
+  | 'fork'
+  | 'map'
+  | 'filter'
+  | 'reduce'
+  | 'find'
+  | 'some'
+  | 'every'
+  | 'pipeline'
+  | 'higher'
+  | 'callback'
+  | 'closure'
+  | 'defaults'
+  | 'rest'
+  | 'recurse'
+  | 'compose'
+  | 'generic'
+  | 'multiparam'
+  | 'wrapper'
+  | 'constraint'
+  | 'keyof'
+  | 'genericpath'
+  | 'polymorph'
+  | 'klass'
+  | 'ctor'
+  | 'fields'
+  | 'methods'
+  | 'implements'
+  | 'fsm'
+  | 'automaton'
+  | 'record'
+  | 'partial'
+  | 'required'
+  | 'pick'
+  | 'omit'
+  | 'readonly'
+  | 'utility'
+  | 'unknown'
+  | 'predicate'
+  | 'trycatch'
+  | 'result'
+  | 'validate'
+  | 'defend'
+  | 'stalker'
+  | 'mapped'
+  | 'conditional'
+  | 'template'
+  | 'satisfies'
+  | 'asconst'
+  | 'combine'
+  | 'grandmaster'
 
 export interface QuestNode {
   id: string
@@ -44,6 +114,8 @@ export interface QuestNode {
   xpReward: number
   badgeReward: BadgeDefinition
   mapPosition: { x: number; y: number }
+  dungeonId?: string
+  dungeonIndex?: number
 }
 
 export interface Track {

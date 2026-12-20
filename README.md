@@ -10,9 +10,9 @@ This repository currently ships that web demo. Steam packaging is the product ta
 
 ## Current playable slice: TypeScript Dungeon
 
-`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the map, lesson list, and replays. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
+`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10-dungeon campaign map, lesson list, and replays. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
 
-Rooms, in order:
+The campaign has **70 rooms across 10 dungeons**. Dungeon 1, in order:
 
 1. **The First Gate** — function calls
 2. **Ember Crossing** — sequencing, `jump()`, `attack()`
@@ -57,7 +57,8 @@ The first two rooms teach calls, string and number arguments, and ordering. Late
 | --- | --- |
 | `src/App.tsx` | Routes, save hydration, lazy-loaded game views |
 | `src/game.ts` | Game context, sound preference, Web Audio chimes |
-| `src/data/tracks/index.ts` | Seven dungeon rooms, layouts, starter programs |
+| `src/data/tracks/index.ts` | Dungeon 1 rooms for the landing demo |
+| `src/data/dungeons/` | Ten-dungeon campaign, lazy room modules, 70-level metadata |
 | `src/data/equipment.ts` | Gear catalog and unlocks |
 | `src/engine/codeRunner.ts` | Babel-parsed TypeScript interpreter |
 | `src/engine/runner.worker.ts` | Disposable Web Worker entry for `runProgram` |

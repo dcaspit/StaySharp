@@ -42,7 +42,8 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/main.tsx` | Fonts, global CSS, React root |
 | `src/App.tsx` | Client routes (`/`, `/rooms`, `/room/:id`, `/character`, `/inventory`, `/settings`), save load/persist, lazy `QuestArena` / `WorldMap` / `CharacterPage` / `BossVictoryCard` |
 | `src/game.ts` | `GameContext`, `devrealm.sound` / `devrealm.mini` preferences, Web Audio chimes |
-| `src/data/tracks/index.ts` | `DEFAULT_TRACK` — seven rooms, tiles, lessons, XP, starter code |
+| `src/data/tracks/index.ts` | `DEFAULT_TRACK` — Dungeon 1 (seven rooms) for the landing demo |
+| `src/data/dungeons/` | Ten-dungeon campaign manifest, lazy room modules, 70-level metadata |
 | `src/data/equipment.ts` | Gear catalog, slots, starter loadout, per-room unlocks |
 | `src/engine/codeRunner.ts` | Babel parse + bounded interpreter (`runProgram`) |
 | `src/engine/runner.worker.ts` | Worker: looks up the room, posts `runProgram` frames |
@@ -68,7 +69,7 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `scripts/check-bundle.mjs` | Gzip size of entry JS listed in `dist/index.html` |
 | `vercel.json` | SPA rewrite of browser routes to `index.html` |
 
-Room ids in `src/data/tracks/index.ts`: `first-gate`, `embers`, `twins`, `stairs`, `watch`, `echo`, `warden`.
+Dungeon 1 room ids remain `first-gate`, `embers`, `twins`, `stairs`, `watch`, `echo`, `warden`. The full campaign is 10 dungeons × 7 rooms.
 
 Dungeon commands the interpreter accepts: `move`, `jump`, `attack`, `enemyAhead`, `openDoor`.
 
@@ -78,17 +79,17 @@ All of the following are enforced in current `main`. Do not loosen them without 
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Source length | 10,000 characters | `src/engine/codeRunner.ts` (`code.length > 10000`) |
-| Interpreter steps | 2,000 | `budget = 2000` in `runProgram` |
-| Nested calls | 8 | `depth > 8` |
+| Source length | 10,000 characters in Dungeon 1; 12,000 thereafter | `src/engine/codeRunner.ts` |
+| Interpreter steps | 8,000 | `STEP_BUDGET` in `runProgram` |
+| Nested calls | 24 | `CALL_DEPTH` |
 | Board actions | 100 | `src/engine/dungeon.ts` (`frames.length > 100`) |
 | Worker timeout | 5,000 ms | `QuestArena.tsx` and `LandingDemo.tsx` (`setTimeout(..., 5000)`) |
 | Parse | Babel `@babel/parser` with `plugins: ['typescript']`, `sourceType: 'script'` | `runProgram` |
 
 Security rules:
 
-- Interpret a **Babel AST subset**. Handled nodes include literals, identifiers, arrays, unary `!` / `-`, numeric comparisons and `+ - *`, `===` / `!==`, `const` / `let`, `if`, counted `for`, `for…of`, assignment / `++` / `--` / `+=`, and named `function` declarations with optional `: void`.
-- Types allowed in annotations: `number`, `string`, `boolean`, `Direction`, and arrays of those.
+- Interpret a **Babel AST subset**. Handled nodes include literals, identifiers, arrays, objects, unary `!` / `-` / `typeof`, numeric comparisons and arithmetic, `===` / `!==`, `const` / `let`, `if`, counted `for`, `for…of`, `switch`, assignment / `++` / `--` / `+=`, functions, arrows, classes, and `try` / `catch` / `throw`.
+- Runtime type checks still apply to `number`, `string`, `boolean`, `Direction`, and arrays of those. Richer TypeScript-only syntax is erased at runtime and inspected by the room objective validator.
 - Unsupported statements (for example `while`) fail with a lesson-safe error. They never fall through to host JavaScript.
 - Player code never runs as JS. No `eval`, no `new Function`, no `import()` of player source.
 - A room clear requires `openDoor()` **and** the room’s lesson check (`types`, `loop`, `condition`, `function`, `array`). Matching a fixture string is not enough; `e2e/solutions.ts` is not the grader.

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlayerHud } from './components/PlayerHud'
-import { DEFAULT_TRACK as track } from './data/tracks'
+import { CAMPAIGN_TRACK, getRoomMeta, loadRoom } from './data/dungeons'
 import { computeCharacterStats } from './engine/characterStats'
 import { activeStreak, getPlayerProgress } from './engine/progression'
 import { loadSaveState, persistSaveState } from './engine/storage'
 import { GameContext, chime, preference, remember, type Route } from './game'
 import LandingPage from './components/LandingPage'
+import type { QuestNode } from './types/rpg'
 
 const QuestArena = lazy(() => import('./components/QuestArena'))
 const WorldMap = lazy(() => import('./components/WorldMap').then((mod) => ({ default: mod.WorldMap })))
@@ -35,12 +36,26 @@ export function App() {
   const [saved, setSaved] = useState(true)
   const [victory, setVictory] = useState(false)
   const [sound, setSound] = useState(() => preference('sound'))
-  const progress = useMemo(() => getPlayerProgress(save, track), [save])
+  const progress = useMemo(() => getPlayerProgress(save, CAMPAIGN_TRACK), [save])
   const stats = useMemo(() => computeCharacterStats(save, progress.level), [save, progress.level])
   const [route, setRoute] = useState(currentRoute)
   const mounted = useRef(false)
-  const node = track.nodes.find((n) => route === 'room/' + n.id && progress.unlockedNodeIds.has(n.id))
+  const roomId = route.startsWith('room/') ? route.slice(5) : ''
+  const meta = roomId ? getRoomMeta(roomId) : undefined
+  const unlocked = Boolean(meta && progress.unlockedNodeIds.has(meta.id))
+  const [node, setNode] = useState<QuestNode>()
   const home = route === 'home'
+
+  useEffect(() => {
+    if (!unlocked || !meta) return
+    let live = true
+    void loadRoom(meta.id).then((room) => {
+      if (live) setNode(room)
+    })
+    return () => {
+      live = false
+    }
+  }, [unlocked, meta])
 
   useLayoutEffect(() => {
     const success = persistSaveState(save)
@@ -89,16 +104,16 @@ export function App() {
       if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
       return
     }
-    if (!node && (route.startsWith('room/') || (route === 'path' && location.pathname !== '/rooms'))) {
+    if ((!meta || !unlocked) && (route.startsWith('room/') || (route === 'path' && location.pathname !== '/rooms'))) {
       queueMicrotask(() => go('path', true))
       return
     }
     document.title =
-      (node?.title ?? (route === 'path' ? 'Dungeon rooms' : route[0].toUpperCase() + route.slice(1))) +
+      (meta?.title ?? (route === 'path' ? 'Dungeon rooms' : route[0].toUpperCase() + route.slice(1))) +
       ' · DevRealm'
     window.scrollTo(0, 0)
     if (moveFocus) document.getElementById('main')?.focus({ preventScroll: true })
-  }, [route, node, go, home])
+  }, [route, meta, unlocked, go, home])
   function toggleSound() {
     remember('sound', !sound)
     setSound(!sound)
@@ -130,15 +145,19 @@ export function App() {
       ) : (
         <>
           <PlayerHud />
-          <main id="main" className={node ? 'arena' : 'page'} tabIndex={-1}>
+          <main id="main" className={meta && unlocked ? 'arena' : 'page'} tabIndex={-1}>
             {!saved && (
               <p role="alert" className="bad">
                 Browser storage unavailable. Keep this tab open to retain progress.
               </p>
             )}
-            <Suspense fallback={<p role="status">Loading {node?.title ?? route}…</p>}>
-              {node ? (
-                <QuestArena key={node.id} node={node} />
+            <Suspense fallback={<p role="status">Loading {meta?.title ?? route}…</p>}>
+              {meta && unlocked ? (
+                node && node.id === meta.id ? (
+                  <QuestArena key={node.id} node={node} />
+                ) : (
+                  <p role="status">Loading {meta.title}…</p>
+                )
               ) : route === 'path' ? (
                 <WorldMap />
               ) : (
