@@ -633,6 +633,47 @@ dialog pre {
     font-size: 9px;
   }
 }
+.dungeon[data-biome] .room-title .eyebrow {
+  color: var(--biome-accent, var(--gold));
+}
+.dungeon[data-biome='stone-keep'] {
+  --biome-accent: #ffcb60;
+}
+.dungeon[data-biome='scribe-vaults'] {
+  --biome-accent: #d4a24a;
+}
+.dungeon[data-biome='forked-caverns'] {
+  --biome-accent: #c9a6ff;
+}
+.dungeon[data-biome='foundry-aqueducts'] {
+  --biome-accent: #ff7a2f;
+}
+.dungeon[data-biome='mirror-spire'] {
+  --biome-accent: #7ec8ff;
+}
+.dungeon[data-biome='prism-sanctum'] {
+  --biome-accent: #8ef0ff;
+}
+.dungeon[data-biome='clockwork-citadel'] {
+  --biome-accent: #f0c36a;
+}
+.dungeon[data-biome='obsidian-library'] {
+  --biome-accent: #c4b5fd;
+}
+.dungeon[data-biome='mistbound-mire'] {
+  --biome-accent: #9ae6b4;
+}
+.dungeon[data-biome='crown-of-types'] {
+  --biome-accent: #ffe9a0;
+}
+.board-panel[data-biome] {
+  border-color: color-mix(in srgb, var(--biome-accent, #41445f) 55%, #41445f);
+  box-shadow: 0 12px 44px color-mix(in srgb, var(--biome-accent, #08091b) 18%, #08091b66);
+}
+.dungeon[data-biome] .mission strong {
+  border-color: color-mix(in srgb, var(--biome-accent, #554778) 50%, #554778);
+  color: var(--biome-accent, #d0baff);
+}
 @media (prefers-reduced-motion: reduce) {
   .dungeon *,
   .dungeon *:after {

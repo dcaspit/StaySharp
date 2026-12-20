@@ -11,9 +11,9 @@ Authoritative guide for any coding or design agent working in `dcaspit/StaySharp
 - Target feel: classic 16-bit / old-school RPG charm (SNES, GBA, MapleStory, classic dungeon crawler warmth), crisp pixel / retro-modern UI, juicy level-ups and loot drops.
 - Steam: Windows, macOS, Linux. **$19.99** one-time purchase, optional **$14.99** paid DLC expansions.
 - Package the shared TypeScript / React / Vite app with **Tauri** or **Electron**.
-- Free playable browser demo: the 7-room TypeScript Dungeon at [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/). Use it to drive Steam wishlists, organic sharing, and Steam Next Fest traffic.
+- Free playable browser demo: Dungeons 1–3 (21 rooms) at [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/). Use it to drive Steam wishlists, organic sharing, and Steam Next Fest traffic.
 
-The current `main` slice is that web dungeon: **The First Gate** through **The Last Warden**. Steam packaging is the destination; keep the web demo shippable.
+The current `main` slice is the 70-room campaign. Dungeons 1–3 stay free in the browser; Dungeons 4–10 sit behind the Full Edition paywall until a Steam / desktop license check is plugged in. Steam packaging is the destination; keep the web demo shippable.
 
 ## Non-goals
 
@@ -51,7 +51,9 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/engine/progression.ts` | Ranks, unlocks, streaks, chests, potions, boss grades S/A/B/C |
 | `src/engine/characterStats.ts` | Combat stats from level, streak, and equipped gear |
 | `src/engine/storage.ts` | Dungeon save load / persist / clear |
+| `src/engine/entitlement.ts` | Free vs Full Edition boundary (`FREE_DUNGEON_COUNT = 3`) |
 | `src/engine/account.ts` | Optional local landing handle and plan preference |
+| `src/data/biomes.ts` | Ten connected dungeon biome maps |
 | `src/types/rpg.ts` | Shared save, room, gear, and rank types |
 | `src/components/LandingPage.tsx` | `/` landing, section nav, local handle |
 | `src/components/LandingDemo.tsx` | Live first-room demo (lazy from landing) |
@@ -62,7 +64,8 @@ Verified on `main`. Prefer these paths when changing behavior.
 | `src/components/QuestArena.tsx` | Room loop: worker run, 5s timeout, playback, rewards |
 | `src/components/CodeEditorPanel.tsx` | CodeMirror editor, drafts, Run / Step (lazy from arena) |
 | `src/components/DungeonBoard.tsx` | Tile board, `data-testid="hero"`, feedback line |
-| `src/components/WorldMap.tsx` | `/rooms` map and list |
+| `src/components/WorldMap.tsx` | `/rooms` connected biome maps and list |
+| `src/components/FullEditionPaywall.tsx` | Honest Full Edition gate for Dungeons 4–10 |
 | `src/components/CharacterPage.tsx` | Character sheet, inventory, settings |
 | `src/components/BossVictoryCard.tsx` | Boss grade card |
 | `e2e/solutions.ts` | Reference clears for tests only — not the grader |

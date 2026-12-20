@@ -34,6 +34,7 @@ export function DungeonBoard({
   reset,
   fast,
   toggleSpeed,
+  biome,
 }: {
   room: QuestNode
   frames: Frame[]
@@ -41,6 +42,7 @@ export function DungeonBoard({
   reset: () => void
   fast: boolean
   toggleSpeed: () => void
+  biome?: string
 }) {
   const { save, progress } = useGame()
   const frame = frames[index]
@@ -55,7 +57,7 @@ export function DungeonBoard({
     )
     .join('. ')
   return (
-    <div className="board-panel panel">
+    <div className="board-panel panel" data-biome={biome}>
       <div className="board-top between">
         <div className="row">
           <span className="gold">
