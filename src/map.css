@@ -143,7 +143,7 @@
   border-color: #7bffcc;
   color: white;
 }
-.world.biome-world:not(.list) .node.Full-Edition .pin {
+.world.biome-world:not(.list) .node.Guild-Pass .pin {
   background: color-mix(in srgb, #2a2118 84%, transparent);
   border-color: #ffcb60;
   color: #ffcb60;
@@ -247,7 +247,7 @@
   flex: none;
   color: var(--gold);
 }
-.world.biome-world:not(.list) .node.Full-Edition .pin {
+.world.biome-world:not(.list) .node.Guild-Pass .pin {
   border-color: #ffcb60;
   color: #ffcb60;
 }

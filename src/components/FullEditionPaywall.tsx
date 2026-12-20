@@ -1,6 +1,6 @@
 import { ArrowLeft, LockKeyhole, Map } from 'lucide-react'
 import { DUNGEONS } from '../data/dungeons'
-import { FULL_EDITION_PRICE, FREE_DUNGEON_COUNT, LOCKED_DUNGEON_TOPICS } from '../engine/entitlement'
+import { FREE_DUNGEON_COUNT, GUILD_PASS_PRICE, LOCKED_DUNGEON_TOPICS } from '../engine/entitlement'
 import { Dialog } from './UI'
 
 export function FullEditionPaywall({
@@ -15,15 +15,21 @@ export function FullEditionPaywall({
   const freeRooms = FREE_DUNGEON_COUNT * 7
   const lockedRooms = (10 - FREE_DUNGEON_COUNT) * 7
   return (
-    <Dialog title="Full Edition" close={close} testId="full-edition-paywall" className="paywall-dialog">
+    <Dialog title="Guild Pass" close={close} testId="full-edition-paywall" className="paywall-dialog">
       <p className="paywall-kicker">
         <LockKeyhole aria-hidden="true" /> Sealed Frontier Gate
       </p>
       <p>
-        <strong>Dungeons 1–{FREE_DUNGEON_COUNT} ({freeRooms} levels)</strong> are included in the Free Browser
-        Demo. <strong>Dungeons {FREE_DUNGEON_COUNT + 1}–10 ({lockedRooms} more levels, through TypeScript
-        Grandmaster)</strong> unlock in <strong>DevRealm Full Edition</strong> ({FULL_EDITION_PRICE} one-time on
-        Steam — coming soon). You can still inspect every biome map beyond the gate.
+        <strong>
+          Dungeons 1–{FREE_DUNGEON_COUNT} ({freeRooms} rooms)
+        </strong>{' '}
+        are free to play in the browser, with no login wall.{' '}
+        <strong>
+          Dungeons {FREE_DUNGEON_COUNT + 1}–10 ({lockedRooms} more rooms, through TypeScript Grandmaster)
+        </strong>{' '}
+        unlock with <strong>Guild Pass</strong> ({GUILD_PASS_PRICE} — planned), along with ongoing dungeon
+        drops, roguelite runs, the Daily Dungeon archive, and future language realms. Billing is not live
+        yet. You can still inspect every biome map beyond the gate.
       </p>
       <ol className="paywall-topics">
         {LOCKED_DUNGEON_TOPICS.map((topic) => (

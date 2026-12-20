@@ -1,16 +1,16 @@
 # DevRealm
 
-DevRealm is an old-school RPG developer game: a Steam desktop coding roguelite. Players write real TypeScript to clear dungeons, defeat bosses, level up, collect loot and gear, and (after 1.0) free-roam a larger overworld map. The target feel is classic 16-bit / old-school RPG charm — SNES, GBA, MapleStory, and classic dungeon-crawler warmth, with a crisp pixel / retro-modern UI and juicy level-ups and loot drops.
+DevRealm is **the old-school RPG coding gym for real developers who vibe-code all day**. Players write real TypeScript by hand — no AI autocomplete — to clear old-school roguelite dungeons, defeat bosses, level up, and collect loot and gear. The target feel is classic 16-bit / old-school RPG charm: SNES, GBA, MapleStory, and classic dungeon-crawler warmth, with a crisp pixel / retro-modern UI and juicy level-ups and loot drops.
 
-**Steam (planned):** Windows, macOS, and Linux. One-time purchase **$19.99**, with optional **$14.99** paid DLC expansions. The shared TypeScript / React / Vite codebase is meant to ship through **Tauri** or **Electron**, with storage and platform hooks kept portable so web and desktop share one codebase.
+**Web-first:** play in the browser at [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/). Steam desktop packaging is paused as an optional Phase 2 after the web loop proves retention and paid conversion. The shared TypeScript / React / Vite codebase keeps storage and platform hooks portable so a later Tauri or Electron shell can reuse the same game.
 
-**Free browser demo:** [https://stay-sharp-one.vercel.app/](https://stay-sharp-one.vercel.app/) — Dungeons 1–3 (21 rooms). Play it in the browser, share it, and wishlist the Steam release. Dungeons 4–10 are visible on the campaign maps and unlock in DevRealm Full Edition. This demo also feeds organic traffic and Steam Next Fest.
+**Business goal:** **$250K clean net profit** via a planned **$79/yr web membership ("Guild Pass")**. Free play covers **Dungeons 1–3 (21 rooms, zero login wall)**. Guild Pass is planned to unlock **Dungeons 4–10 (49 more rooms)** plus ongoing dungeon drops, roguelite runs, the Daily Dungeon archive, and future language realms. Checkout is not live; the site does not take payment or run a waitlist.
 
-This repository currently ships that web demo. Steam packaging is the product target; the playable slice in `main` is the dungeon campaign below.
+This repository currently ships that web campaign. Keep the web app shippable.
 
 ## Current playable slice: TypeScript Dungeon
 
-`/` is the landing page: a live demo of the first room, the seven-room list, and an optional local browser handle. **Play now** or **Enter the dungeon** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10 connected biome maps, lesson list, and replays. Dungeons 1–3 (21 rooms) are free. Dungeons 4–10 can be explored as maps and open an honest Full Edition panel instead of a fake checkout. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
+`/` is the landing page: a live demo of the first room, Dungeon 1’s seven-room gear preview, honest Free / Guild Pass cards, and an optional local browser handle. **Play now** opens the first uncleared room. Change the code in `escape.ts`, run it, and watch the hero follow the instructions. **Rooms** opens the 10 connected biome maps, lesson list, and replays. Dungeons 1–3 (21 rooms) are free. Dungeons 4–10 can be explored as maps and open an honest Guild Pass panel instead of a fake checkout. The HUD logo returns to the landing page. Progress stays on this device; no game server is required.
 
 The campaign has **70 rooms across 10 dungeons**. Dungeon 1, in order:
 
@@ -66,7 +66,7 @@ The first two rooms teach calls, string and number arguments, and ordering. Late
 | `src/engine/progression.ts` | XP, ranks, streaks, chests, boss grades |
 | `src/engine/characterStats.ts` | HP / MP / attributes from level and gear |
 | `src/engine/storage.ts` | Dungeon save (`devrealm.dungeon.ts.v1`) |
-| `src/engine/entitlement.ts` | Free Dungeons 1–3 vs Full Edition Dungeons 4–10 |
+| `src/engine/entitlement.ts` | Free Dungeons 1–3 vs Guild Pass Dungeons 4–10 (`FREE_DUNGEON_COUNT = 3`) |
 | `src/engine/account.ts` | Optional local landing handle (`devrealm.account.v1`) |
 | `src/data/biomes.ts` | Ten connected biome maps |
 | `src/components/LandingPage.tsx` | Landing, live demo host, local handle |
@@ -97,6 +97,6 @@ Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite bro
 ## Implementation
 
 - `src/data/tracks/index.ts` defines the rooms, objectives, layouts and starter programs. The reference routes in `e2e/solutions.ts` are test fixtures, not the grading strategy.
-- `src/engine/codeRunner.ts` parses TypeScript with Babel and interprets a bounded subset in a disposable Web Worker (`src/engine/runner.worker.ts`). This is a safe interpreter, not a full compiler or static type checker, and not `eval` / `new Function`. Only the implemented expressions, statements, annotations and game commands are supported. Player code never runs as JavaScript. Runs are limited to 10,000 source characters, 2,000 interpreter steps, eight nested calls, 100 board actions and a five-second worker timeout.
+- `src/engine/codeRunner.ts` parses TypeScript with Babel and interprets a bounded subset in a disposable Web Worker (`src/engine/runner.worker.ts`). This is a safe interpreter, not a full compiler or static type checker, and not `eval` / `new Function`. Only the implemented expressions, statements, annotations and game commands are supported. Player code never runs as JavaScript. Runs are limited to 10,000 source characters in Dungeon 1 (12,000 thereafter), 8,000 interpreter steps, 24 nested calls, 100 board actions and a five-second worker timeout.
 - `src/engine/dungeon.ts` simulates movement, collisions and interactions. The UI plays back immutable board snapshots independent of simulation speed. A program must open the door and meet the room’s learning objective; it does not need to match a hard-coded answer.
 - Saves and draft code stay on this device under `devrealm.dungeon.ts.v1`. The previous campaign’s `devrealm.save.v1` data is left untouched. Optional landing-page handles live under `devrealm.account.v1` and do not replace the dungeon save. Settings lets you rename your hero, toggle audio or reset the dungeon.

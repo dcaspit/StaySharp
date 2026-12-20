@@ -16,7 +16,7 @@ afterEach(() => {
   resetFullEditionLicenseCheck()
 })
 
-describe('Full Edition entitlement', () => {
+describe('Guild Pass entitlement', () => {
   it('keeps Dungeons 1–3 free and Dungeons 4–10 paywalled', () => {
     expect(FREE_DUNGEON_COUNT).toBe(3)
     expect(hasFullEdition()).toBe(false)
@@ -32,7 +32,7 @@ describe('Full Edition entitlement', () => {
     }
   })
 
-  it('maps all 70 rooms onto the free or Full Edition side of the gate', () => {
+  it('maps all 70 rooms onto the free or Guild Pass side of the gate', () => {
     expect(ROOM_META).toHaveLength(70)
     const free = ROOM_META.filter((room) => room.dungeonIndex <= FREE_DUNGEON_COUNT)
     const paid = ROOM_META.filter((room) => room.dungeonIndex > FREE_DUNGEON_COUNT)
@@ -50,8 +50,8 @@ describe('Full Edition entitlement', () => {
     expect(isRoomPaywalled('missing-room')).toBe(false)
   })
 
-  it('lets a later Steam or desktop license unlock Dungeons 4–10 without changing room ids', () => {
-    setFullEditionLicenseCheck(() => true, 'steam')
+  it('lets a later Guild Pass or desktop license unlock Dungeons 4–10 without changing room ids', () => {
+    setFullEditionLicenseCheck(() => true, 'guild-pass')
     expect(hasFullEdition()).toBe(true)
     expect(isDungeonPaywalled(4)).toBe(true)
     expect(requiresFullEdition(4)).toBe(false)

@@ -9,7 +9,7 @@ async function openSection(page: Page, name: string) {
 test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Learn to code')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Stay sharp')
   await expect(page.getByTestId('landing-enter')).toHaveText('Play now')
 
   await openSection(page, 'Demo')
@@ -19,10 +19,13 @@ test('landing hero, demo, pricing, auth, and dungeon entry', async ({ page }) =>
   await expect(page.getByTestId('demo-victory')).toContainText('Gate opened', { timeout: 8000 })
   await expect(page.getByTestId('demo-step-counter')).toContainText('Step')
 
-  await openSection(page, 'Pricing')
-  await expect(page.getByTestId('price-guild')).toContainText('$9')
-  await page.getByTestId('pricing-annual').click()
-  await expect(page.getByTestId('price-guild')).toContainText('$7')
+  await openSection(page, 'Editions')
+  await expect(page.getByTestId('price-guild')).toContainText('$79')
+  await expect(page.getByTestId('pricing-annual')).toContainText('Annual')
+  await expect(page.locator('#pricing')).toContainText('Dungeons 1–3')
+  await expect(page.locator('#pricing')).toContainText('21 rooms')
+  await expect(page.locator('#pricing')).toContainText('Guild Pass')
+  await expect(page.locator('#pricing')).not.toContainText('Steam')
 
   await openSection(page, 'Sign in')
   await page.getByTestId('auth-tab-signin').click()
@@ -54,13 +57,18 @@ test('landing layout integrity: full-height sections, no demo control overlap, a
   await page.goto('/')
   await expect(page.getByTestId('demo-run-btn')).toBeVisible()
 
-  // Desktop sections fill viewport height cleanly
+  // Desktop hero / demo / dungeon bands fill the viewport; Editions and Account size to content
   if (!isMobile) {
     const vh = page.viewportSize()!.height
-    for (const selector of ['.landing-hero', '#demo', '#dungeon', '#pricing', '#auth']) {
+    for (const selector of ['.landing-hero', '#demo', '#dungeon']) {
       const box = await page.locator(selector).boundingBox()
       expect(box, `${selector} boundingBox`).not.toBeNull()
       expect(box!.height, `${selector} height`).toBeGreaterThanOrEqual(vh - 160)
+    }
+    for (const selector of ['#pricing', '#auth']) {
+      const box = await page.locator(selector).boundingBox()
+      expect(box, `${selector} boundingBox`).not.toBeNull()
+      expect(box!.height, `${selector} height`).toBeLessThan(vh - 40)
     }
   }
 

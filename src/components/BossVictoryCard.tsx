@@ -44,6 +44,10 @@ export default function BossVictoryCard({ close }: { close: () => void }) {
           {victory?.mistakes} mistakes · {victory?.hintsUsed} unprotected hints
         </small>
       </div>
+      <p className="muted">
+        Dungeons 1–3 stay free. Guild Pass ($79/yr, planned) unlocks Dungeons 4–10, upcoming Daily
+        Dungeon rooms, and new dungeon drops. Billing is not live yet.
+      </p>
       <p role="status">{message}</p>
       <button
         className="primary"
