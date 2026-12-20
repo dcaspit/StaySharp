@@ -96,6 +96,13 @@ Use Node 22. Run `npm ci`, then `npm run dev`. Production hosts must rewrite bro
 | `npm run preview` | Serve the production build |
 | Cloud env | Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to enable guest auth and save sync |
 | `npm run e2e` | Chromium desktop and phone playthroughs; install with `npx playwright install chromium` |
+| `npm run mcp:build` | Build the self-contained StaySharp MCP App widget and stdio/HTTP MCP server |
+| `npm run mcp:test` | Run MCP server protocol tests (stdio, Streamable HTTP, all 21 free rooms, bundle checks) |
+| `npm run mcp:e2e` | Run Playwright tests for the single-file MCP widget (standalone + sandboxed host iframe) |
+
+## MCP App (play in AI chat)
+
+Developers can play StaySharp's 21 free rooms (Dungeons 1–3) directly inside MCP Apps–capable AI chat hosts (Cursor, Claude Desktop, ChatGPT, MCP Inspector) via `play_minigame` / `start_room`. See [`mcp/README.md`](mcp/README.md) for setup, copy-pasteable host configs, and testing commands.
 
 ## Implementation
 
