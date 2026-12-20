@@ -245,33 +245,6 @@ export function WorldMap() {
           )
         })}
       </div>
-      <div className="map-nav">
-        <button
-          className="secondary"
-          disabled={dungeon === 1}
-          onClick={() => travel(dungeon - 1)}
-          aria-label={prevBiome ? `Back to ${prevBiome.name}` : 'No previous map'}
-        >
-          <ArrowLeft /> {prevBiome ? prevBiome.name : 'Start of the keep'}
-        </button>
-        <p className="biome-heading">
-          <span>
-            Dungeon {dungeon} · {biome.name}
-          </span>
-          <small>
-            {info.topic}
-            {isDungeonPaywalled(dungeon) ? ' · Full Edition' : ' · Free demo'}
-          </small>
-        </p>
-        <button
-          className="secondary"
-          disabled={dungeon === 10}
-          onClick={() => travel(dungeon + 1)}
-          aria-label={nextBiome ? `Continue to ${nextBiome.name}` : 'End of the campaign'}
-        >
-          {nextBiome ? nextBiome.name : 'Crown of Types'} <ArrowRight />
-        </button>
-      </div>
       <section
         className={'panel world biome-world' + (list ? ' list' : '')}
         aria-label="Dungeon rooms"
@@ -311,43 +284,6 @@ export function WorldMap() {
               ))}
             </svg>
           )}
-          {!list &&
-            biome.landmarks.map((mark) => (
-              <span
-                key={mark.label}
-                className="biome-landmark"
-                style={{ left: mark.x + '%', top: mark.y + '%' }}
-              >
-                {mark.label}
-              </span>
-            ))}
-          {!list && biome.west && prevBiome && (
-            <button
-              className="map-portal west"
-              data-testid="map-portal-west"
-              onClick={() => travel(dungeon - 1)}
-              aria-label={`Back to ${prevBiome.name}`}
-            >
-              <span>← Back to {prevBiome.name}</span>
-              <small>{biome.west.name}</small>
-            </button>
-          )}
-          {!list && biome.east && nextBiome && (
-            <button
-              className={'map-portal east' + (dungeon === 3 ? ' is-sealed' : '')}
-              data-testid="map-portal-east"
-              onClick={() => travel(dungeon + 1)}
-              aria-label={`Continue to ${nextBiome.name}`}
-              style={{ '--next-tint': nextBiome.palette.accent } as CSSProperties}
-            >
-              <span>Continue to {nextBiome.name} →</span>
-              <small>
-                {biome.east.name}
-                {dungeon === 3 ? ' · Full Edition' : ''}
-              </small>
-              {dungeon === 3 && <LockKeyhole aria-hidden="true" />}
-            </button>
-          )}
           {rooms.map((node, i) => {
             const status = state(node)
             const Icon =
@@ -362,7 +298,6 @@ export function WorldMap() {
                       : LockKeyhole
             const [x, y] = points[i]
             const [cx, cy] = compact[i] ?? points[i]
-            const local = ((node.order - 1) % 7) + 1
             return (
               <button
                 key={node.id}
@@ -377,14 +312,9 @@ export function WorldMap() {
                   <Icon />
                 </span>
                 {!list && (
-                  <>
-                    <span className="node-label">
-                      {local}. {node.title}
-                    </span>
-                    <span className="map-tip" aria-hidden="true">
-                      {node.order}. {node.title}
-                    </span>
-                  </>
+                  <span className="map-tip" aria-hidden="true">
+                    {node.order}. {node.title}
+                  </span>
                 )}
                 {list && (
                   <>
@@ -406,6 +336,51 @@ export function WorldMap() {
             <PlayerMarker order={current.order} rooms={rooms} points={points} compact={compact} />
           )}
         </div>
+        {!list && (
+          <div className="map-travel">
+            {biome.west && prevBiome ? (
+              <button
+                className="map-portal west"
+                data-testid="map-portal-west"
+                onClick={() => travel(dungeon - 1)}
+                aria-label={`Back to ${prevBiome.name}`}
+              >
+                <ArrowLeft />
+                <span>
+                  <small>{biome.west.shortName}</small>
+                  <span className="portal-dest">{prevBiome.name}</span>
+                </span>
+              </button>
+            ) : (
+              <span className="map-travel-spacer" />
+            )}
+            <p className="biome-heading">
+              <span>
+                Dungeon {dungeon} · {biome.name}
+              </span>
+              <small>
+                {info.topic}
+                {isDungeonPaywalled(dungeon) ? ' · Full Edition' : ' · Free demo'}
+              </small>
+            </p>
+            {biome.east && nextBiome ? (
+              <button
+                className={'map-portal east' + (dungeon === 3 ? ' is-sealed' : '')}
+                data-testid="map-portal-east"
+                onClick={() => travel(dungeon + 1)}
+                aria-label={`Continue to ${nextBiome.name}`}
+              >
+                <span>
+                  <small>{biome.east.shortName}</small>
+                  <span className="portal-dest">{nextBiome.name}</span>
+                </span>
+                {dungeon === 3 ? <LockKeyhole aria-hidden="true" /> : <ArrowRight />}
+              </button>
+            ) : (
+              <span className="map-travel-spacer" />
+            )}
+          </div>
+        )}
         <div className="next-quest">
           <div className="enemy-tile">
             <MonsterSprite sprite={current.kind === 'boss' ? 'lord-jank' : 'flex-slime'} size={68} />
