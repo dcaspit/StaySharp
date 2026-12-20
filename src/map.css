@@ -1,15 +1,16 @@
 /* Connected biome maps */
 .journey-bar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
 }
 .journey-stop {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 8px 10px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 6px 8px;
   text-align: left;
   border: 1px solid var(--edge);
   border-radius: 12px;
@@ -20,13 +21,14 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--biome-accent, #f5b700) 45%, transparent);
 }
 .journey-stop.is-locked {
-  opacity: 0.78;
+  opacity: 0.72;
 }
 .journey-stop.is-paid .dungeon-num {
   background: #3a2418;
   color: #ffcb60;
 }
 .journey-copy {
+  display: none;
   min-width: 0;
 }
 .journey-stop strong,
@@ -39,34 +41,17 @@
 .journey-stop small {
   color: var(--muted);
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 11px;
 }
 .journey-stop svg {
-  margin-left: auto;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--gold);
-}
-.map-nav {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-}
-.map-nav .secondary {
-  min-height: 44px;
-  justify-content: center;
-  padding-inline: 12px;
-  overflow: hidden;
-}
-.map-nav .secondary:first-child {
-  justify-self: start;
-}
-.map-nav .secondary:last-child {
-  justify-self: end;
+  flex: none;
 }
 .biome-heading {
   text-align: center;
+  min-width: 0;
 }
 .biome-heading span,
 .biome-heading small {
@@ -81,12 +66,12 @@
   margin-top: 2px;
 }
 .biome-world {
-  background: var(--biome-sky, #1a1f34);
-  border-color: color-mix(in srgb, var(--biome-accent, #414260) 45%, #414260);
+  background: #101228;
+  border-color: #414260;
 }
 .world.biome-world:not(.list) .journey {
   aspect-ratio: 16 / 9;
-  min-height: 320px;
+  min-height: 280px;
   overflow: hidden;
 }
 .world.biome-world:not(.list) .journey:before {
@@ -95,9 +80,22 @@
 .biome-backdrop {
   position: absolute;
   inset: 0;
+  z-index: -1;
+  display: block;
+}
+.biome-backdrop img {
   width: 100%;
   height: 100%;
-  z-index: -1;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.biome-world .counter {
+  z-index: 5;
+}
+.world.biome-world:not(.list) .node,
+.world.biome-world:not(.list) .marker {
+  z-index: 2;
 }
 .biome-stage[data-dir='next'] {
   animation: biome-slide-next 0.38s ease;
@@ -126,58 +124,54 @@
   }
 }
 .biome-world .trail path {
-  stroke: color-mix(in srgb, var(--biome-ground, #25193d) 70%, #000);
+  stroke: #25193d77;
 }
 .biome-world .trail path + path {
-  stroke: var(--biome-path, #ffedb5);
+  stroke: #ffedb5;
 }
-.biome-landmark {
-  position: absolute;
-  translate: -50% -50%;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: #0d101dcc;
-  border: 1px solid #ffffff22;
-  color: var(--biome-ink, #fff);
-  font-size: 11px;
-  pointer-events: none;
-  white-space: nowrap;
-  z-index: 0;
+.map-travel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px 4px;
+}
+.map-travel-spacer {
+  min-height: 44px;
 }
 .map-portal {
-  position: absolute;
-  z-index: 3;
-  top: 50%;
-  translate: 0 -50%;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   min-width: 44px;
-  min-height: 72px;
-  max-width: 148px;
-  padding: 10px 10px;
-  border: 1px solid color-mix(in srgb, var(--biome-portal, #8b7355) 70%, white);
-  background: color-mix(in srgb, var(--biome-sky, #101228) 70%, #000);
-  color: var(--biome-ink, #fff);
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ffffff28;
+  background: #101228de;
+  color: #fff;
   border-radius: 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
+  text-align: left;
 }
 .map-portal.west {
-  left: 8px;
+  justify-self: start;
 }
 .map-portal.east {
-  right: 8px;
-  align-items: flex-end;
+  justify-self: end;
   text-align: right;
-  background: color-mix(in srgb, var(--next-tint, #ffcb60) 18%, #101228);
+}
+.map-portal span,
+.map-portal small {
+  display: block;
+  min-width: 0;
 }
 .map-portal small {
   color: var(--muted);
   font-weight: 600;
+  font-size: 11px;
 }
 .map-portal.is-sealed {
   border-color: #ffcb60;
@@ -186,23 +180,8 @@
 .map-portal svg {
   width: 16px;
   height: 16px;
+  flex: none;
   color: var(--gold);
-}
-.world.biome-world:not(.list) .node-label {
-  position: absolute;
-  top: 118%;
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
-  max-width: 118px;
-  padding: 2px 6px;
-  border-radius: 7px;
-  background: #0d101dcc;
-  color: #fff;
-  font-size: 11px;
-  line-height: 1.2;
-  text-align: center;
-  pointer-events: none;
 }
 .world.biome-world:not(.list) .node.Full-Edition .pin {
   border-color: #ffcb60;
@@ -261,14 +240,28 @@
   padding-top: 10px;
   background: var(--panel);
 }
+@media (min-width: 901px) {
+  .path {
+    gap: 14px;
+  }
+  .world.biome-world:not(.list) .journey {
+    width: min(100%, calc((100dvh - 248px) * 16 / 9));
+    margin-inline: auto;
+  }
+}
 @media (max-width: 900px) {
   .journey-bar {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: flex;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
   }
-  .journey-copy small {
-    display: none;
+  .journey-stop {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
   }
-  .map-nav {
+  .map-travel {
     grid-template-columns: 1fr 1fr;
   }
   .biome-heading {
@@ -277,44 +270,48 @@
   }
 }
 @media (max-width: 630px) {
+  .path {
+    gap: 6px;
+  }
   .journey-bar {
     display: flex;
     overflow-x: auto;
     gap: 6px;
-    padding-bottom: 4px;
+    padding-bottom: 2px;
   }
   .journey-stop {
-    flex: 0 0 132px;
+    flex: 0 0 auto;
+    min-width: 44px;
     min-height: 44px;
+    padding: 6px 10px;
   }
   .world.biome-world:not(.list) .journey {
-    aspect-ratio: 4 / 5;
-    min-height: 360px;
+    aspect-ratio: 4 / 3;
+    min-height: 0;
+  }
+  .map-travel {
+    padding: 6px 10px 0;
+    gap: 6px;
+  }
+  .world.biome-world .next-quest {
+    padding: 8px 14px 10px;
   }
   .map-portal {
-    top: 42px;
-    bottom: auto;
-    translate: 0;
-    max-width: 118px;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .map-portal .portal-dest {
+    display: none;
+  }
+  .map-portal small {
+    color: #fff;
+    font-size: 12px;
+  }
+  .biome-heading span {
+    font-size: 16px;
   }
   .paywall-topics {
     grid-template-columns: 1fr;
-  }
-  .world.biome-world:not(.list) .node-label {
-    max-width: 92px;
-    font-size: 10px;
-  }
-  .map-portal {
-    max-width: 108px;
-    min-height: 64px;
-    font-size: 11px;
-    padding: 8px;
-  }
-  .biome-landmark {
-    display: none;
-  }
-  .journey-stop strong {
-    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
