@@ -1,608 +1,484 @@
 {
   "version": 1,
   "targets": [
-    "src/App.tsx",
-    "src/components/LandingPage.tsx",
-    "src/components/HeroDiorama.tsx",
-    "src/components/LandingDemo.tsx",
-    "src/components/DungeonTrackPreview.tsx",
-    "src/landing.css",
-    "src/landing/motion.ts",
+    "src/components/WorldMap.tsx",
+    "src/components/QuestArena.tsx",
+    "src/components/CodeEditorPanel.tsx",
+    "src/components/DungeonBoard.tsx",
+    "src/components/PlayerHud.tsx",
+    "src/components/BossVictoryCard.tsx",
+    "src/components/FullEditionPaywall.tsx",
+    "src/dungeon.css",
+    "src/map.css",
     "src/index.css"
   ],
   "items": [
     {
       "kind": "file",
-      "value": "src/App.tsx",
-      "file": "src/App.tsx",
+      "value": "src/components/WorldMap.tsx",
+      "file": "src/components/WorldMap.tsx",
       "line": 1
     },
     {
-      "kind": "link",
-      "value": "#main",
-      "line": 122,
-      "file": "src/App.tsx"
+      "kind": "handler",
+      "value": "onClick setList",
+      "line": 203,
+      "file": "src/components/WorldMap.tsx"
     },
     {
-      "kind": "id",
-      "value": "main",
-      "line": 130,
-      "file": "src/App.tsx"
+      "kind": "handler",
+      "value": "onClick travel",
+      "line": 234,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick inspect",
+      "line": 305,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick travel",
+      "line": 345,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick travel",
+      "line": 370,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 407,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 429,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 437,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 449,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick start",
+      "line": 489,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "journey-bar",
+      "line": 214,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "biome-map",
+      "line": 267,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-quests",
+      "line": 273,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "map-portal-west",
+      "line": 344,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "map-portal-east",
+      "line": 369,
+      "file": "src/components/WorldMap.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "continue-quest-btn",
+      "line": 406,
+      "file": "src/components/WorldMap.tsx"
     },
     {
       "kind": "file",
-      "value": "src/components/LandingPage.tsx",
-      "file": "src/components/LandingPage.tsx",
+      "value": "src/components/QuestArena.tsx",
+      "file": "src/components/QuestArena.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setHelp",
+      "line": 186,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick revealHint",
+      "line": 190,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRun run",
+      "line": 233,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPause setTrace",
+      "line": 234,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onEdit if",
+      "line": 235,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setHelp",
+      "line": 246,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick showVictory",
+      "line": 275,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick showVictory",
+      "line": 288,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 293,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "quest-victory-banner",
+      "line": 263,
+      "file": "src/components/QuestArena.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/CodeEditorPanel.tsx",
+      "file": "src/components/CodeEditorPanel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown if",
+      "line": 168,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setWrap",
+      "line": 182,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setReset",
+      "line": 191,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setFull",
+      "line": 200,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.preventDefault",
+      "line": 215,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick const",
+      "line": 216,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick run",
+      "line": 231,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick run",
+      "line": 240,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick const",
+      "line": 259,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setReset",
+      "line": 268,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "run-code-btn",
+      "line": 238,
+      "file": "src/components/CodeEditorPanel.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/DungeonBoard.tsx",
+      "file": "src/components/DungeonBoard.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleSpeed",
+      "line": 78,
+      "file": "src/components/DungeonBoard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick reset",
+      "line": 87,
+      "file": "src/components/DungeonBoard.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hero",
+      "line": 130,
+      "file": "src/components/DungeonBoard.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "feedback",
+      "line": 154,
+      "file": "src/components/DungeonBoard.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/PlayerHud.tsx",
+      "file": "src/components/PlayerHud.tsx",
       "line": 1
     },
     {
       "kind": "link",
       "value": "/",
+      "line": 69,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 104,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 50,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 72,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMini",
       "line": 88,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "#",
-      "line": 167,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "#",
-      "line": 235,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "link",
-      "value": "/rooms",
-      "line": 373,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick event.preventDefault",
-      "line": 90,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setMenu",
-      "line": 158,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick event.preventDefault",
-      "line": 170,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick scrollToId",
-      "line": 194,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setTab",
-      "line": 202,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick play",
-      "line": 214,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setMenu",
-      "line": 224,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick event.preventDefault",
-      "line": 236,
-      "file": "src/components/LandingPage.tsx"
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick if",
-      "line": 261,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onPlay play",
-      "line": 289,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onCharacter go",
-      "line": 289,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setYearly",
-      "line": 298,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setYearly",
-      "line": 305,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick pickPlan",
-      "line": 345,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onPlay play",
-      "line": 365,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onCharacter go",
-      "line": 366,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick if",
-      "line": 374,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick onPlay",
-      "line": 507,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick onPlay",
-      "line": 546,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick onCharacter",
-      "line": 550,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick signOut",
-      "line": 557,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick switchTab",
-      "line": 581,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick switchTab",
-      "line": 592,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onSubmit submit",
-      "line": 603,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setPlan",
-      "line": 614,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onBlur setTouched",
-      "line": 643,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onChange setHandle",
-      "line": 644,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onBlur setTouched",
-      "line": 679,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onChange setPassword",
-      "line": 680,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setShow",
-      "line": 690,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onBlur setTouched",
-      "line": 733,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onChange setConfirm",
-      "line": 734,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick switchTab",
-      "line": 775,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "landing-handle",
-      "line": 193,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "landing-play-now",
-      "line": 213,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "landing-hero",
-      "line": 249,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "landing-enter",
-      "line": 260,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "pricing-annual",
-      "line": 304,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "price-",
-      "line": 329,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-signed-in",
-      "line": 516,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-sign-out",
-      "line": 556,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-tab-signin",
-      "line": 578,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-tab-signup",
-      "line": 589,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-handle",
-      "line": 637,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-password",
-      "line": 672,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-confirm",
-      "line": 726,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-error",
-      "line": 750,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "auth-submit",
-      "line": 759,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "landing-drawer",
-      "line": 231,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "main",
-      "line": 248,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "demo",
-      "line": 274,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "dungeon",
-      "line": 284,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "pricing",
-      "line": 292,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth",
-      "line": 478,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "tab-in",
-      "line": 577,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "tab-up",
-      "line": 588,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-panel",
-      "line": 603,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-handle",
-      "line": 636,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-handle-error",
-      "line": 652,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-password",
-      "line": 671,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-password-error",
-      "line": 706,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-confirm",
-      "line": 725,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "id",
-      "value": "auth-confirm-error",
-      "line": 742,
-      "file": "src/components/LandingPage.tsx"
-    },
-    {
-      "kind": "file",
-      "value": "src/components/HeroDiorama.tsx",
-      "file": "src/components/HeroDiorama.tsx",
-      "line": 1
-    },
-    {
-      "kind": "handler",
-      "value": "onClick replay",
-      "line": 335,
-      "file": "src/components/HeroDiorama.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick setPlaying",
-      "line": 348,
-      "file": "src/components/HeroDiorama.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "hero-diorama",
-      "line": 317,
-      "file": "src/components/HeroDiorama.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "diorama-hero",
-      "line": 395,
-      "file": "src/components/HeroDiorama.tsx"
-    },
-    {
-      "kind": "file",
-      "value": "src/components/LandingDemo.tsx",
-      "file": "src/components/LandingDemo.tsx",
-      "line": 1
-    },
-    {
-      "kind": "handler",
-      "value": "onStepSound useEffectEvent",
-      "line": 94,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onScroll setScrollTop",
-      "line": 173,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onChange setCode",
-      "line": 174,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onKeyDown if",
-      "line": 178,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick rewind",
-      "line": 208,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick run",
-      "line": 216,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick run",
-      "line": 225,
-      "file": "src/components/LandingDemo.tsx"
+      "line": 105,
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "handler",
       "value": "onClick go",
-      "line": 237,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "demo-step-counter",
-      "line": 130,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "demo-editor",
-      "line": 167,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "demo-run-btn",
-      "line": 223,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "testid",
-      "value": "demo-victory",
-      "line": 231,
-      "file": "src/components/LandingDemo.tsx"
-    },
-    {
-      "kind": "file",
-      "value": "src/components/DungeonTrackPreview.tsx",
-      "file": "src/components/DungeonTrackPreview.tsx",
-      "line": 1
+      "line": 117,
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick replay",
+      "value": "onClick go",
+      "line": 122,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
+      "line": 166,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick go",
       "line": 174,
-      "file": "src/components/DungeonTrackPreview.tsx"
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick setPlaying",
-      "line": 183,
-      "file": "src/components/DungeonTrackPreview.tsx"
+      "value": "onClick go",
+      "line": 186,
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "handler",
-      "value": "onClick hasStarted.current",
-      "line": 228,
-      "file": "src/components/DungeonTrackPreview.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick onCharacter",
-      "line": 314,
-      "file": "src/components/DungeonTrackPreview.tsx"
-    },
-    {
-      "kind": "handler",
-      "value": "onClick onPlay",
-      "line": 317,
-      "file": "src/components/DungeonTrackPreview.tsx"
+      "value": "onClick toggleSound",
+      "line": 196,
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "testid",
-      "value": "dungeon-track-preview",
+      "value": "nav-",
+      "line": 46,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-level",
+      "line": 126,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-sync",
+      "line": 131,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-rank",
+      "line": 139,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-hp",
+      "line": 148,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-mp",
       "line": 155,
-      "file": "src/components/DungeonTrackPreview.tsx"
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "testid",
-      "value": "track-hero",
-      "line": 199,
-      "file": "src/components/DungeonTrackPreview.tsx"
+      "value": "hud-xp",
+      "line": 161,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-streak",
+      "line": 179,
+      "file": "src/components/PlayerHud.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "hud-gems",
+      "line": 189,
+      "file": "src/components/PlayerHud.tsx"
     },
     {
       "kind": "file",
-      "value": "src/landing.css",
-      "file": "src/landing.css",
+      "value": "src/components/BossVictoryCard.tsx",
+      "file": "src/components/BossVictoryCard.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick close",
+      "line": 54,
+      "file": "src/components/BossVictoryCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick share",
+      "line": 61,
+      "file": "src/components/BossVictoryCard.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "boss-victory-card",
+      "line": 28,
+      "file": "src/components/BossVictoryCard.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "boss-grade",
+      "line": 38,
+      "file": "src/components/BossVictoryCard.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/FullEditionPaywall.tsx",
+      "file": "src/components/FullEditionPaywall.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick backToDungeon3",
+      "line": 44,
+      "file": "src/components/FullEditionPaywall.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick exploreMaps",
+      "line": 47,
+      "file": "src/components/FullEditionPaywall.tsx"
+    },
+    {
+      "kind": "testid",
+      "value": "full-edition-paywall",
+      "line": 18,
+      "file": "src/components/FullEditionPaywall.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/dungeon.css",
+      "file": "src/dungeon.css",
       "line": 1
     },
     {
       "kind": "file",
-      "value": "src/landing/motion.ts",
-      "file": "src/landing/motion.ts",
+      "value": "src/map.css",
+      "file": "src/map.css",
       "line": 1
     },
     {

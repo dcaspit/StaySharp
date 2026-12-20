@@ -27,7 +27,7 @@ export function FullEditionPaywall({
         <strong>
           Dungeons {FREE_DUNGEON_COUNT + 1}–10 ({lockedRooms} more rooms, through TypeScript Grandmaster)
         </strong>{' '}
-        unlock with <strong>Guild Pass</strong> ({GUILD_PASS_PRICE} — planned), along with ongoing dungeon
+        unlock with <strong>Guild Pass</strong> ({GUILD_PASS_PRICE}, planned), along with ongoing dungeon
         drops, roguelite runs, the Daily Dungeon archive, and future language realms. Billing is not live
         yet. You can still inspect every biome map beyond the gate.
       </p>

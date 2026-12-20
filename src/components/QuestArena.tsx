@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, Check, Lightbulb, Terminal, Trophy } from 'lucide-react'
+import { BookOpen, Check, Lightbulb, Terminal, Trophy } from 'lucide-react'
 import { getBiome } from '../data/biomes'
 import { CAMPAIGN_TRACK, dungeonIndexForRoom, getRoomMeta } from '../data/dungeons'
 import { requiresFullEdition } from '../engine/entitlement'
@@ -183,7 +183,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
           </h1>
         </div>
         <div className="row">
-          <button className="flat" onClick={() => setHelp('commands')}>
+          <button className="secondary" onClick={() => setHelp('commands')}>
             <BookOpen />
             Commands
           </button>
@@ -244,15 +244,15 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                   <Terminal /> {node.concept}
                 </h2>
                 <button className="flat" onClick={() => setHelp('lesson')}>
-                  Example <ArrowRight />
+                  Example
                 </button>
               </div>
               <p>{node.tip}</p>
               {boss && (
                 <small>
-                  {attempt.mistakes} failed runs ·{' '}
+                  {attempt.mistakes} failed runs.{' '}
                   {attempt.revealed
-                    ? 'Hint revealed'
+                    ? 'Hint revealed.'
                     : save.inventory.hintScrolls
                       ? 'Hint costs 1 scroll, protecting your grade.'
                       : 'A hint adds one grade penalty.'}
@@ -267,8 +267,8 @@ export default function QuestArena({ node }: { node: QuestNode }) {
               <p>{node.explanation}</p>
               <small>
                 {reward.xpGained
-                  ? `+${reward.xpGained} XP · +${reward.gemsGained} gems · ${reward.unlockedEquipment.map((item) => item.name).join(', ')}`
-                  : 'Replay complete · Rewards already collected'}
+                  ? `+${reward.xpGained} XP, +${reward.gemsGained} gems, ${reward.unlockedEquipment.map((item) => item.name).join(', ')}`
+                  : 'Replay complete, rewards already collected'}
               </small>
               <div className="row wrap">
                 {boss && (
@@ -281,7 +281,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
                     className={boss ? 'secondary' : 'primary'}
                     onClick={() => (requiresFullEdition(next.id) ? setPaywall(true) : go(`room/${next.id}`))}
                   >
-                    Next room <ArrowRight />
+                    Next room
                   </button>
                 ) : (
                   !boss && (

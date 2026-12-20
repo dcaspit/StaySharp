@@ -130,7 +130,7 @@ export function DungeonBoard({
           data-testid="hero"
           data-position={b.x + ',' + b.y}
           className="explorer"
-          style={{ left: (b.x * 100) / 11 + '%', top: (b.y * 100) / 8 + '%' }}
+          style={{ left: 0, top: 0, transform: `translate3d(${b.x * 100}%, ${b.y * 100}%, 0)` }}
         >
           <div key={index} className={frame?.action}>
             <HeroSprite size={56} level={progress.level} equippedGear={save.equippedGear} />
