@@ -389,11 +389,13 @@ const CodeEditorPanel = forwardRef<
               </button>
             ))}
           </div>
-          {error && (
-            <div className="hero-error-strip" data-testid="feedback" role="status">
-              {error}
-            </div>
-          )}
+          <div
+            className={'hero-error-strip' + (error ? ' bad' : frame?.opened ? ' good' : '')}
+            data-testid={error ? 'feedback' : undefined}
+            role="status"
+          >
+            {error ?? frame?.message ?? 'Ready. Write your route, then Run.'}
+          </div>
           {!phone && (
             <button
               type="button"

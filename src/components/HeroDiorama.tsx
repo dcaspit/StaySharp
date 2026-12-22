@@ -3,6 +3,7 @@ import { ChevronDown, KeyRound, Pause, Play, RotateCcw, Swords, Terminal } from 
 import { Dungeon, spawn, type Direction, type Frame } from '../engine/dungeon'
 import { useGame } from '../game'
 import type { QuestNode } from '../types/rpg'
+import { terrainIndex, texture, tileClass } from '../engine/dungeonTiles'
 import { HeroSprite, MonsterSprite } from './Sprites'
 
 interface ShowcaseStep {
@@ -210,18 +211,8 @@ function buildShowcaseFrames(): ShowcaseFrame[] {
   }))
 }
 
-function texture(index: number) {
-  return { backgroundPosition: `${((index % 4) * 100) / 3}% ${Math.floor(index / 4) * 25}%` }
-}
-
 function terrain(x: number, y: number) {
-  const tile = SHOWCASE_ROOM.tiles[y][x]
-  const seed = (x * 31 + y * 47 + x * y * 11 + SHOWCASE_ROOM.order * 13) % 37
-  if (tile === '~') return 12 + (seed % 2)
-  if (tile !== '#') return 8 + (seed % 4)
-  const below = SHOWCASE_ROOM.tiles[y + 1]?.[x]
-  if (below && below !== '#') return x % 4 === 2 ? 5 : seed % 5 === 1 ? 7 : seed % 2 ? 6 : 4
-  return seed % 11 === 0 ? 2 : seed % 7 === 0 ? 1 : seed % 9 === 0 ? 3 : 0
+  return terrainIndex(SHOWCASE_ROOM.tiles, SHOWCASE_ROOM.order, x, y)
 }
 
 const TOTAL_KEYS = SHOWCASE_ROOM.tiles.join('').split('K').length - 1
@@ -350,20 +341,11 @@ export function HeroDiorama() {
           {board.tiles.flatMap((row, y) =>
             [...row].map((ch, x) => {
               const tile = terrain(x, y)
-              const cls =
-                tile === 5
-                  ? 'torch'
-                  : tile === 2 || tile === 7
-                    ? 'crystal'
-                    : tile >= 12
-                      ? 'lava'
-                      : tile >= 8
-                        ? 'floor'
-                        : ''
               const pos = `${x},${y}`
               return (
-                <div key={pos} className={'stone ' + cls} style={texture(tile)}>
+                <div key={pos} className={'stone ' + tileClass(tile, board.tiles, x, y)} style={texture(tile)}>
                   {trail.has(pos) && <i className="footprint" />}
+                  {ch === 'S' && <div className="stone stairs" style={texture(17)} />}
                   {ch === 'D' && (
                     <div
                       className={'stone door' + (board.opened ? ' open' : '')}

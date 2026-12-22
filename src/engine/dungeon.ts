@@ -100,9 +100,9 @@ export class Dungeon {
   open(line: number) {
     const b = this.board
     if (!Object.keys(directions).some((dir) => at(b, dir as Direction) === 'D'))
-      throw new Error('The door is out of reach. Stand one tile beside it, not diagonally.')
+      throw new Error('The door is out of reach. Stand one tile beside it, not diagonally, then call openDoor().')
     if (b.tiles.some((row) => row.includes('K')))
-      throw new Error('Collect every gold key before opening the door.')
+      throw new Error('The door stays locked. Collect every gold key before opening the door.')
     if (b.tiles.some((row) => /[MW]/.test(row)))
       throw new Error('The door is sealed. Defeat all guards first.')
     b.opened = true

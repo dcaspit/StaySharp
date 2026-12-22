@@ -314,17 +314,12 @@ html {
   aspect-ratio: 11/8;
   overflow: hidden;
   border-radius: 10px;
-  background: #121124;
-  border: 1px solid #2b3152;
+  background: #1b1e24;
+  border: 1px solid #3a342c;
   isolation: isolate;
-}
-.diorama-board:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 24px 8px #09092290;
-  background: radial-gradient(ellipse at 50% 50%, transparent 56%, #06041c65);
+  box-shadow:
+    0 8px 0 #4a4338,
+    0 11px 0 #2c2822;
 }
 .diorama-explorer {
   left: 0;

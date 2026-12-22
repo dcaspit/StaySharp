@@ -78,7 +78,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   const running = mode === 'loading' || mode === 'playing' || mode === 'paused'
   const failed = current?.action === 'error' && mode === 'ready'
   const editorVisible = !layout.closed
-  const reservedBottom = phone ? (layout.closed ? 56 : layout.minimized ? 56 : 292) : 0
+  const reservedBottom = phone ? (layout.closed ? 56 : layout.minimized ? 56 : 328) : 0
 
   const onMetrics = useCallback((next: StageMetrics) => setMetrics(next), [])
 

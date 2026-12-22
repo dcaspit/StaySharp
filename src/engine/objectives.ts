@@ -58,15 +58,16 @@ function hasCallName(ast: t.Program, name: string) {
 const CHECKS: Partial<Record<Lesson, { ok: (ast: t.Program) => boolean; message: string }>> = {
   object: {
     ok: (ast) => some(ast, (n) => n.type === 'ObjectExpression'),
-    message: 'Build an object literal to describe this room.',
+    message: 'Room not cleared: build an object literal to describe this room.',
   },
   interface: {
     ok: (ast) => some(ast, (n) => n.type === 'TSInterfaceDeclaration'),
-    message: 'Declare an interface for the dungeon plan.',
+    message: 'Room not cleared: declare an interface for the dungeon plan.',
   },
   typealias: {
     ok: (ast) => some(ast, (n) => n.type === 'TSTypeAliasDeclaration'),
-    message: 'Create a type alias for this route.',
+    message:
+      'Room not cleared: add a type alias such as type Step = { dir: Direction; steps: number } before you walk the bridge.',
   },
   optional: {
     ok: (ast) =>

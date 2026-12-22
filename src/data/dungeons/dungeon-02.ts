@@ -55,9 +55,10 @@ const chambers = [
     xpReward: 170,
     subtitle: 'Name the route type with type, then walk the bridge using that alias.',
     tip: 'type Step = { dir: Direction; steps: number } creates a reusable name for an object shape.',
-    hint: 'Add type Step = { dir: Direction; steps: number } and annotate the plan before moving.',
+    hint: 'Add type Step = { dir: Direction; steps: number }, annotate the plan, collect the key on the east ledge, then stand beside the door and call openDoor().',
     explanation: 'The alias gave the bridge plan a short name without repeating the object shape.',
-    starter: 'const plan = { dir: "down", steps: 2 };\nmove(plan.dir, plan.steps);\nopenDoor();',
+    starter:
+      '// Add type Step = { dir: Direction; steps: number }\nconst plan = { dir: "down", steps: 2 };\nmove(plan.dir, plan.steps);\nopenDoor();',
     tiles: [
       '###########',
       '#S.D......#',

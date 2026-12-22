@@ -93,17 +93,12 @@
   grid-template-columns: repeat(11, 1fr);
   grid-template-rows: repeat(8, 1fr);
   aspect-ratio: 11/8;
-  background: #121124;
+  background: #1b1e24;
   overflow: hidden;
   isolation: isolate;
-}
-.board:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 24px 9px #09092290;
-  background: radial-gradient(ellipse at 50% 50%, transparent 55%, #06041c65);
+  box-shadow:
+    0 8px 0 #4a4338,
+    0 11px 0 #2c2822;
 }
 .stone {
   position: relative;
@@ -113,58 +108,43 @@
   display: grid;
   place-items: center;
 }
-/* unslop-anything-ignore decorative-pulse */
-.stone.torch:after,
-.crystal:after,
-.lava:after {
+.stone.cast-shadow:before {
   content: '';
   position: absolute;
-  width: 380%;
-  height: 380%;
-  top: -145%;
-  left: -140%;
-  background: radial-gradient(circle, #ffdf6570, #ff8a2c40 25%, transparent 67%);
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  background: #2a241ccc;
   pointer-events: none;
   z-index: 1;
-  animation: glow 2s ease infinite;
-}
-.crystal:after {
-  /* unslop-anything-ignore slop-gradient */
-  background: radial-gradient(circle, #9950fd55, transparent 65%);
-  animation: none;
-}
-.lava:after {
-  background: radial-gradient(circle, #ff4e0050, transparent 65%);
 }
 .stone .door,
-.stone .key {
+.stone .key,
+.stone .stairs {
   position: absolute;
   inset: 0;
   z-index: 2;
 }
+.stone .stairs {
+  z-index: 1;
+}
 .door {
-  /* unslop-anything-ignore glow-shadow */
-  filter: drop-shadow(0 0 8px #ffbb4688);
-  scale: 1.12;
-  translate: 0 -5%;
+  filter: drop-shadow(0 1px 0 #1a1612);
 }
 .door.open {
-  /* unslop-anything-ignore glow-shadow */
-  filter: drop-shadow(0 0 12px #3cffb0);
+  filter: drop-shadow(0 1px 0 #1a1612);
 }
 .key {
-  /* unslop-anything-ignore glow-shadow */
-  filter: drop-shadow(0 2px 1px #280e28) drop-shadow(0 0 8px #ffc21e);
+  filter: drop-shadow(0 1px 0 #1a1612);
   rotate: -38deg;
-  animation: float 2.1s ease-in-out infinite;
 }
 .foe {
   position: absolute;
   width: 122%;
   height: auto;
   z-index: 2;
-  /* unslop-anything-ignore glow-shadow */
-  filter: drop-shadow(0 3px 1px #160c23) drop-shadow(0 0 6px #f04458);
+  filter: drop-shadow(0 1px 0 #1a1612);
 }
 .explorer {
   position: absolute;
@@ -233,15 +213,8 @@
 .footprint {
   width: 16%;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: #90fdcf;
-  /* unslop-anything-ignore glow-shadow */
-  box-shadow: 0 0 10px #75ffeb;
-}
-@keyframes glow {
-  50% {
-    opacity: 0.72;
-  }
+  border-radius: 1px;
+  background: #3a342c;
 }
 @keyframes leap {
   50% {
@@ -697,23 +670,37 @@ dialog pre {
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: #141926;
+  background: #1b1e24;
 }
 .dungeon-stage {
   position: absolute;
   inset: 0;
   overflow: hidden;
   image-rendering: pixelated;
+  background: #1b1e24;
 }
 .stage-room .stage-tile {
   position: absolute;
   image-rendering: pixelated;
+}
+.stage-plinth {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  background: #4a4338;
+  box-shadow:
+    inset 0 2px 0 #6b6154,
+    0 4px 0 #2c2822;
+  pointer-events: none;
 }
 .stage-room {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 1;
+  overflow: visible;
   border: 1px solid #2e364c;
   box-shadow: 0 0 0 1px #0d111a;
   background: #111521;
@@ -893,11 +880,22 @@ dialog pre {
 }
 .hero-error-strip {
   flex: none;
+  min-height: 36px;
   padding: 8px 10px;
   border-top: 1px solid #2e364c;
-  color: #eceef7;
+  color: #a7adc6;
   font: 500 12px/1.4 var(--code);
   background: #1c2130;
+  overflow-wrap: anywhere;
+}
+.hero-error-strip.bad {
+  color: #ffd0d6;
+  background: #2a161c;
+  border-top-color: #6a3040;
+}
+.hero-error-strip.good {
+  color: #b7f0d6;
+  background: #13241e;
 }
 .hero-resize {
   position: absolute;
@@ -954,7 +952,7 @@ dialog pre {
     right: 8px;
     bottom: 8px;
     width: auto;
-    height: 280px;
+    height: 316px;
   }
   .hero-window.is-docked.is-min {
     height: 44px;
@@ -964,6 +962,6 @@ dialog pre {
     cursor: default;
   }
   .stage-victory {
-    bottom: 296px;
+    bottom: 332px;
   }
 }
