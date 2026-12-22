@@ -2,28 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../game'
 import type { QuestNode } from '../types/rpg'
 import { spawn, type Frame } from '../engine/dungeon'
+import { terrainIndex, texture, tileClass } from '../engine/dungeonTiles'
 import { ROOM_COLS, ROOM_ROWS, fitTileSize, layoutStage, type StageLayout } from '../engine/heroWindow'
 import { HeroSprite, MonsterSprite } from './Sprites'
-
-function texture(index: number) {
-  return { backgroundPosition: `${((index % 4) * 100) / 3}% ${Math.floor(index / 4) * 25}%` }
-}
-function terrain(room: QuestNode, x: number, y: number) {
-  const tile = room.tiles[y][x]
-  const seed = (x * 31 + y * 47 + x * y * 11 + room.order * 13) % 37
-  if (tile === '~') return 12 + (seed % 2)
-  if (tile !== '#') return 8 + (seed % 4)
-  const below = room.tiles[y + 1]?.[x]
-  if (below && below !== '#') return x % 4 === 2 ? 5 : seed % 5 === 1 ? 7 : seed % 2 ? 6 : 4
-  return seed % 11 === 0 ? 2 : seed % 7 === 0 ? 1 : seed % 9 === 0 ? 3 : 0
-}
-function tileClass(tile: number) {
-  if (tile === 5) return 'torch'
-  if (tile === 2 || tile === 7) return 'crystal'
-  if (tile >= 12) return 'lava'
-  if (tile >= 8) return 'floor'
-  return ''
-}
 
 export type StageMetrics = StageLayout & { viewW: number; viewH: number }
 
@@ -106,12 +87,12 @@ export function DungeonStage({
       >
         {board.tiles.flatMap((row, y) =>
           [...row].map((ch, x) => {
-            const terrainTile = terrain(room, x, y)
+            const terrainTile = terrainIndex(board.tiles, room.order, x, y)
             const pos = x + ',' + y
             return (
               <div
                 key={pos}
-                className={'stone stage-tile ' + tileClass(terrainTile)}
+                className={'stone stage-tile ' + tileClass(terrainTile, board.tiles, x, y)}
                 style={{
                   ...texture(terrainTile),
                   width: layout.tile,
@@ -121,6 +102,7 @@ export function DungeonStage({
                 }}
               >
                 {trail.has(pos) && <i className="footprint" />}
+                {ch === 'S' && <div className="stone stairs" style={texture(17)} />}
                 {ch === 'D' && (
                   <div
                     className={'stone door' + (board.opened ? ' open' : '')}
@@ -139,6 +121,7 @@ export function DungeonStage({
             )
           }),
         )}
+        <div className="stage-plinth" aria-hidden="true" />
         <button
           type="button"
           data-testid="hero"
