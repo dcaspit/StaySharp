@@ -627,6 +627,33 @@ dialog::backdrop {
   padding: var(--gap);
   padding-bottom: 48px;
 }
+html:has(main.arena),
+body:has(main.arena) {
+  height: 100dvh;
+  overflow: hidden;
+}
+body:has(main.arena) #root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+body:has(main.arena) .shell.playing {
+  flex: none;
+}
+main.arena {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.arena > .dungeon,
+.arena > p {
+  max-width: none;
+  margin: 0;
+  width: 100%;
+}
 .identity {
   line-height: 1.25;
   text-align: left;
@@ -1985,10 +2012,12 @@ dialog::backdrop {
   }
 }
 @media (max-width: 630px) {
-  .page,
-  .arena {
+  .page {
     padding-inline: 12px;
     --gap: 16px;
+  }
+  .arena {
+    padding: 0;
   }
   .eyebrow {
     font-size: 12px;
