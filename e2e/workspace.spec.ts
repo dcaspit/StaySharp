@@ -20,30 +20,22 @@ test('room map, locked exits, accessible list and history', async ({ page }) => 
 test('step, resume, debug, save a draft and rerun with the keyboard', async ({ page }) => {
   await page.goto('/room/first-gate')
   await expect(page.getByTestId('hero')).toBeVisible()
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
-  await page.keyboard.press('e')
   await expect(page.getByTestId('hero-window')).toBeVisible()
   await expect(page.getByTestId('code-editor')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
   await page.keyboard.press('.')
-  await expect(page.getByTestId('run-trace')).toBeVisible()
+  await expect(page.getByTestId('hero-window')).toBeVisible()
+  await expect(page.locator('.important-line')).toBeVisible()
   await expect(page.getByTestId('hero')).toHaveAttribute('data-position', '3,4')
-  await page.getByTestId('run-trace').getByRole('button', { name: 'Resume' }).click()
+  await page.getByRole('button', { name: 'Resume' }).click()
   await expect(page.getByTestId('feedback')).toContainText('out of reach')
-  await page.keyboard.press('e')
   await expect(page.locator('.fault-line')).toHaveText('openDoor();')
   const editor = page.getByTestId('code-editor')
   await editor.fill(solutions[0])
   await page.reload()
   await expect(page.getByTestId('hero')).toBeVisible()
-  await page.keyboard.press('e')
   await expect(page.getByTestId('code-editor')).toContainText('right')
-  await page.keyboard.press('Escape')
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
-  await page.keyboard.press('e')
   await page.getByTestId('code-editor').press('Control+Enter')
-  await expect(page.getByTestId('run-trace')).toBeVisible()
+  await expect(page.getByTestId('hero-window')).toBeVisible()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
   await page.goto('/')
   await expect(page.getByTestId('landing-hero')).toBeVisible()
@@ -63,7 +55,6 @@ test('equipment, potion and old campaign isolation', async ({ page }) => {
   await page.getByRole('button', { name: 'Activate potion' }).click()
   await page.goto('/room/first-gate')
   await expect(page.getByTestId('hero')).toBeVisible()
-  await page.keyboard.press('e')
   await page.getByTestId('code-editor').fill(solutions[0])
   await page.getByTestId('run-code-btn').click()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+200 XP')
@@ -150,27 +141,42 @@ test('locked dungeon tracks open the Guild Pass conversion popup immediately', a
   await expect(page.getByTestId('full-edition-paywall')).toBeVisible()
 })
 
-test('full-screen room opens hero.ts with E, runs into a trace bar, and ignores WASD hero movement', async ({
+test('centered dungeon stays unobstructed while hero.ts can drag, minimize, and highlight execution', async ({
   page,
   isMobile,
 }) => {
   await page.goto('/room/first-gate')
   const hero = page.getByTestId('hero')
   await expect(hero).toBeVisible()
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
-  await expect(page.getByTestId('key-hints')).toBeVisible()
+  await expect(page.getByTestId('hero-window')).toBeVisible()
   await expect(page.getByRole('img', { name: /Dungeon/ })).toBeVisible()
+  await expect(page.locator('.stage-backdrop')).toHaveCount(0)
 
   const stage = await page.locator('.dungeon-stage').boundingBox()
   const hud = await page.locator('.shell.playing').boundingBox()
+  const room = await page.getByTestId('stage-room').boundingBox()
+  const editor = await page.getByTestId('hero-window').boundingBox()
   expect(stage).not.toBeNull()
   expect(hud).not.toBeNull()
+  expect(room).not.toBeNull()
+  expect(editor).not.toBeNull()
   expect(stage!.y).toBeGreaterThanOrEqual(hud!.y + hud!.height - 2)
   expect(stage!.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 2)
+  expect(room!.width).toBeGreaterThan(page.viewportSize()!.width * 0.28)
+  if (!isMobile) {
+    expect(editor!.x + editor!.width).toBeLessThanOrEqual(room!.x + 2)
+  } else {
+    expect(editor!.y).toBeGreaterThanOrEqual(room!.y + room!.height - 8)
+    await expect(page.locator('.hero-symbols')).toBeVisible()
+    await expect(page.getByTestId('code-editor')).toHaveCSS('font-size', '16px')
+  }
 
   const tile = page.locator('.stage-room .stage-tile').first()
-  await expect(tile).toHaveCSS('width', '32px')
   await expect(tile).toHaveCSS('image-rendering', 'pixelated')
+  if (!isMobile) {
+    const tileBox = await tile.boundingBox()
+    expect(tileBox!.width).toBeGreaterThanOrEqual(52)
+  }
 
   const start = await hero.getAttribute('data-position')
   await page.keyboard.press('d')
@@ -179,23 +185,32 @@ test('full-screen room opens hero.ts with E, runs into a trace bar, and ignores 
   await page.keyboard.press('s')
   await expect(hero).toHaveAttribute('data-position', start!)
 
-  await page.keyboard.press('e')
-  await expect(page.getByTestId('hero-window')).toBeVisible()
-  await expect(page.getByTestId('hero-window')).toContainText('hero.ts')
-  if (isMobile) {
-    await expect(page.locator('.hero-symbols')).toBeVisible()
-    await expect(page.getByTestId('code-editor')).toHaveCSS('font-size', '16px')
-  } else {
-    await expect(page.locator('.hero-symbols')).toBeHidden()
+  if (!isMobile) {
+    const title = page.getByTestId('hero-window-title')
+    const before = await page.getByTestId('hero-window').boundingBox()
+    const titleBox = await title.boundingBox()
+    await page.mouse.move(titleBox!.x + titleBox!.width / 2, titleBox!.y + titleBox!.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(titleBox!.x + titleBox!.width / 2 + 90, titleBox!.y + titleBox!.height / 2 + 70, {
+      steps: 8,
+    })
+    await page.mouse.up()
+    const after = await page.getByTestId('hero-window').boundingBox()
+    expect(after!.x).toBeGreaterThan(before!.x + 20)
+    expect(after!.y).toBeGreaterThan(before!.y + 20)
   }
-  await page.keyboard.press('Escape')
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
 
-  await page.keyboard.press('e')
+  await page.getByTestId('hero-window-minimize').click()
+  await expect(page.getByTestId('hero-window')).toHaveClass(/is-min/)
+  await expect(page.getByTestId('code-editor')).toBeHidden()
+  await page.getByTestId('hero-ts-toggle').click()
+  await expect(page.getByTestId('code-editor')).toBeVisible()
+
   await page.getByTestId('code-editor').fill(solutions[0])
   await page.keyboard.press('Control+Enter')
-  await expect(page.getByTestId('hero-window')).toHaveCount(0)
-  await expect(page.getByTestId('run-trace')).toBeVisible()
-  await expect(page.getByTestId('run-trace')).toContainText('Esc Stop')
+  await expect(page.getByTestId('hero-window')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.locator('.important-line')).toBeVisible()
+  await expect(page.getByTestId('stage-room')).toBeVisible()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('+100 XP')
 })

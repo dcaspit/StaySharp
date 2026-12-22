@@ -689,7 +689,7 @@ dialog pre {
   }
 }
 
-/* Sprint 1 full-screen room */
+/* Calm full-screen room */
 .arena > .dungeon-stage-root,
 .dungeon-stage-root {
   position: relative;
@@ -697,7 +697,7 @@ dialog pre {
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: #0d101d;
+  background: #141926;
 }
 .dungeon-stage {
   position: absolute;
@@ -705,12 +705,6 @@ dialog pre {
   overflow: hidden;
   image-rendering: pixelated;
 }
-.stage-backdrop {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-.stage-backdrop .stage-tile,
 .stage-room .stage-tile {
   position: absolute;
   image-rendering: pixelated;
@@ -720,6 +714,9 @@ dialog pre {
   left: 0;
   top: 0;
   z-index: 1;
+  border: 1px solid #2e364c;
+  box-shadow: 0 0 0 1px #0d111a;
+  background: #111521;
 }
 .stage-room .stage-tile {
   display: grid;
@@ -727,8 +724,6 @@ dialog pre {
 }
 .stage-hero.explorer {
   pointer-events: auto;
-  width: 32px;
-  height: 32px;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
@@ -738,8 +733,8 @@ dialog pre {
 .stage-hero .pixel-crisp {
   left: 0;
   top: 0;
-  width: 32px;
-  height: 32px;
+  width: 100%;
+  height: 100%;
 }
 .stage-hero > span {
   position: absolute;
@@ -808,40 +803,21 @@ dialog pre {
   color: #a7adc6;
   font-size: 13px;
 }
-.hero-window,
-.run-trace,
-.hero-error {
+.hero-window {
   position: absolute;
   z-index: 7;
-  background: #111521;
-  border: 1px solid #2a3144;
-  border-radius: 4px;
-  color: #eceef7;
-}
-.hero-notch {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background: #111521;
-  border-right: 1px solid #2a3144;
-  border-bottom: 1px solid #2a3144;
-  transform: translateX(-50%) rotate(45deg);
-  bottom: -7px;
-}
-.hero-window.is-below .hero-notch,
-.run-trace.is-below .hero-notch,
-.hero-error.is-below .hero-notch {
-  top: -7px;
-  bottom: auto;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 1px solid #2a3144;
-  border-top: 1px solid #2a3144;
-}
-.hero-window {
   display: flex;
   flex-direction: column;
-  overflow: visible;
+  background: #111521;
+  border: 1px solid #2e364c;
+  border-radius: 4px;
+  color: #eceef7;
+  overflow: hidden;
+}
+.hero-window.is-min {
+  bottom: 16px;
+  left: 16px;
+  height: 36px;
 }
 .hero-window-head {
   display: flex;
@@ -849,37 +825,56 @@ dialog pre {
   justify-content: space-between;
   gap: 10px;
   height: 36px;
-  padding: 0 10px;
-  border-bottom: 1px solid #232939;
+  padding: 0 8px;
+  background: #1c2130;
+  border-bottom: 1px solid #2e364c;
   font: 500 13px var(--code);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
-.hero-window-head span {
+.hero-window-head.is-running {
+  color: #e8a15a;
+}
+.hero-window-run,
+.hero-window-win {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
-.hero-window-head .ts {
-  background: #5aa9e6;
-  color: #0d1b2a;
-  border-radius: 3px;
-  padding: 2px 4px 1px;
-  font: 700 10px/1.2 var(--code);
+.hero-icon {
+  min-width: 28px;
+  min-height: 28px;
+  color: #a7adc6;
+  font: 600 13px var(--code);
 }
-.hero-window-head small {
-  color: #7d84a0;
-  font: 500 12px var(--code);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.hero-icon.is-live {
+  color: #e8a15a;
+}
+.hero-window-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.hero-window-body[hidden] {
+  display: none;
 }
 .hero-window-source {
-  height: 200px;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 .hero-window .cm-editor {
+  position: absolute;
+  inset: 0;
   height: 100%;
   font-size: 15px;
   background: #111521;
+}
+.hero-window-source {
+  position: relative;
 }
 .hero-window .cm-scroller {
   font-family: var(--code);
@@ -889,92 +884,29 @@ dialog pre {
   background: #ff566822;
   box-shadow: inset 3px 0 var(--red);
 }
+.hero-window .cm-line.important-line {
+  background: #e8a15a22;
+  box-shadow: inset 3px 0 #e8a15a;
+}
 .hero-symbols {
   display: none;
 }
-.hero-window-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 38px;
-  padding: 0 10px;
-  border-top: 1px solid #232939;
-}
-.hero-run,
-.hero-close,
-.run-stop,
-.key-hints button,
-.hero-error button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  color: #a7adc6;
-  font: 500 13px var(--code);
-}
-.hero-run {
-  color: #eab308;
-}
-.hero-run kbd,
-.hero-close kbd,
-.key-hints kbd {
-  font: 600 12px var(--code);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-.hero-run kbd {
-  color: #eab308;
-  background: #1d1a10;
-  border: 1px solid #5a4a16;
-}
-.hero-close kbd,
-.key-hints kbd {
-  color: #a7adc6;
-  background: #161a27;
-  border: 1px solid #2a3144;
-}
-.run-trace {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
-  height: 34px;
-  padding: 0 10px;
-  font: 500 13px var(--code);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.run-play {
-  color: #eab308;
-}
-.run-line {
-  color: #7d84a0;
+.hero-error-strip {
   flex: none;
-}
-.run-stmt {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 8px 10px;
+  border-top: 1px solid #2e364c;
   color: #eceef7;
+  font: 500 12px/1.4 var(--code);
+  background: #1c2130;
 }
-.run-ctrl,
-.run-stop {
-  flex: none;
-  color: #a7adc6;
-  font: 500 12px var(--code);
-}
-.hero-error {
-  padding: 10px 12px 12px;
-}
-.hero-error p {
-  margin: 0 0 8px;
-  color: #eceef7;
-  font: 500 13px/1.4 var(--code);
-}
-.hero-error button {
-  color: #eab308;
+.hero-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #2e364c 50%);
 }
 .sr-feedback {
   position: absolute;
@@ -983,34 +915,13 @@ dialog pre {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
-.key-hints {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 12px;
-  transform: translateX(-50%);
-  padding: 6px 10px;
-  background: #0d0b1acc;
-  border: 1px solid #232838;
-  border-radius: 3px;
-  font: 500 13px var(--code);
-}
 .stage-victory {
   position: absolute;
   left: 50%;
-  bottom: 56px;
+  bottom: 16px;
   z-index: 8;
   width: min(440px, calc(100vw - 24px));
   transform: translateX(-50%);
-}
-.stage-speed {
-  color: #7d84a0;
-  font: 500 12px var(--code);
-  min-height: 28px;
 }
 @media (pointer: coarse), (max-width: 850px) {
   .hero-symbols {
@@ -1025,13 +936,9 @@ dialog pre {
     flex: 1;
   }
   .stage-quiet,
-  .key-hints button,
-  .hero-run,
-  .hero-close,
-  .hero-error button,
-  .run-ctrl,
-  .run-stop {
+  .hero-icon {
     min-height: 44px;
+    min-width: 44px;
   }
   .hero-window .cm-editor {
     font-size: 16px;
@@ -1042,26 +949,21 @@ dialog pre {
   }
 }
 @media (max-width: 520px) {
-  .hero-window-head small {
-    display: none;
-  }
-  .hero-window-source {
-    height: 168px;
-  }
-  .run-trace {
-    gap: 6px;
-    height: 44px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .run-ctrl,
-  .run-stop {
-    font-size: 11px;
-  }
-  .key-hints {
+  .hero-window.is-docked {
     left: 8px;
     right: 8px;
+    bottom: 8px;
     width: auto;
-    transform: none;
+    height: 280px;
+  }
+  .hero-window.is-docked.is-min {
+    height: 44px;
+  }
+  .hero-window-head {
+    height: 44px;
+    cursor: default;
+  }
+  .stage-victory {
+    bottom: 296px;
   }
 }

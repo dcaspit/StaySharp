@@ -4,18 +4,18 @@ import { getBiome } from '../data/biomes'
 import { CAMPAIGN_TRACK, dungeonIndexForRoom, getRoomMeta } from '../data/dungeons'
 import { requiresFullEdition } from '../engine/entitlement'
 import {
-  desktopWindowWidth,
-  phoneWindowWidth,
-  placeHeroWindow,
-  TRACE_HEIGHT,
-  type PlacedWindow,
+  clampWindowLayout,
+  defaultWindowLayout,
+  readWindowLayout,
+  writeWindowLayout,
+  type WindowLayout,
 } from '../engine/heroWindow'
 import { focusDungeonMap } from '../engine/mapFocus'
 import { useGame } from '../game'
 import { applyNodeCompletion, calculateBossGrade } from '../engine/progression'
 import { spawn, type Frame } from '../engine/dungeon'
 import type { QuestNode } from '../types/rpg'
-import { DungeonStage, type HeroAnchor } from './DungeonStage'
+import { DungeonStage, type StageMetrics } from './DungeonStage'
 import { GuestProgressBanner } from './GuestProgressBanner'
 import type { CodeEditorHandle } from './CodeEditorPanel'
 
@@ -36,7 +36,6 @@ const commands = [
   ['attack();', 'Strike the enemy one tile ahead. To choose a direction, try attack("left").'],
   ['enemyAhead()', 'Returns true if the next tile has an enemy. Try if (enemyAhead()) { attack(); }'],
 ]
-const commandList = 'move  jump  attack  enemyAhead  openDoor'
 const empty = { frames: [] as Frame[], index: -1, mode: 'ready' as const }
 type Playback = { frames: Frame[]; index: number; mode: 'ready' | 'loading' | 'playing' | 'paused' }
 const noAttempt = { mistakes: 0, hintsUsed: 0, revealed: false }
@@ -48,11 +47,6 @@ function isTypingTarget(target: EventTarget | null) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(target.closest('.cm-editor, .hero-window'))
 }
 
-function currentStatement(code: string, line?: number) {
-  if (!line) return ''
-  return code.split('\n')[line - 1]?.trim() ?? ''
-}
-
 export default function QuestArena({ node }: { node: QuestNode }) {
   const { save, update, play, go, showVictory } = useGame()
   const [trace, setTrace] = useState<Playback>(empty)
@@ -61,11 +55,16 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   const [reward, setReward] = useState<ReturnType<typeof applyNodeCompletion>>()
   const [grade, setGrade] = useState('')
   const [paywall, setPaywall] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [focusLine, setFocusLine] = useState<number>()
   const [code, setCode] = useState(() => save.codeDrafts[node.id] ?? node.starter)
-  const [anchor, setAnchor] = useState<HeroAnchor>()
-  const [windowH, setWindowH] = useState(280)
+  const [metrics, setMetrics] = useState<StageMetrics>()
+  const viewW = metrics?.viewW ?? (typeof window === 'undefined' ? 1440 : window.innerWidth)
+  const viewH = metrics?.viewH ?? (typeof window === 'undefined' ? 770 : Math.max(320, window.innerHeight - 120))
+  const phone = viewW <= 520
+  const [layout, setLayout] = useState<WindowLayout>(() => {
+    const viewW = typeof window === 'undefined' ? 1440 : window.innerWidth
+    const viewH = typeof window === 'undefined' ? 770 : Math.max(320, window.innerHeight - 120)
+    return readWindowLayout() ?? defaultWindowLayout(viewW, viewH, viewW <= 520)
+  })
   const biome = getBiome(dungeonIndexForRoom(node.id))
   const worker = useRef<Worker | null>(null)
   const timeout = useRef(0)
@@ -78,24 +77,16 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   const busy = mode === 'loading' || mode === 'playing'
   const running = mode === 'loading' || mode === 'playing' || mode === 'paused'
   const failed = current?.action === 'error' && mode === 'ready'
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-  const viewW = anchor?.viewW ?? (typeof window === 'undefined' ? 1440 : window.innerWidth)
-  const viewH = anchor?.viewH ?? (typeof window === 'undefined' ? 800 : Math.max(320, window.innerHeight - 120))
-  const phone = viewW <= 520
-  const windowW = phone ? phoneWindowWidth(viewW) : desktopWindowWidth(viewW)
-  const placed: PlacedWindow = placeHeroWindow({
-    heroX: anchor?.x ?? viewW / 2,
-    heroTop: anchor?.top ?? viewH / 2,
-    heroBottom: anchor?.bottom ?? viewH / 2 + 32,
-    windowW,
-    windowH: editorOpen ? windowH : failed ? 88 : TRACE_HEIGHT,
-    viewW,
-    viewH,
-  })
+  const editorVisible = !layout.closed
+  const reservedBottom = phone ? (layout.closed ? 56 : layout.minimized ? 56 : 292) : 0
 
-  const onAnchor = useCallback((next: HeroAnchor) => setAnchor(next), [])
-  const onMeasure = useCallback((height: number) => setWindowH(height), [])
+  const onMetrics = useCallback((next: StageMetrics) => setMetrics(next), [])
 
+  function persist(next: WindowLayout) {
+    const clamped = metrics ? clampWindowLayout(next, metrics.viewW, metrics.viewH) : next
+    setLayout(clamped)
+    writeWindowLayout(clamped)
+  }
   function stopWorker() {
     clearTimeout(timeout.current)
     worker.current?.terminate()
@@ -106,24 +97,25 @@ export default function QuestArena({ node }: { node: QuestNode }) {
     stopWorker()
     setTrace(empty)
     setReward(undefined)
-    setFocusLine(undefined)
   }
-  function openEditor(line?: number) {
-    if (busy) return
+  function openEditor() {
     setHelp(undefined)
-    setFocusLine(line)
-    setEditorOpen(true)
+    persist({ ...layout, closed: false, minimized: false })
+    queueMicrotask(() => editor.current?.focus())
   }
   function closeEditor() {
     editor.current?.flush()
-    setEditorOpen(false)
-    setFocusLine(undefined)
+    persist({ ...layout, closed: true, minimized: false })
+  }
+  function minimizeEditor() {
+    editor.current?.flush()
+    persist({ ...layout, minimized: !layout.minimized, closed: false })
   }
   function run(source: string, step: boolean) {
     if (worker.current) return
     setCode(source)
-    setEditorOpen(false)
     setHelp(undefined)
+    persist({ ...layout, closed: false, minimized: false })
     if (mode === 'paused') {
       setTrace({ ...trace, mode: step ? 'paused' : 'playing', index: step ? index + 1 : index })
       return
@@ -173,6 +165,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
     setTrace((t) => ({ ...t, mode: 'ready' }))
     if (frame.action === 'error') {
       play('miss')
+      persist({ ...layout, closed: false, minimized: false })
       if (boss) update((s) => ({ ...s, bossAttempt: { ...attempt, mistakes: attempt.mistakes + 1 } }))
       return
     }
@@ -248,14 +241,14 @@ export default function QuestArena({ node }: { node: QuestNode }) {
           setHelp(undefined)
           return
         }
-        if (editorOpen) {
-          event.preventDefault()
-          closeEditor()
-          return
-        }
         if (running) {
           event.preventDefault()
           stopRun()
+          return
+        }
+        if (typing) {
+          event.preventDefault()
+          editor.current?.blur()
         }
         return
       }
@@ -266,8 +259,7 @@ export default function QuestArena({ node }: { node: QuestNode }) {
           if (tag === 'BUTTON' || tag === 'A' || event.target.closest('button, a, dialog')) return
         }
         event.preventDefault()
-        if (failed && current?.line) openEditor(current.line)
-        else openEditor()
+        openEditor()
         return
       }
       if (event.key === 'h' || event.key === 'H') {
@@ -298,7 +290,6 @@ export default function QuestArena({ node }: { node: QuestNode }) {
   })
 
   const next = getRoomMeta(CAMPAIGN_TRACK.nodes[node.order]?.id ?? '')
-  const statement = currentStatement(code, current?.line)
   return (
     <div className="dungeon dungeon-stage-root" data-biome={biome.id}>
       <DungeonStage
@@ -307,8 +298,10 @@ export default function QuestArena({ node }: { node: QuestNode }) {
         index={index}
         fast={fast}
         biome={biome.id}
-        onHeroActivate={() => (failed && current?.line ? openEditor(current.line) : openEditor())}
-        onAnchor={onAnchor}
+        phone={phone}
+        reservedBottom={reservedBottom}
+        onHeroActivate={openEditor}
+        onMetrics={onMetrics}
       />
       <div className="stage-header">
         <h1>
@@ -319,15 +312,36 @@ export default function QuestArena({ node }: { node: QuestNode }) {
         </p>
       </div>
       <div className="stage-tools">
+        {(layout.closed || layout.minimized) && (
+          <button type="button" className="stage-quiet" data-testid="hero-ts-toggle" onClick={openEditor}>
+            {layout.closed ? '+ Code' : 'hero.ts'}
+          </button>
+        )}
         <button type="button" className="stage-quiet" onClick={() => setHelp(help === 'commands' ? undefined : 'commands')}>
           Commands
         </button>
         <button type="button" className="stage-quiet" disabled={busy || !!reward} onClick={revealHint}>
           Hint
         </button>
+        <button type="button" className="stage-quiet" onClick={rewind}>
+          Reset
+        </button>
+        <button
+          type="button"
+          className="stage-quiet"
+          aria-label={`${fast ? '2×' : '1×'} playback speed`}
+          aria-pressed={fast}
+          onClick={() => setFast(!fast)}
+        >
+          {fast ? '2×' : '1×'}
+        </button>
       </div>
       {help && (
-        <div className={'stage-pop' + (help === 'hint' ? ' is-hint' : '')} role="dialog" aria-label={help === 'commands' ? 'Dungeon commands' : 'Room hint'}>
+        <div
+          className={'stage-pop' + (help === 'hint' ? ' is-hint' : '')}
+          role="dialog"
+          aria-label={help === 'commands' ? 'Dungeon commands' : 'Room hint'}
+        >
           {help === 'commands' ? (
             <>
               {commands.map(([name, desc]) => (
@@ -354,10 +368,10 @@ export default function QuestArena({ node }: { node: QuestNode }) {
           )}
         </div>
       )}
-      {editorOpen && (
+      {editorVisible && (
         <Suspense
           fallback={
-            <div className="hero-window" style={{ left: placed.left, top: placed.top, width: windowW }} role="status">
+            <div className="hero-window" role="status">
               Loading editor…
             </div>
           }
@@ -367,66 +381,33 @@ export default function QuestArena({ node }: { node: QuestNode }) {
             room={node}
             frame={current}
             mode={mode}
-            commands={commandList}
-            placed={placed}
-            width={windowW}
-            focusLine={focusLine}
+            layout={layout}
+            phone={phone}
+            viewW={viewW}
+            viewH={viewH}
+            error={failed ? current?.message : undefined}
+            focusLine={failed ? current?.line : current?.line}
             onRun={run}
+            onPause={() => setTrace({ ...trace, mode: 'paused' })}
+            onResume={() => setTrace({ ...trace, mode: 'playing' })}
+            onStop={stopRun}
+            onStep={() => {
+              if (mode === 'ready') runCurrent(true)
+              else if (mode === 'paused')
+                setTrace({ ...trace, mode: 'paused', index: Math.min(index + 1, frames.length - 1) })
+              else setTrace({ ...trace, mode: 'paused' })
+            }}
             onEdit={(nextCode) => {
               setCode(nextCode)
               if (frames.length) rewind()
             }}
             onClose={closeEditor}
-            onMeasure={onMeasure}
+            onMinimize={minimizeEditor}
+            onLayout={persist}
           />
         </Suspense>
       )}
-      {running && !editorOpen && (
-        <div
-          className={'run-trace' + (placed.placement === 'below' ? ' is-below' : '')}
-          data-testid="run-trace"
-          style={{ left: placed.left, top: placed.top, width: Math.min(windowW, Math.max(280, windowW)) }}
-        >
-          <i className="hero-notch" style={{ left: placed.notchX }} aria-hidden="true" />
-          <span className="run-play" aria-hidden="true">
-            ▶
-          </span>
-          <span className="run-line">L{current?.line ?? 1}</span>
-          <span className="run-stmt">{mode === 'loading' ? 'Checking…' : statement || current?.message || 'Running'}</span>
-          <button type="button" className="run-ctrl" onClick={() => (mode === 'playing' ? setTrace({ ...trace, mode: 'paused' }) : setTrace({ ...trace, mode: 'playing' }))}>
-            {mode === 'paused' ? 'Resume' : 'Pause'}
-          </button>
-          <button
-            type="button"
-            className="run-ctrl"
-            onClick={() =>
-              mode === 'paused'
-                ? setTrace({ ...trace, mode: 'paused', index: Math.min(index + 1, frames.length - 1) })
-                : setTrace({ ...trace, mode: 'paused' })
-            }
-          >
-            Step
-          </button>
-          <button type="button" className="run-stop" onClick={stopRun}>
-            Esc Stop
-          </button>
-        </div>
-      )}
-      {failed && !editorOpen && (
-        <div
-          className={'hero-error' + (placed.placement === 'below' ? ' is-below' : '')}
-          data-testid="feedback"
-          role="status"
-          style={{ left: placed.left, top: placed.top, width: windowW }}
-        >
-          <i className="hero-notch" style={{ left: placed.notchX }} aria-hidden="true" />
-          <p>{current?.message}</p>
-          <button type="button" onClick={() => openEditor(current?.line)}>
-            E Open hero.ts
-          </button>
-        </div>
-      )}
-      {!failed && !running && (
+      {!failed && (
         <div className="sr-feedback" data-testid="feedback" role="status">
           {current?.message ?? 'Ready'}
         </div>
@@ -469,46 +450,6 @@ export default function QuestArena({ node }: { node: QuestNode }) {
           </div>
         </div>
       )}
-      <div className="key-hints" data-testid="key-hints">
-        <button type="button" onClick={() => openEditor()}>
-          <kbd>E</kbd> Code
-        </button>
-        <button type="button" onClick={() => runCurrent()}>
-          <kbd>{mac ? '⌘↵' : 'Ctrl↵'}</kbd> Run
-        </button>
-        <button type="button" onClick={rewind}>
-          <kbd>R</kbd> Reset
-        </button>
-        <button type="button" onClick={revealHint}>
-          <kbd>H</kbd> Hint
-        </button>
-        {running && (
-          <>
-            <button type="button" onClick={() => (mode === 'playing' ? setTrace({ ...trace, mode: 'paused' }) : setTrace({ ...trace, mode: 'playing' }))}>
-              <kbd>Space</kbd> {mode === 'paused' ? 'Resume' : 'Pause'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                mode === 'paused'
-                  ? setTrace({ ...trace, mode: 'paused', index: Math.min(index + 1, frames.length - 1) })
-                  : setTrace({ ...trace, mode: 'paused' })
-              }
-            >
-              <kbd>.</kbd> Step
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          className="stage-speed"
-          aria-label={`${fast ? '2×' : '1×'} playback speed`}
-          aria-pressed={fast}
-          onClick={() => setFast(!fast)}
-        >
-          {fast ? '2×' : '1×'}
-        </button>
-      </div>
       {paywall && (
         <Suspense fallback={<p role="status">Opening the Frontier Gate…</p>}>
           <FullEditionPaywall
