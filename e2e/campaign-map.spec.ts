@@ -34,9 +34,7 @@ test('dungeons 1–3 stay playable while dungeon 4–10 rooms open the Full Edit
   await page.goto('/room/first-gate')
   await expect(page.getByTestId('hero')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('The First Gate')
-  await page.keyboard.press('e')
   await expect(page.getByTestId('code-editor')).toBeVisible()
-  await page.keyboard.press('Escape')
 
   await page.goto('/rooms')
   await page.getByTestId('journey-dungeon-4').click()

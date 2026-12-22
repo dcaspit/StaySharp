@@ -8,7 +8,7 @@ test('escape the first TypeScript dungeon, keep rewards, visit character and rep
   await page.goto('/room/first-gate')
   await expect(page).toHaveURL(/room\/first-gate$/)
   await expect(page.getByTestId('hero')).toBeVisible()
-  await expect(page.getByTestId('key-hints')).toBeVisible()
+  await expect(page.getByTestId('hero-window')).toBeVisible()
   for (const [index, code] of solutions.entries()) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Room ' + (index + 1) + ' ·')
     await page.getByRole('button', { name: /playback speed/ }).click()
@@ -17,7 +17,6 @@ test('escape the first TypeScript dungeon, keep rewards, visit character and rep
       await expect(page.getByRole('dialog', { name: 'Room hint' })).toContainText('enemyAhead')
       await page.keyboard.press('Escape')
     }
-    await page.keyboard.press('e')
     await page.getByTestId('code-editor').fill(code)
     await page.getByTestId('run-code-btn').click()
     await expect(page.getByTestId('quest-victory-banner')).toContainText('XP', { timeout: 8500 })
@@ -43,7 +42,6 @@ test('escape the first TypeScript dungeon, keep rewards, visit character and rep
   await page.getByRole('button', { name: /Room 1:/ }).click()
   await page.getByRole('button', { name: 'Replay' }).click()
   await expect(page.getByTestId('hero')).toBeVisible()
-  await page.keyboard.press('e')
   await page.getByTestId('run-code-btn').click()
   await expect(page.getByTestId('quest-victory-banner')).toContainText('already collected')
   expect(errors).toEqual([])

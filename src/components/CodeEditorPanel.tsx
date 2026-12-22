@@ -1,4 +1,12 @@
-import { useState, useLayoutEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react'
+import {
+  useState,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  useImperativeHandle,
+  forwardRef,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { EditorView, Decoration, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
 import { EditorState, Compartment } from '@codemirror/state'
@@ -9,7 +17,7 @@ import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark'
 import { useGame } from '../game'
 import type { QuestNode } from '../types/rpg'
 import type { Frame } from '../engine/dungeon'
-import type { PlacedWindow } from '../engine/heroWindow'
+import { clampWindowLayout, type WindowLayout } from '../engine/heroWindow'
 
 function useDraft(key: string, starter: string) {
   const { save, update } = useGame()
@@ -83,6 +91,7 @@ const flatTheme = EditorView.theme(
 
 export type CodeEditorHandle = {
   focus: () => void
+  blur: () => void
   getCode: () => string
   goToLine: (line: number) => void
   flush: () => void
@@ -94,37 +103,65 @@ const CodeEditorPanel = forwardRef<
     room: QuestNode
     frame?: Frame
     mode: 'ready' | 'loading' | 'playing' | 'paused'
-    commands: string
-    placed: PlacedWindow
-    width: number
+    layout: WindowLayout
+    phone: boolean
+    viewW: number
+    viewH: number
+    error?: string
     focusLine?: number
     onRun: (code: string, step: boolean) => void
+    onPause: () => void
+    onResume: () => void
+    onStop: () => void
+    onStep: () => void
     onEdit: (code: string) => void
     onClose: () => void
-    onMeasure: (height: number) => void
+    onMinimize: () => void
+    onLayout: (layout: WindowLayout) => void
   }
 >(function CodeEditorPanel(
-  { room, frame, mode, commands, placed, width, focusLine, onRun, onEdit, onClose, onMeasure },
+  {
+    room,
+    frame,
+    mode,
+    layout,
+    phone,
+    viewW,
+    viewH,
+    error,
+    focusLine,
+    onRun,
+    onPause,
+    onResume,
+    onStop,
+    onStep,
+    onEdit,
+    onClose,
+    onMinimize,
+    onLayout,
+  },
   ref,
 ) {
   const draft = useDraft(room.id, room.starter)
   const mount = useRef<HTMLDivElement>(null)
-  const root = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const drag = useRef<{ dx: number; dy: number } | null>(null)
+  const resize = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
+  const running = mode === 'playing' || mode === 'loading' || mode === 'paused'
   const busy = mode === 'playing' || mode === 'loading'
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   function run(step = false) {
     if (mode === 'loading' || !view.current) return
     draft.flush()
     onRun(view.current.state.doc.toString(), step)
   }
-  const callbacks = useRef({ run, edit: draft.edit, onEdit, onClose })
+  const callbacks = useRef({ run, edit: draft.edit, onEdit, onStop, running })
   useLayoutEffect(() => {
-    callbacks.current = { run, edit: draft.edit, onEdit, onClose }
+    callbacks.current = { run, edit: draft.edit, onEdit, onStop, running }
   })
   useImperativeHandle(ref, () => ({
     focus: () => view.current?.focus(),
+    blur: () => view.current?.contentDOM.blur(),
     getCode: () => view.current?.state.doc.toString() ?? draft.initial,
     goToLine: (line: number) => {
       const v = view.current
@@ -170,7 +207,8 @@ const CodeEditorPanel = forwardRef<
           {
             key: 'Escape',
             run: () => {
-              callbacks.current.onClose()
+              if (callbacks.current.running) callbacks.current.onStop()
+              else instance.contentDOM.blur()
               return true
             },
           },
@@ -187,7 +225,6 @@ const CodeEditorPanel = forwardRef<
       ],
     })
     view.current = instance
-    instance.focus()
     return () => {
       instance.destroy()
       view.current = null
@@ -208,83 +245,168 @@ const CodeEditorPanel = forwardRef<
         )
       : []
     v.dispatch({
-      effects: [marker.reconfigure(mark), access.reconfigure([EditorState.readOnly.of(busy), EditorView.editable.of(!busy)])],
+      effects: [
+        marker.reconfigure(mark),
+        access.reconfigure([EditorState.readOnly.of(busy), EditorView.editable.of(!busy)]),
+      ],
     })
-    if (line) {
-      v.dispatch({ selection: { anchor: line.from }, scrollIntoView: true })
-    }
+    if (line) v.dispatch({ selection: { anchor: line.from }, scrollIntoView: true })
   }, [busy, frame, focusLine])
-  useLayoutEffect(() => {
-    const el = root.current
-    if (!el) return
-    const report = () => onMeasure(el.getBoundingClientRect().height)
-    report()
-    const observer = new ResizeObserver(report)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [onMeasure])
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (phone || event.button !== 0) return
+    if ((event.target as HTMLElement).closest('button')) return
+    drag.current = { dx: event.clientX - layout.left, dy: event.clientY - layout.top }
+    const move = (ev: PointerEvent) => {
+      if (!drag.current) return
+      onLayout(
+        clampWindowLayout(
+          { ...layout, left: ev.clientX - drag.current.dx, top: ev.clientY - drag.current.dy },
+          viewW,
+          viewH,
+        ),
+      )
+    }
+    const stop = () => {
+      drag.current = null
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+  function startResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (phone) return
+    event.preventDefault()
+    event.stopPropagation()
+    resize.current = { x: event.clientX, y: event.clientY, w: layout.width, h: layout.height }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function moveResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!resize.current) return
+    onLayout(
+      clampWindowLayout(
+        {
+          ...layout,
+          width: resize.current.w + (event.clientX - resize.current.x),
+          height: resize.current.h + (event.clientY - resize.current.y),
+        },
+        viewW,
+        viewH,
+      ),
+    )
+  }
+
+  const style = phone
+    ? undefined
+    : { left: layout.left, top: layout.minimized ? undefined : layout.top, width: layout.minimized ? 220 : layout.width, height: layout.minimized ? 36 : layout.height }
 
   return (
     <div
-      ref={root}
-      className={'hero-window' + (placed.placement === 'below' ? ' is-below' : '')}
+      className={'hero-window' + (phone ? ' is-docked' : '') + (layout.minimized ? ' is-min' : '')}
       data-testid="hero-window"
-      style={{ left: placed.left, top: placed.top, width }}
+      style={style}
       role="dialog"
       aria-label="hero.ts"
     >
-      <i className="hero-notch" style={{ left: placed.notchX }} aria-hidden="true" />
-      <div className="hero-window-head">
-        <span>
-          <b className="ts">TS</b> hero.ts
-        </span>
-        <small>{commands}</small>
-      </div>
-      <div className="hero-window-source" ref={mount} />
-      <div className="hero-symbols" role="group" aria-label="Insert code symbols">
-        {(
-          [
-            ['(', 'Insert opening parenthesis'],
-            [')', 'Insert closing parenthesis'],
-            ['"', 'Insert double quote'],
-            [',', 'Insert comma'],
-            [';', 'Insert semicolon'],
-            ['{', 'Insert opening brace'],
-            ['}', 'Insert closing brace'],
-            [':', 'Insert colon'],
-            ['=', 'Insert equals sign'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            type="button"
-            disabled={busy}
-            key={key}
-            aria-label={label}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              const v = view.current!
-              v.dispatch(v.state.replaceSelection(key))
-              v.focus()
-            }}
-          >
-            {key}
+      <div
+        className={'hero-window-head' + (running ? ' is-running' : '')}
+        data-testid="hero-window-title"
+        onPointerDown={startDrag}
+      >
+        <div className="hero-window-run">
+          {running ? (
+            <>
+              <button type="button" className="hero-icon is-live" aria-label="Stop" onClick={onStop}>
+                ■
+              </button>
+              <button
+                type="button"
+                className="hero-icon is-live"
+                aria-label={mode === 'paused' ? 'Resume' : 'Pause'}
+                onClick={() => (mode === 'paused' ? onResume() : onPause())}
+              >
+                {mode === 'paused' ? '▶' : '⏸'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="hero-icon"
+                data-testid="run-code-btn"
+                aria-label="Run"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+                onClick={() => run()}
+              >
+                ▶
+              </button>
+              <button type="button" className="hero-icon" aria-label="Step" onClick={onStep}>
+                ▷|
+              </button>
+            </>
+          )}
+          <span>hero.ts</span>
+        </div>
+        <div className="hero-window-win">
+          <button type="button" className="hero-icon" data-testid="hero-window-minimize" aria-label="Minimize" onClick={onMinimize}>
+            —
           </button>
-        ))}
+          <button type="button" className="hero-icon" data-testid="hero-window-close" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
       </div>
-      <div className="hero-window-foot">
-        <button
-          type="button"
-          className="hero-run"
-          data-testid="run-code-btn"
-          disabled={mode === 'loading'}
-          onClick={() => run()}
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-        >
-          <kbd>{mac ? '⌘↵' : 'Ctrl↵'}</kbd> Run
-        </button>
-        <button type="button" className="hero-close" onClick={onClose}>
-          <kbd>Esc</kbd> Close
-        </button>
+      <div className="hero-window-body" hidden={layout.minimized}>
+          <div className="hero-window-source" ref={mount} />
+          <div className="hero-symbols" role="group" aria-label="Insert code symbols">
+            {(
+              [
+                ['(', 'Insert opening parenthesis'],
+                [')', 'Insert closing parenthesis'],
+                ['"', 'Insert double quote'],
+                [',', 'Insert comma'],
+                [';', 'Insert semicolon'],
+                ['{', 'Insert opening brace'],
+                ['}', 'Insert closing brace'],
+                [':', 'Insert colon'],
+                ['=', 'Insert equals sign'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                type="button"
+                disabled={busy}
+                key={key}
+                aria-label={label}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const v = view.current!
+                  v.dispatch(v.state.replaceSelection(key))
+                  v.focus()
+                }}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+          {error && (
+            <div className="hero-error-strip" data-testid="feedback" role="status">
+              {error}
+            </div>
+          )}
+          {!phone && (
+            <button
+              type="button"
+              className="hero-resize"
+              data-testid="hero-window-resize"
+              aria-label="Resize hero.ts"
+              onPointerDown={startResize}
+              onPointerMove={moveResize}
+              onPointerUp={() => {
+                resize.current = null
+              }}
+            />
+          )}
       </div>
     </div>
   )
